@@ -1,10 +1,10 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-03T08:21:00Z",
+  "updated": "2026-12-03T12:45:00Z",
   "project": "Connectivity for FreeBuff",
   "stage": "pre-release-published",
-  "module": "post-test.4 audit: paused-feature enforcement, clipboard auto-clear, notification retention, typed settings, discovery restart cleanup",
-  "state": "v0.1.0-test.5 published as a pre-release from 11ab786, including the four post-test.4 review fixes and the audit fixes (paused features, clipboard auto-clear, retention, typed settings, discovery restart); device and browser-session paths remain implemented-unverified",
+  "module": "Android 15 edge-to-edge insets and the Arch/Hyprland release recipe (tag bump, Wayland deps)",
+  "state": "v0.1.0-test.5 published as a pre-release from 11ab786, including the four post-test.4 review fixes and the audit fixes (paused features, clipboard auto-clear, retention, typed settings, discovery restart). A follow-up pass added Android 15 edge-to-edge insets in MainActivity and moved packaging/PKGBUILD to the published tag with qt6-wayland, wl-clipboard and libnotify; the Arch makepkg build and the Hyprland window rules remain unverified in this VM",
   "branch": "Grok",
   "head_commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
   "head_commit_role": "commit the v0.1.0-test.5 tag points at",
@@ -66,7 +66,9 @@
     "ci_after_audit": "Run 47063693444 on 11ab786: python, android, linux, arch-makepkg, appimage-images all success.",
     "release_candidate_test5": "Run 47064151163 on 11ab786: build success, publish success (confirm=v0.1.0-test.5). The publish job's local verifier and the published-tag verifier both ran; tag and 9 assets created.",
     "published_verifier_local": "Independent tools/verify_release.py v0.1.0-test.5 in this VM: 17 PASS, 1 FAIL. All content checks pass (SHA256SUMS, manifest commit, AppImage extract/ELF/host paths, APK signature, Arch metadata, portable layout, report hashes). The AppImage self-test cannot start here because libglib-2.0.so.0 is absent and sudo is blocked by no_new_privs; the same self-test passed in the CI publish job on the same bytes. Recorded as an environment limitation, not a pass.",
-    "published_scan_test5": "scripts/check-appimage-glibc.py on the published test.5 AppImage (sha256 b561192e\u2026): 312 inspected, 0 failed; GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL."
+    "published_scan_test5": "scripts/check-appimage-glibc.py on the published test.5 AppImage (sha256 b561192e\u2026): 312 inspected, 0 failed; GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
+    "android15_insets": "MainActivity now calls enableEdgeToEdge() and pads the app bar with WindowInsets.statusBars; :app:testDebugUnitTest 33 tests/0 failures and :app:assembleDebug BUILD SUCCESSFUL. compileSdk/targetSdk stay 35 (Android 15). No device or emulator UI check was possible here.",
+    "arch_recipe_release_tag": "scripts/prepare-candidate-pkgbuild.sh run against a temp dir: the generated recipe has _srcdir_name=continuity-candidate and no refs/tags/ source. packaging/PKGBUILD now pins pkgver 0.1.0.test5 / v0.1.0-test.5 with archive sha256 4a5971bd0adfade7ede9915b619802af1561e0cd89f9c217a2aced2a44093b84 (431353 B, measured from the tag URL on 2026-12-03). makepkg could not run here: no Arch host in this VM."
   },
   "published_assets": {
     "continuity-android-debug.apk": {

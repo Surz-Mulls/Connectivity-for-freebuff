@@ -57,7 +57,7 @@ The UI is pure QML and binds to the daemon's loopback bridge. Arch packages (pac
 your approval — nothing here installs them for you):
 
 ```
-sudo pacman -S --needed qt6-declarative qt6-base
+sudo pacman -S --needed qt6-declarative qt6-base qt6-wayland
 ```
 
 Then:
@@ -77,6 +77,33 @@ the matrix.
 ```
 
 Nothing under `~/.config/quickshell` is modified by any script in this repo.
+
+## Desktop: Hyprland (Arch, Wayland)
+
+The desktop client is an ordinary Qt 6 window; on Hyprland it runs natively on Wayland and needs the
+Wayland platform plugin (`qt6-wayland`), the Wayland clipboard tools (`wl-clipboard`) and
+`libnotify` for `notify-send`. The Arch package `continuity` declares all of them as dependencies:
+
+```
+sudo pacman -S --needed qt6-declarative qt6-base qt6-wayland wl-clipboard libnotify
+```
+
+Without `wl-clipboard` the daemon has no clipboard backend on Wayland (`continuityctl diagnostics`
+reports the clipboard check as unavailable); without `libnotify` mirrored phone notifications are not
+shown on the desktop. `xclip` is only used on an X11 session.
+
+Optional window rules — this is your own `~/.config/hypr/hyprland.conf`, no script here edits it:
+
+```ini
+# app_id/WM_CLASS comes from packaging/continuity.desktop (StartupWMClass=continuity)
+windowrulev2 = float,class:^(continuity)$
+windowrulev2 = size 1020 700,class:^(continuity)$
+windowrulev2 = center,class:^(continuity)$
+```
+
+Start the daemon as the user service shown above (it does not need the compositor), then run
+`continuity` from a terminal or `hyprctl dispatch exec continuity`. Second-screen and screen-capture
+features are not implemented, so no portal or `wf-recorder` wiring is required today.
 
 ## Desktop: Dolphin
 
@@ -106,6 +133,12 @@ small Python script that calls `continuityctl handoff <fingerprint> <url>`; it a
 The script reuses `.toolchain/jdk` and `.toolchain/sdk`, installing (into `.toolchain/` only) the
 command-line tools, `platforms;android-35` and `build-tools;35.0.0` when missing, then runs
 `gradle :app:assembleDebug` and copies `app-debug.apk` + a SHA-256 file into `artifacts/android/`.
+
+The app targets **Android 15 (API 35)**: `compileSdk = 35`, `targetSdk = 35`, `minSdk = 33`. Because
+API 35 enforces edge-to-edge, `MainActivity` calls `enableEdgeToEdge()` and pads the app bar with
+`WindowInsets.statusBars`; the content column keeps the `Scaffold` insets so nothing sits under the
+status or gesture bar on Android 15 (or on API 33/34, which look the same). The app ships no native
+code, so the Android 15 16 KB page-size requirement does not apply to it.
 
 Manual equivalent:
 

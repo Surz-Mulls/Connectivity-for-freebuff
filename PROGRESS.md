@@ -5,6 +5,29 @@ Newest entry on top. One entry per module. Status vocabulary: **implemented-and-
 
 ---
 
+## 2026-12-03 — Android 15 edge-to-edge and the Arch/Hyprland release recipe
+
+The user asked to confirm the app is built for Android 15 and the Linux client for Arch/Hyprland.
+Android already compiled and targeted API 35; the Arch recipe and the edge-to-edge handling did not
+hold up.
+
+| Fix | Status | Evidence |
+|---|---|---|
+| Android 15 edge-to-edge insets | implemented-and-tested (build + JVM) | `targetSdk = 35` makes API 35 draw the app behind the status and gesture bars, and the custom `topBar` Column in `MainActivity` had no inset handling, so the title and tabs would sit under the status bar on Android 15. `enableEdgeToEdge()` is now called explicitly (so API 33/34 match) and the app bar is padded with `WindowInsets.statusBars`; the content column keeps `Scaffold`'s insets. No native code is shipped, so the 16 KB page-size requirement does not apply |
+| Arch recipe moved to the published tag | implemented-and-tested (generated recipe) | `packaging/PKGBUILD` still pinned `pkgver=0.1.0.test2` and sourced the v0.1.0-test.2 archive, so a `makepkg -sfC` from the repo built the superseded tag. It now pins `0.1.0.test5` / `v0.1.0-test.5` with the measured archive sha256 (`4a5971bd…`, 431353 B) |
+| Arch/Hyprland runtime dependencies | implemented-and-tested (recipe) | The recipe depended on `qt6-declarative` but not `qt6-wayland`, and neither Wayland clipboard nor notifications had a provider, so a fresh Arch install had no clipboard backend and no desktop notifications. `depends` now adds `qt6-wayland`, `wl-clipboard` and `libnotify`; `xclip` is an optdepend for X11 sessions |
+| Candidate recipe no longer hardcodes a tag | implemented-and-tested (generated recipe) | `scripts/prepare-candidate-pkgbuild.sh`, `scripts/build-arch-distrobox.sh` and both workflows matched the literal `v0.1.0-test.2` marker; the script now rewrites `_srcdir_name` by pattern and every guard refuses any remaining `refs/tags/` source, so the recipe can be bumped without breaking candidate builds |
+| Hyprland desktop note and window rules | implemented-unverified (no Hyprland session here) | `docs/install.md` documents the Qt Wayland plugin, `wl-clipboard`/`libnotify`, and optional float/size/center `windowrulev2` rules; `packaging/continuity.desktop` gained `StartupWMClass=continuity` so the app matches those rules |
+
+### Checks run for this pass
+
+Android `:app:testDebugUnitTest` (33 tests, 0 failures) and `:app:assembleDebug` on the changed
+`MainActivity`; `scripts/prepare-candidate-pkgbuild.sh` run against a temp dir to confirm the
+generated recipe carries no tag archive; `scripts/validate-desktop-entries.py` after the
+`StartupWMClass` addition; `bash -n` on the edited scripts. No Arch container or Hyprland session is
+available in this VM, so the makepkg build and the live window rules stay unverified here (CI runs
+`arch-makepkg` on the pushed commit).
+
 ## 2026-12-03 — Audit pass: dead settings wired, policy gaps closed
 
 Branch `Grok`, on top of the four post-test.4 review fixes. This pass looked for settings and
