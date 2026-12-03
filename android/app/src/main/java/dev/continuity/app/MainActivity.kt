@@ -7,12 +7,16 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -64,6 +68,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android 15 (API 35) enforces edge-to-edge for apps targeting 35, so the content
+        // draws behind the status and navigation bars on every supported release here.
+        // Opt in explicitly so API 33/34 look the same, then pad the app bar by hand.
+        enableEdgeToEdge()
         handleIntent(intent)
         val store = (application as ContinuityApp).store
         setContent {
@@ -126,7 +134,7 @@ fun ContinuityScreen(store: Store) {
     Scaffold(
         containerColor = Theme.base,
         topBar = {
-            Column {
+            Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
                 Text(
                     "Continuity",
                     color = Theme.text,
