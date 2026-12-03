@@ -73,6 +73,13 @@ class NotificationRelay : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        // Dismissals carry the notification key too, so they must obey the same gates as posts:
+        // a user who disabled mirroring or turned privacy mode on must not see removal events
+        // (and our own package's keys) leaving the device.
+        val service = ContinuityService.current ?: return
+        val store = service.application.let { (it as dev.continuity.app.ContinuityApp).store }
+        if (!store.notificationsEnabled || store.privacyMode) return
+        if (sbn.packageName == service.packageName) return
         val session = serviceSession() ?: return
         runCatching { session.send(Protocol.Msg.NOTIFY_DISMISS, JSONObject().put("key", sbn.key)) }
     }

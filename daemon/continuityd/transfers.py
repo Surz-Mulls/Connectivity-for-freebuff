@@ -191,6 +191,8 @@ class TransferService:
 
     # ---------------------------------------------------------------- send
     async def send_file(self, session: Session, path: Path, dest_name: str | None = None) -> Transfer:
+        if not self.settings.feature_allowed("files"):
+            raise SessionError("privacy.blocked", "file transfer is paused")
         source = Path(path).expanduser()
         if not source.is_file():
             raise FileNotFoundError(str(source))
@@ -253,7 +255,8 @@ class TransferService:
 
     # ---------------------------------------------------------------- receive
     async def on_offer(self, session: Session, body: dict) -> dict:
-        if not self.settings.files_enabled:
+        if (not self.settings.files_enabled
+                or not self.settings.feature_allowed("files")):
             raise SessionError("privacy.blocked", "file transfer is disabled")
         peer = _peer_key(session)
         name = sanitize_filename(body.get("name"))

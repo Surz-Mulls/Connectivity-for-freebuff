@@ -66,10 +66,22 @@ All responses are `Cache-Control: no-store`. Errors use the protocol error codes
 | `shutdown` | — | stops the daemon |
 
 `settings.set` accepts only: `clipboard_allow_sensitive`, `clipboard_images`,
-`notifications_enabled`, `notifications_include_sensitive`, `files_auto_accept`, `adb_enabled`,
-`discovery_enabled`, `verification_code_handoff`, `log_level`. Anything else is
-`protocol.unsupported` — in particular privileged integrations cannot be enabled by a remote or
-untrusted call.
+`clipboard_auto_clear_s`, `notifications_enabled`, `notifications_include_sensitive`,
+`notifications_retention_days`, `files_auto_accept`, `adb_enabled`, `discovery_enabled`,
+`log_level`. Anything else is `protocol.unsupported` — in particular privileged integrations cannot
+be enabled by a remote or untrusted call, and `verification_code_handoff` is refused because that
+feature is not implemented (a stored flag with no behaviour would be a lie).
+
+Values are type-checked against the existing field, not coerced: a boolean setting needs a JSON
+boolean (`"false"` is rejected rather than silently treated as true), integer settings need an
+integer inside their documented range (`clipboard_auto_clear_s` 0–86400, where 0 disables;
+`notifications_retention_days` 1–365), and string settings need a short string. A malformed object
+returns `protocol.json`.
+
+`privacy.set` accepts `privacy_mode?`, `clipboard_direction?` and `paused_features?`, where
+`paused_features` is a list drawn from `clipboard`, `notifications`, `files`. Pausing is a local
+policy gate: it stops the daemon from acting on that traffic without changing what is advertised to
+peers, and an unknown name is `protocol.unsupported` rather than being ignored.
 
 ## 5. Snapshot
 

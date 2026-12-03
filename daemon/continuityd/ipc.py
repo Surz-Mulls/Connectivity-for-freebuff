@@ -276,14 +276,19 @@ class IPCServer:
         return self.manager.settings.public()
 
     async def _cmd_settings_set(self, command: dict) -> dict:
-        allowed = {"clipboard_allow_sensitive", "clipboard_images", "notifications_enabled",
-                   "notifications_include_sensitive", "files_auto_accept", "adb_enabled",
-                   "discovery_enabled", "verification_code_handoff", "log_level"}
-        for key, value in (command.get("settings") or {}).items():
+        allowed = {"clipboard_allow_sensitive", "clipboard_images", "clipboard_auto_clear_s",
+                   "notifications_enabled", "notifications_include_sensitive",
+                   "notifications_retention_days", "files_auto_accept", "adb_enabled",
+                   "discovery_enabled", "log_level"}
+        settings = command.get("settings")
+        if not isinstance(settings, dict):
+            raise ProtocolError("protocol.json", "settings must be an object")
+        for key, value in settings.items():
             if key not in allowed:
                 raise ProtocolError("protocol.unsupported", f"setting {key!r} is not settable")
-            setattr(self.manager.settings, key, value)
+            setattr(self.manager.settings, key, _validated_setting(self.manager.settings, key, value))
         self.manager.settings.save()
+        self.manager.bus.emit("settings.changed", self.manager.settings.public())
         return self.manager.settings.public()
 
     async def _cmd_diagnostics_run(self, command: dict) -> dict:
@@ -337,6 +342,43 @@ async def _http_reply(writer: asyncio.StreamWriter, status: int, payload: dict) 
             "Connection: close\r\n\r\n")
     writer.write(head.encode() + body)
     await writer.drain()
+
+
+
+SETTING_BOUNDS = {
+    "clipboard_auto_clear_s": (0, 86400),
+    "notifications_retention_days": (1, 365),
+}
+
+
+def _validated_setting(settings, key: str, value):
+    """Type-check a setting against its current field instead of trusting JSON.
+
+    ``setattr`` used to accept anything: ``notifications_enabled: "false"`` is a truthy string and
+    silently *enabled* mirroring, and an object in a list field could reach code that indexes it.
+    """
+    current = getattr(settings, key)
+    if isinstance(current, bool):
+        if not isinstance(value, bool):
+            raise ProtocolError("protocol.json", f"setting {key!r} must be a boolean")
+        return value
+    if isinstance(current, int):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ProtocolError("protocol.json", f"setting {key!r} must be an integer")
+        low, high = SETTING_BOUNDS.get(key, (0, 2**31 - 1))
+        if not low <= value <= high:
+            raise ProtocolError("protocol.json",
+                                f"setting {key!r} must be between {low} and {high}")
+        return value
+    if isinstance(current, str):
+        if not isinstance(value, str) or len(value) > 64:
+            raise ProtocolError("protocol.json", f"setting {key!r} must be a short string")
+        return value
+    if isinstance(current, list):
+        if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+            raise ProtocolError("protocol.json", f"setting {key!r} must be a list of strings")
+        return [item[:256] for item in value][:32]
+    raise ProtocolError("protocol.unsupported", f"setting {key!r} cannot be set")
 
 
 def _same_uid(writer: asyncio.StreamWriter) -> bool:

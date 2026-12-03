@@ -55,8 +55,12 @@ class NotificationService:
 
     # ---------------------------------------------------------------- inbound
     async def on_post(self, session: Session, body: dict) -> dict:
-        if not self.settings.notifications_enabled:
+        if (not self.settings.notifications_enabled
+                or not self.settings.feature_allowed("notifications")):
             raise SessionError("privacy.blocked", "notification mirroring is disabled")
+        # Retention is enforced on the surface people actually read: without a trim the
+        # ``notifications_retention_days`` setting had no effect at all.
+        self.trim()
         key = str(body.get("key", ""))[:256]
         if not key:
             raise ProtocolError("protocol.json", "notification key required")
@@ -133,4 +137,5 @@ class NotificationService:
         return len(stale)
 
     def snapshot(self) -> list[dict]:
+        self.trim()
         return [item.public() for item in self.items.values() if not item.dismissed]

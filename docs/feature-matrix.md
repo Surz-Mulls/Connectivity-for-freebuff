@@ -33,8 +33,9 @@ Nothing below is marked passing because it compiled.
 | Phone→desktop text sync | implemented-and-tested (daemon side) | digest verification, duplicate suppression, direction gating |
 | Background phone clipboard read | **blocked** | Android 15 blocks background clipboard reads; only foreground/Quick Settings/share actions are wired |
 | Sensitive content blocked by default | implemented-and-tested | `looks_sensitive` + policy tests |
+| Sensitive text auto-clear | implemented-and-tested (daemon) | `clipboard_auto_clear_s` was never read before; a forwarded or received sensitive item now schedules a local clear, and the timer refuses to wipe newer content. `test_privacy_and_settings.py` covers fire and no-op-at-zero |
 | Image clipboard | **not-implemented** | capability not advertised |
-| Loop suppression | implemented-and-tested | digest `duplicate` test |
+| Loop suppression | implemented-and-tested | inbound digest `duplicate` test, plus the desktop now records the digest it pushed so the phone echoing it back is suppressed too |
 
 ## Files, sharing and sync
 
@@ -53,7 +54,7 @@ Nothing below is marked passing because it compiled.
 
 | Feature | Status | Evidence / note |
 |---|---|---|
-| Mirror notifications (dedupe, actions, retention) | implemented-unverified | daemon store + Android listener; no unit test yet |
+| Mirror notifications (dedupe, actions, retention) | implemented-unverified | daemon store + Android listener; retention (`notifications_retention_days`) is now actually applied on post and on snapshot (`test_privacy_and_settings.py`). The Android listener itself still needs a device |
 | Reply through the notification's own RemoteInput | implemented-unverified | `NotificationRelay.reply` |
 | Sensitive notification redaction handling | implemented-unverified | honours opt-in; app-op is user-applied, never automated |
 | Media metadata/control | **not-implemented** | explicit `capability.denied` |
@@ -98,6 +99,7 @@ Nothing below is marked passing because it compiled.
 | Quickshell panel consuming real backend state | implemented-unverified | `integrations/quickshell/`; no Quickshell here |
 | Qt 6/QML desktop UI | implemented-unverified | QML authored; no Qt runtime installed on this host |
 | Privacy dashboard (both platforms) | implemented-unverified | daemon tested via IPC; UIs need devices |
+| Feature pause (`clipboard`, `notifications`, `files`) | implemented-and-tested (daemon) | `paused_features` was stored and shown but never enforced; every gate now consults `feature_allowed`, and unknown names are rejected. Android dismissal events obey the mirroring/privacy gates (device test outstanding) |
 | Full diagnostics + JSON/Markdown export + redaction | implemented-and-tested | `test_diagnostics.py` |
 | Design tokens → generated QML/Compose + drift check | implemented-and-tested | `scripts/generate-theme.py --check` |
 | Shevery/Shizuku modules | **not-implemented** | documented decision: privilege/maintenance cost not justified for core paths |
@@ -106,7 +108,8 @@ Nothing below is marked passing because it compiled.
 
 Tested here: pin mismatch, revoked identity, declined pairing, SAS mismatch, unknown/malformed
 frames, oversized frames, truncated frames, unsafe file names, digest mismatch, out-of-order and
-oversized chunks, clipboard sensitive-content block, settings allowlist, IPC peer-UID check, HTTP
+oversized chunks, clipboard sensitive-content block and auto-clear, feature pauses, typed settings
+rejection (wrong JSON types and out-of-range integers), settings allowlist, IPC peer-UID check, HTTP
 bearer requirement.
 
 Not tested here (needs real peers/hardware): hostile-peer fuzzing beyond the frame/name cases,

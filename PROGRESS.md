@@ -5,6 +5,34 @@ Newest entry on top. One entry per module. Status vocabulary: **implemented-and-
 
 ---
 
+## 2026-12-03 — Audit pass: dead settings wired, policy gaps closed
+
+Branch `Grok`, on top of the four post-test.4 review fixes. This pass looked for settings and
+policy surfaces that existed but were never read, plus the remaining leak found while re-reading
+discovery and the Android listener.
+
+| Fix | Commit | Status | Evidence |
+|---|---|---|---|
+| Paused features are enforced | `PENDING` | implemented-and-tested (daemon) | `paused_features` was accepted, stored and shown in the snapshot but no gate consulted it, so pausing clipboard, notifications or files did nothing. Every gate now calls `Settings.feature_allowed`, `privacy.set` rejects unknown names (and non-lists), and duplicates are collapsed. 4 tests |
+| Clipboard auto-clear and push loop suppression | `PENDING` | implemented-and-tested (daemon) | `clipboard_auto_clear_s` was never read: forwarded and received sensitive text now schedules a local clear, skips clearing if newer content arrived, and 0 disables it. `push_local` now records the digest it sent (previously only inbound text did), so the phone echoing a pushed item is suppressed instead of bouncing it back. 3 tests |
+| Notification retention applied | `PENDING` | implemented-and-tested (daemon) | `notifications_retention_days` had no effect because `trim()` was never called; it now runs on every post and snapshot. Test ages an item three days with a one-day retention |
+| `settings.set` validates types and bounds | `PENDING` | implemented-and-tested | `setattr` accepted any JSON: `notifications_enabled: "false"` is a truthy string and silently enabled mirroring. Values are now checked against the existing field type, integer settings honour documented bounds, lists must be lists of strings, and the unimplemented `verification_code_handoff` flag is refused instead of stored. 2 tests |
+| Discovery restart closes the previous Zeroconf instance | `PENDING` | implemented-and-tested (unit) | `start()` cancelled the periodic browser but overwrote `_azc`, leaking a live advertisement socket. A restart now unregisters and closes it first; the test starts twice and asserts the first instance is closed and the second registered |
+| Daemon shutdown awaits cancelled reconnect loops | `PENDING` | implemented-and-tested (unit) | Tasks were cancelled but never gathered, so shutdown could leave a pending task error behind. `stop()` now gathers them |
+| Android dismissal events obey privacy gates | `PENDING` | implemented-unverified (Android) | `onNotificationRemoved` sent every dismissal key even with mirroring disabled, privacy mode on, or for our own package. It now applies the same gates as `onNotificationPosted`. JVM tests cannot exercise a `NotificationListenerService` here; device check outstanding |
+
+### Checks run for this pass
+
+Daemon suite **118 passed** (`test_privacy_and_settings.py` adds 10). Android
+`:app:testDebugUnitTest` **33 tests, 0 failures**, `BUILD SUCCESSFUL` in 2m29s. Theme drift check
+clean. Release tooling fixtures pass: `test_verify_release.py`, `test_check_appimage_glibc.py`
+(11 fail-closed cases) and `test_browser_extension_install.py`.
+
+Still unimplemented and now recorded as such rather than silently accepted: verification-code
+handoff, media control, camera, folder sync, DeX on Android. The `history_enabled` and
+`history_retention_days` settings remain unused; they are not exposed through `settings.set`, and
+the transfer history is in-memory only.
+
 ## 2026-11-27 — Post-test.4 review pass: four remaining findings fixed
 
 Branch `Grok`, four code commits on top of `06b98c8`. No tag was moved and no release was published;

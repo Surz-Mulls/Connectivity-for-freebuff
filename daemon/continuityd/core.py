@@ -19,7 +19,7 @@ from typing import Any
 
 from . import __version__
 from .clipboard import ClipboardService
-from .config import Settings, runtime_dir
+from .config import PAUSABLE_FEATURES, Settings, runtime_dir
 from .dex import DexError, DexService
 from .diagnostics import DiagnosticsRunner, export as export_report
 from .discovery import DISCOVERY_ACTIVE_INTERVAL, DISCOVERY_IDLE_INTERVAL, Discovery
@@ -196,10 +196,16 @@ class DeviceManager:
         self.emit("daemon.started", {"port": self.port, "fingerprint": self.identity.fingerprint})
 
     async def stop(self) -> None:
-        for state in self.reconnects.values():
-            if state.task is not None and not state.task.done():
-                state.task.cancel()
+        pending = [state.task for state in self.reconnects.values()
+                   if state.task is not None and not state.task.done()]
+        for task in pending:
+            task.cancel()
         self.reconnects.clear()
+        # Await the cancelled loops so shutdown leaves no pending task behind (a cancelled loop
+        # still runs its ``finally``/state reset and would otherwise surface as an unretrieved
+        # task error after the loop closes).
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
         for future, _ in list(self._pairing_requests.values()):
             if not future.done():
                 future.set_result(False)
@@ -596,7 +602,17 @@ class DeviceManager:
                 raise ProtocolError("protocol.json", "invalid clipboard direction")
             self.settings.clipboard_direction = clipboard_direction
         if paused_features is not None:
-            self.settings.paused_features = [str(f)[:32] for f in paused_features][:32]
+            if not isinstance(paused_features, list):
+                raise ProtocolError("protocol.json", "paused_features must be a list")
+            cleaned: list[str] = []
+            for feature in paused_features:
+                name = str(feature)[:32]
+                if name not in PAUSABLE_FEATURES:
+                    raise ProtocolError("protocol.unsupported",
+                                        f"feature {name!r} cannot be paused")
+                if name not in cleaned:
+                    cleaned.append(name)
+            self.settings.paused_features = cleaned
         self.settings.save()
         self.clipboard.status["direction"] = self.settings.clipboard_direction
         snapshot = self.snapshot()["privacy"]

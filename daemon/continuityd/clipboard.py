@@ -8,6 +8,7 @@ as unavailable instead of pretending.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import re
 import shutil
@@ -71,6 +72,8 @@ class ClipboardService:
         self.backend = backend or detect_backend()
         self.last_digest = ""
         self.last_text = ""
+        #: pending auto-clear timer for forwarded sensitive text (see ``clipboard_auto_clear_s``)
+        self._clear_handle: asyncio.TimerHandle | None = None
         self.status = {
             "backend": self.backend.name,
             "available": self.backend.available,
@@ -80,13 +83,13 @@ class ClipboardService:
 
     # ---------------------------------------------------------------- policy
     def can_send_to_phone(self) -> bool:
-        return (self.settings.clipboard_enabled
-                and self.settings.privacy_mode is False
+        return (self.settings.feature_allowed("clipboard")
+                and self.settings.clipboard_enabled
                 and self.settings.clipboard_direction in ("both", "to_phone"))
 
     def can_receive_from_phone(self) -> bool:
-        return (self.settings.clipboard_enabled
-                and self.settings.privacy_mode is False
+        return (self.settings.feature_allowed("clipboard")
+                and self.settings.clipboard_enabled
                 and self.settings.clipboard_direction in ("both", "to_desktop"))
 
     # ---------------------------------------------------------------- local clipboard
@@ -119,13 +122,20 @@ class ClipboardService:
         text = self.read_local()
         if not text:
             raise SessionError("capability.denied", "local clipboard is empty or unavailable")
-        if looks_sensitive(text) and not self.settings.clipboard_allow_sensitive:
+        sensitive = looks_sensitive(text)
+        if sensitive and not self.settings.clipboard_allow_sensitive:
             raise SessionError("privacy.blocked",
                                "clipboard content looks sensitive; enable sensitive sharing first")
-        return await session.request(Msg.CLIPBOARD_SET, {
-            "kind": "text", "data": text, "digest": digest_text(text),
-            "sensitive": looks_sensitive(text),
+        digest = digest_text(text)
+        result = await session.request(Msg.CLIPBOARD_SET, {
+            "kind": "text", "data": text, "digest": digest, "sensitive": sensitive,
         })
+        # Record what we just sent so the phone echoing it back is suppressed as a duplicate
+        # (previously only inbound text updated the digest, so a push could bounce straight back).
+        self.last_digest, self.last_text = digest, text
+        if sensitive:
+            self._schedule_auto_clear(digest)
+        return result
 
     async def on_set(self, session: Session, body: dict) -> dict:
         if not self.can_receive_from_phone():
@@ -151,6 +161,8 @@ class ClipboardService:
         applied = self.write_local(text)
         self.last_digest = digest
         self.last_text = text
+        if sensitive:
+            self._schedule_auto_clear(digest)
         self.status["last_result"] = "applied" if applied else "received-no-backend"
         self.emit("clipboard.updated", {"digest": digest, "source": "phone",
                                         "sensitive": sensitive, "applied": applied,
@@ -160,8 +172,42 @@ class ClipboardService:
 
     def clear_local(self) -> bool:
         """Auto-clear after a sensitive handoff; never leaves the text in our own state."""
+        self._cancel_auto_clear()
         cleared = self.write_local("")
+        self.last_digest = ""
         self.last_text = ""
         self.status["last_result"] = "cleared"
         self.emit("clipboard.cleared", {})
         return cleared
+
+    # ---------------------------------------------------------------- auto-clear
+    def _schedule_auto_clear(self, digest: str) -> None:
+        """Clear the local clipboard after ``clipboard_auto_clear_s`` for sensitive text.
+
+        The setting existed but nothing read it, so forwarded passwords and codes stayed on the
+        desktop clipboard forever. Zero (or negative) disables the timer.
+        """
+        try:
+            delay = float(self.settings.clipboard_auto_clear_s or 0)
+        except (TypeError, ValueError):
+            delay = 0.0
+        if delay <= 0:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:  # no loop (sync unit call): nothing to schedule on
+            return
+        self._cancel_auto_clear()
+        self._clear_handle = loop.call_later(delay, self._auto_clear, digest)
+
+    def _cancel_auto_clear(self) -> None:
+        handle, self._clear_handle = self._clear_handle, None
+        if handle is not None:
+            handle.cancel()
+
+    def _auto_clear(self, digest: str) -> None:
+        self._clear_handle = None
+        # Only clear the text we scheduled: a newer clipboard value must not be wiped.
+        if digest and self.last_digest != digest:
+            return
+        self.clear_local()

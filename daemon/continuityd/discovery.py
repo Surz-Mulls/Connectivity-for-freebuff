@@ -172,8 +172,11 @@ class Discovery:
         return properties
 
     async def start(self, port: int) -> bool:
-        # A restart (network change) must not leave the previous periodic browser running.
+        # A restart (network change) must not leave the previous periodic browser running, and the
+        # old Zeroconf instance must be closed: overwriting ``_azc`` leaked a live advertisement
+        # socket and kept the stale address published.
         await self._stop_periodic()
+        await self._close_zeroconf()
         if not self.settings.discovery_enabled:
             return False
         try:
@@ -275,13 +278,17 @@ class Discovery:
                 log.exception("discovery result callback failed")
         return peers
 
+    async def _close_zeroconf(self) -> None:
+        azc, self._azc = getattr(self, "_azc", None), None
+        if azc is None:
+            return
+        try:
+            await azc.async_unregister_all_services()
+            await azc.async_close()
+        except Exception:  # noqa: BLE001 - shutdown must never raise
+            log.debug("closing zeroconf failed", exc_info=True)
+
     async def stop(self) -> None:
         await self._stop_periodic()
-        azc = getattr(self, "_azc", None)
-        if azc:
-            try:
-                await azc.async_unregister_all_services()
-                await azc.async_close()
-            except Exception:  # noqa: BLE001
-                pass
+        await self._close_zeroconf()
         self.available = False
