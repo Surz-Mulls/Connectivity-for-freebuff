@@ -28,6 +28,29 @@ Daemon suite **118 passed** (`test_privacy_and_settings.py` adds 10). Android
 clean. Release tooling fixtures pass: `test_verify_release.py`, `test_check_appimage_glibc.py`
 (11 fail-closed cases) and `test_browser_extension_install.py`.
 
+### Published as v0.1.0-test.5
+
+CI [47063693444](https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47063693444) on
+`11ab786` is green (python, android, linux, arch-makepkg, appimage-images). The dispatch-only release
+run [47064151163](https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47064151163)
+built the candidate, ran `tools/verify_release.py --local --expect-commit 11ab786`, published the
+pre-release and ran the published-tag verifier: **build success, publish success**. Both jobs ran on
+the exact commit the tag points at.
+
+Tag `v0.1.0-test.5` -> `11ab786`, pre-release with 9 assets:
+AppImage 136,833,528 B `b561192e…`; APK 29,219,163 B `dcf59b95…` (debug-signed); Arch
+`continuity-0.1.0.test.5-1` 82,150 B `95429a57…` (makepkg, installed and checked in the Arch
+container); portable 161,671 B `8e3c7c89…`; desktop 208 B `c77eb75d…`; plus BUILD-MANIFEST, notes,
+validation report and SHA256SUMS. `main` is untouched and test.1–test.4 are unchanged.
+
+Independent local verifier on the published tag: **17 PASS, 1 FAIL**. Every content check passes
+(SHA256SUMS, manifest commit, AppImage extract/ELF/host paths, APK v2 signature, Arch metadata,
+portable layout, report hashes). The one FAIL is the AppImage self-test, which cannot start in this
+cloud VM because `libglib-2.0.so.0` is absent and `sudo` is blocked by `no_new_privs`; it passed in
+the publish job on the same bytes. That is recorded as an environment limitation, not a pass.
+Symbol scan of the published test.5 AppImage: **312 inspected, 0 failed** — GLIBC 2.34, GLIBCXX
+3.4.29, CXXABI 1.3.13, no OPENSSL.
+
 Still unimplemented and now recorded as such rather than silently accepted: verification-code
 handoff, media control, camera, folder sync, DeX on Android. The `history_enabled` and
 `history_retention_days` settings remain unused; they are not exposed through `settings.set`, and
@@ -63,7 +86,7 @@ Candidate assets (artifact 147,315,998 B): AppImage 136,677,880 B `314801a6…`;
 check passed, but the AppImage self-test could not load `libglib-2.0.so.0` in this VM (no system Qt
 runtime, and sudo is blocked by `no_new_privs`). The same self-test passed in the CI build and
 `linux` jobs. The local symbol scan of the candidate AppImage was **312 inspected, 0 failed**: GLIBC
-2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL. Publication is waiting for explicit owner approval.
+2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL. Publication was waiting for explicit owner approval; that candidate was superseded by v0.1.0-test.5, published on 2026-12-03 (see the entry above).
 
 Not verified (device/browser-bound, unchanged): real Mi 12 Wi-Fi/sleep-wake/IPv6 reconnect, the
 `SharedPreferences` migration through a real Android `Context` (no Robolectric; the pure migration

@@ -1,19 +1,19 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-03T08:06:15Z",
+  "updated": "2026-12-03T08:21:00Z",
   "project": "Connectivity for FreeBuff",
   "stage": "pre-release-published",
   "module": "post-test.4 audit: paused-feature enforcement, clipboard auto-clear, notification retention, typed settings, discovery restart cleanup",
-  "state": "audit fixes committed on Grok; daemon 118 tests and Android 33 JVM tests pass locally; device-bound paths remain implemented-unverified",
+  "state": "v0.1.0-test.5 published as a pre-release from 11ab786, including the four post-test.4 review fixes and the audit fixes (paused features, clipboard auto-clear, retention, typed settings, discovery restart); device and browser-session paths remain implemented-unverified",
   "branch": "Grok",
-  "head_commit": "b96fccfa6fe4d2419eb6673c38d7d67cd89bbe7d",
-  "head_commit_role": "commit the v0.1.0-test.4 tag points at; a later STATUS/PROGRESS record does not move the tag",
+  "head_commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
+  "head_commit_role": "commit the v0.1.0-test.5 tag points at",
   "post_test4_code_head": "511517f3f951db050b6387a7c87e1bb665544bb6",
-  "tag": "v0.1.0-test.4",
+  "tag": "v0.1.0-test.5",
   "tag_published": true,
-  "tag_target_commit": "b96fccfa6fe4d2419eb6673c38d7d67cd89bbe7d",
-  "release_published_at": "2026-11-26T03:52:48Z",
-  "release_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.4",
+  "tag_target_commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
+  "release_published_at": "2026-12-03T08:17:08Z",
+  "release_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.5",
   "release_prerelease": true,
   "release_draft": false,
   "release_asset_count": 9,
@@ -36,26 +36,15 @@
       "tag": "v0.1.0-test.3",
       "commit": "d9bad85b587f84a1c417815630561fbec2f8a901",
       "asset_count": 9,
-      "note": "tag, release and assets unchanged by the test.4 publish"
+      "note": "tag, release and assets unchanged by the test.4 and test.5 publishes"
+    },
+    {
+      "tag": "v0.1.0-test.4",
+      "commit": "b96fccfa6fe4d2419eb6673c38d7d67cd89bbe7d",
+      "asset_count": 9,
+      "note": "tag, release and assets unchanged by the test.5 publish"
     }
   ],
-  "prepared_candidate": {
-    "tag": "v0.1.0-test.5",
-    "published": false,
-    "commit": "e20ea157d9f59f70087bd25e9c3f45afd63c5d64",
-    "run": 45936221210,
-    "run_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/45936221210",
-    "publish_job": "skipped (confirm empty)",
-    "artifact_bytes": 147315998,
-    "assets": {
-      "continuity-linux-x86_64.AppImage": "314801a69549318e60b0cbb9c43b882e21c57b299770f6199143e9f3f24e824c",
-      "continuity-android-debug.apk": "de9eb0fa61d641381ca3e19fe304aae0facd3fdb3971928b9425ead3ce0ee999",
-      "continuity-0.1.0.test.5-1-x86_64.pkg.tar.zst": "c2f2c5520f29d5ddfe2c479c2da047bde894c0e93343a952e704b495184e4792",
-      "continuity-linux-x86_64-portable.tar.zst": "d595e698410a00c7f1e293eecb3a3902b3bd5306e3da6efbed348f5e23a93029",
-      "continuity.desktop": "c77eb75d8a3138a4730920fc2271c57b5821f075ce5929f1307fee4193480914"
-    },
-    "note": "No v0.1.0-test.5 tag or release exists. Publication needs the owner's explicit approval. The candidate manifest commit is the code commit e20ea15; the later docs record commit does not change the binaries."
-  },
   "release_record": "PROGRESS.md",
   "corrections": "docs/RELEASE_CORRECTIONS.md",
   "user_validation": "docs/USER_VALIDATION.md",
@@ -71,11 +60,13 @@
     "ci": "Run 45750925326 on b96fccf: python (99 passed), android, linux, arch-makepkg, appimage-images all success.",
     "release_candidate": "Run 45751208542 on b96fccf: build and publish success. tools/verify_release.py --local on the downloaded assets: 0 FAIL, 0 WARN. Arch pkgver 0.1.0.test.4, verify-arch-install ok.",
     "ci_after_post_test4_fixes": "Run 45935541196 on e20ea15: python, android, linux, arch-makepkg, appimage-images all success.",
-    "candidate_v0_1_0_test5": "Run 45936221210 on e20ea15: build success, publish skipped (confirm empty). assemble-release.py invoked tools/verify_release.py and passed. Artifact release-candidate 147,315,998 B; the first dispatch (45935815320) failed during Android dependency resolution with Maven Central HTTP 429 and was retried.",
-    "candidate_local_verifier": "Independent tools/verify_release.py --local --expect-commit e20ea15: 16 PASS, 1 FAIL. SHA256SUMS, manifest commit, AppImage extract/ELF/host paths, APK signature, Arch metadata, portable layout and report hashes pass. The AppImage self-test cannot start in this VM because libglib-2.0.so.0 is absent and sudo is blocked; the same self-test passed in the CI build and linux jobs. Recorded as an environment limitation, not a pass.",
-    "candidate_scan": "scripts/check-appimage-glibc.py on the candidate AppImage: 312 inspected, 0 failed; GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
+    "candidate_local_verifier": "Superseded by published_verifier_local for v0.1.0-test.5.",
     "privacy_settings": "daemon/tests/test_privacy_and_settings.py -> 10 passed: paused clipboard/notifications/files reject traffic, unknown pause names rejected, sensitive clipboard auto-clears without wiping newer text, pushed digest suppresses the echo, expired notifications trimmed on post and snapshot, settings.set rejects wrong types/bounds/unimplemented keys, discovery restart closes the old Zeroconf.",
-    "android_after_audit": "33 JVM tests, 0 failures; :app:testDebugUnitTest BUILD SUCCESSFUL in 2m29s (NotificationRelay dismissal gating has no JVM test)."
+    "android_after_audit": "33 JVM tests, 0 failures; :app:testDebugUnitTest BUILD SUCCESSFUL in 2m29s (NotificationRelay dismissal gating has no JVM test).",
+    "ci_after_audit": "Run 47063693444 on 11ab786: python, android, linux, arch-makepkg, appimage-images all success.",
+    "release_candidate_test5": "Run 47064151163 on 11ab786: build success, publish success (confirm=v0.1.0-test.5). The publish job's local verifier and the published-tag verifier both ran; tag and 9 assets created.",
+    "published_verifier_local": "Independent tools/verify_release.py v0.1.0-test.5 in this VM: 17 PASS, 1 FAIL. All content checks pass (SHA256SUMS, manifest commit, AppImage extract/ELF/host paths, APK signature, Arch metadata, portable layout, report hashes). The AppImage self-test cannot start here because libglib-2.0.so.0 is absent and sudo is blocked by no_new_privs; the same self-test passed in the CI publish job on the same bytes. Recorded as an environment limitation, not a pass.",
+    "published_scan_test5": "scripts/check-appimage-glibc.py on the published test.5 AppImage (sha256 b561192e\u2026): 312 inspected, 0 failed; GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL."
   },
   "published_assets": {
     "continuity-android-debug.apk": {
@@ -136,6 +127,13 @@
       "result": "published pre-release; local verifier 0 FAIL/0 WARN on downloaded assets",
       "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/45751208542",
       "ci": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/45750925326"
+    },
+    "released_v0_1_0_test5": {
+      "run": 47064151163,
+      "commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
+      "result": "published pre-release; 9 assets; publish job verified the exact bytes",
+      "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47064151163",
+      "ci": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47063693444"
     }
   },
   "hardware": {
@@ -157,13 +155,13 @@
     "real_distrobox": "implemented-unverified"
   },
   "needs_user": [
-    "Run docs/USER_VALIDATION.md on the Mi 12 and Hyprland laptop; the release is explicitly not device-tested.",
+    "Run docs/USER_VALIDATION.md on the Mi 12 and Hyprland laptop; v0.1.0-test.5 is explicitly not device-tested.",
     "Use only v0.1.0-test.3 or later. The test.1/test.2 AppImages are defective and their Arch assets are manual layout archives.",
     "Firefox/Zen native-host registration is tested, but a real Firefox/Zen session is needed to confirm MV3 service-worker/event-page behavior.",
-    "Real Wi-Fi reconnection, IPv6 reconnect and the Android SharedPreferences migration need a device; the parser and policy logic are unit-tested.",
-    "The old-release correction notice in docs/RELEASE_CORRECTIONS.md was deliberately not applied.",
+    "Real Wi-Fi reconnection, IPv6 reconnect, the Android SharedPreferences migration and the notification listener dismissal gate need a device.",
     "Real Distrobox/podman remains unverified here; a machine with those tools can run scripts/build-arch-distrobox.sh and verify-arch-install.sh.",
-    "The v0.1.0-test.5 candidate is built but not published; publishing needs explicit approval."
+    "The AppImage self-test could not run in this cloud VM (no libglib-2.0.so.0, no sudo); it passed in the release job on the same bytes. A desktop with a Qt/glib runtime should re-run tools/verify_release.py v0.1.0-test.5.",
+    "Debian/RPM packaging has no infrastructure in this repo; no packages were produced or claimed."
   ],
   "release_gate_summary": {
     "exact_commit_ci_green": true,
@@ -174,14 +172,14 @@
     "base_image_job_green": true,
     "old_releases_untouched": true,
     "main_untouched": true,
-    "new_pre_release": "v0.1.0-test.4",
+    "new_pre_release": "v0.1.0-test.5",
     "post_release_fixes_ci_green": true,
     "post_release_fixes_release_candidate_dry_build": true,
     "post_test4_fixes_ci_green": true,
     "post_test4_fixes_candidate_prepared": true,
-    "post_test4_fixes_candidate_published": false,
     "post_audit_fixes_local_tests": true,
-    "post_audit_fixes_ci_green": false
+    "post_audit_fixes_ci_green": true,
+    "post_audit_fixes_candidate_published": true
   },
   "fixes": {
     "fix1_android_reconnect": {
@@ -267,5 +265,56 @@
       "detail": "Discovery.start closes the previous AsyncZeroconf before re-registering; DeviceManager.stop gathers cancelled reconnect tasks; NotificationService applies retention on post and snapshot; Android onNotificationRemoved honours the same mirroring/privacy gates as posts.",
       "unverified": "Android dismissal gating needs a device/emulator with the listener connected."
     }
+  },
+  "published_candidate": {
+    "tag": "v0.1.0-test.5",
+    "published": true,
+    "commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
+    "run": 47064151163,
+    "run_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47064151163",
+    "ci_run": 47063693444,
+    "publish_job": "build success, publish success (confirm=v0.1.0-test.5)",
+    "assets": {
+      "continuity-linux-x86_64.AppImage": {
+        "size": 136833528,
+        "sha256": "b561192e933f1dd56beec5aab03ad2975201efd46660f0a0b0839f45fb43a6ac"
+      },
+      "continuity-android-debug.apk": {
+        "size": 29219163,
+        "sha256": "dcf59b95478be315a5fd90ac860f27af0271d9932084d0cc769c095ccc522474",
+        "signing": "debug"
+      },
+      "continuity-0.1.0.test.5-1-x86_64.pkg.tar.zst": {
+        "size": 82150,
+        "sha256": "95429a57efe25f0bf9ddd7f0cde966572661db7a159cfcefdcb169a4656118e7",
+        "type": "makepkg"
+      },
+      "continuity-linux-x86_64-portable.tar.zst": {
+        "size": 161671,
+        "sha256": "8e3c7c89cd945c80c86d09bb610d219ee31c67077671840e3b9ddc220f54a35c"
+      },
+      "continuity.desktop": {
+        "size": 208,
+        "sha256": "c77eb75d8a3138a4730920fc2271c57b5821f075ce5929f1307fee4193480914"
+      },
+      "BUILD-MANIFEST.json": {
+        "size": 1747,
+        "sha256": "e448e0f0e4af8f6bc650c7aae09569ce9da7124752545676d115e66db7cbfec7",
+        "commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20"
+      },
+      "SHA256SUMS": {
+        "size": 781,
+        "sha256": "81cd282e27917a4b933f64ab636b56500757d5dd048b284ab28685db9d665c92"
+      },
+      "RELEASE_NOTES_v0.1.0-test.5.md": {
+        "size": 3945,
+        "sha256": "9af2d9939721c5269ce6aa128e0e8e2d9253643394dddc34d164e912ae5e4f0c"
+      },
+      "VALIDATION_REPORT_v0.1.0-test.5.md": {
+        "size": 3431,
+        "sha256": "8c83971fa941c9ecd8f2e3152f73bd628b9ce163253e929cdffb966b15043e00"
+      }
+    },
+    "note": "Published from the exact commit the CI run 47063693444 passed on. The publish job ran tools/verify_release.py --local --expect-commit on the candidate bytes and the published-tag verifier as part of the release."
   }
 }
