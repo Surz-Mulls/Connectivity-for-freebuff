@@ -1,14 +1,14 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-11-27T04:05:00Z",
+  "updated": "2026-12-03T08:06:15Z",
   "project": "Connectivity for FreeBuff",
   "stage": "pre-release-published",
-  "module": "post-v0.1.0-test.4 review fixes on Grok (periodic discovery, fail-closed scanner, duplicate rejection, target validation) and a prepared v0.1.0-test.5 candidate",
-  "state": "four follow-up fixes committed, CI green, candidate built and verified in CI but NOT published; device and browser-session paths remain implemented-unverified",
+  "module": "post-test.4 audit: paused-feature enforcement, clipboard auto-clear, notification retention, typed settings, discovery restart cleanup",
+  "state": "audit fixes committed on Grok; daemon 118 tests and Android 33 JVM tests pass locally; device-bound paths remain implemented-unverified",
   "branch": "Grok",
   "head_commit": "b96fccfa6fe4d2419eb6673c38d7d67cd89bbe7d",
   "head_commit_role": "commit the v0.1.0-test.4 tag points at; a later STATUS/PROGRESS record does not move the tag",
-  "post_test4_code_head": "b68d45373a6367791e66b4fdd856a81334df03ae",
+  "post_test4_code_head": "511517f3f951db050b6387a7c87e1bb665544bb6",
   "tag": "v0.1.0-test.4",
   "tag_published": true,
   "tag_target_commit": "b96fccfa6fe4d2419eb6673c38d7d67cd89bbe7d",
@@ -60,12 +60,12 @@
   "corrections": "docs/RELEASE_CORRECTIONS.md",
   "user_validation": "docs/USER_VALIDATION.md",
   "tests": {
-    "python": "107 passed (.venv/bin/python -m pytest daemon/tests -q); baseline was 99 before the eight periodic-discovery tests.",
+    "python": "118 passed (.venv/bin/python -m pytest daemon/tests -q); 107 before the ten privacy/settings tests.",
     "android": "33 JVM tests, 0 failures (:app:testDebugUnitTest BUILD SUCCESSFUL in 2m03s); DesktopTargetTest 5 and DesktopTargetMigrationTest 5 cover the new validation/migration cases.",
     "theme": ".venv/bin/python scripts/generate-theme.py --check -> no drift.",
     "browser_extension": "scripts/tests/test_browser_extension_install.py -> pass: Chromium ID and Gecko ID manifests, Chromium allow-list unchanged, uninstall removes both.",
     "release_tooling": "scripts/tests/test_verify_release.py -> pass: duplicate asset names fail before download, duplicate SHA256SUMS entries fail, missing/extra/traversal/absolute names and manifest failures covered; main() exits 1 on the duplicate-sums fixture. tools/verify_release.py v0.1.0-test.3 still 0 FAIL/0 WARN.",
-    "appimage_scan": "scripts/tests/test_check_appimage_glibc.py -> 11 fail-closed cases pass; the real v0.1.0-test.4 AppImage (sha256 f8cbad51…) scanned: 312 ELF files inspected, 0 failures, GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
+    "appimage_scan": "scripts/tests/test_check_appimage_glibc.py -> 11 fail-closed cases pass; the real v0.1.0-test.4 AppImage (sha256 f8cbad51\u2026) scanned: 312 ELF files inspected, 0 failures, GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
     "periodic_discovery": "daemon/tests/test_reconnect.py + test_periodic_discovery.py + test_discovery.py -> 18 passed; exhausted trusted peer re-arms exactly one bounded series, untrusted/revoked/unknown start none, stop cancels the single browse task.",
     "reconnect_dead_host": "Simulated desktop run -> reconnect.gave_up {'attempts': 3, 'last_error': 'ConnectionError: host unreachable'}, state offline, exactly 3 attempts.",
     "ci": "Run 45750925326 on b96fccf: python (99 passed), android, linux, arch-makepkg, appimage-images all success.",
@@ -73,7 +73,9 @@
     "ci_after_post_test4_fixes": "Run 45935541196 on e20ea15: python, android, linux, arch-makepkg, appimage-images all success.",
     "candidate_v0_1_0_test5": "Run 45936221210 on e20ea15: build success, publish skipped (confirm empty). assemble-release.py invoked tools/verify_release.py and passed. Artifact release-candidate 147,315,998 B; the first dispatch (45935815320) failed during Android dependency resolution with Maven Central HTTP 429 and was retried.",
     "candidate_local_verifier": "Independent tools/verify_release.py --local --expect-commit e20ea15: 16 PASS, 1 FAIL. SHA256SUMS, manifest commit, AppImage extract/ELF/host paths, APK signature, Arch metadata, portable layout and report hashes pass. The AppImage self-test cannot start in this VM because libglib-2.0.so.0 is absent and sudo is blocked; the same self-test passed in the CI build and linux jobs. Recorded as an environment limitation, not a pass.",
-    "candidate_scan": "scripts/check-appimage-glibc.py on the candidate AppImage: 312 inspected, 0 failed; GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL."
+    "candidate_scan": "scripts/check-appimage-glibc.py on the candidate AppImage: 312 inspected, 0 failed; GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
+    "privacy_settings": "daemon/tests/test_privacy_and_settings.py -> 10 passed: paused clipboard/notifications/files reject traffic, unknown pause names rejected, sensitive clipboard auto-clears without wiping newer text, pushed digest suppresses the echo, expired notifications trimmed on post and snapshot, settings.set rejects wrong types/bounds/unimplemented keys, discovery restart closes the old Zeroconf.",
+    "android_after_audit": "33 JVM tests, 0 failures; :app:testDebugUnitTest BUILD SUCCESSFUL in 2m29s (NotificationRelay dismissal gating has no JVM test)."
   },
   "published_assets": {
     "continuity-android-debug.apk": {
@@ -177,7 +179,9 @@
     "post_release_fixes_release_candidate_dry_build": true,
     "post_test4_fixes_ci_green": true,
     "post_test4_fixes_candidate_prepared": true,
-    "post_test4_fixes_candidate_published": false
+    "post_test4_fixes_candidate_published": false,
+    "post_audit_fixes_local_tests": true,
+    "post_audit_fixes_ci_green": false
   },
   "fixes": {
     "fix1_android_reconnect": {
@@ -238,6 +242,30 @@
       "commit": "4c3d97c",
       "status": "implemented-and-tested",
       "detail": "Release-candidate is dispatch-only again; dry build 44882179185 succeeded with publish skipped."
+    },
+    "fix10_paused_features": {
+      "commit": "511517f",
+      "status": "implemented-and-tested (daemon)",
+      "detail": "Settings.feature_allowed is consulted by clipboard send/receive, notification posts and file offers/sends; privacy.set validates names against clipboard/notifications/files and collapses duplicates.",
+      "unverified": "Desktop UI control for the pause list; Android has no pause surface."
+    },
+    "fix11_clipboard_auto_clear": {
+      "commit": "511517f",
+      "status": "implemented-and-tested (daemon)",
+      "detail": "clipboard_auto_clear_s now schedules a local clear for forwarded/received sensitive text, refuses to wipe newer content and is disabled at 0. push_local records the digest it sent so the phone echo is a duplicate.",
+      "unverified": "Real Wayland/X11 clipboard round-trip; only the backend-neutral policy is tested."
+    },
+    "fix12_settings_typed": {
+      "commit": "511517f",
+      "status": "implemented-and-tested",
+      "detail": "settings.set type-checks against the current field, enforces integer bounds (auto-clear 0-86400, retention 1-365), requires string lists, and refuses verification_code_handoff because the feature is not implemented.",
+      "unverified": "None; IPC command path is exercised directly."
+    },
+    "fix13_leaks": {
+      "commit": "511517f",
+      "status": "implemented-and-tested (unit)",
+      "detail": "Discovery.start closes the previous AsyncZeroconf before re-registering; DeviceManager.stop gathers cancelled reconnect tasks; NotificationService applies retention on post and snapshot; Android onNotificationRemoved honours the same mirroring/privacy gates as posts.",
+      "unverified": "Android dismissal gating needs a device/emulator with the listener connected."
     }
   }
 }
