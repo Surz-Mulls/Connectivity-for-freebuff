@@ -194,13 +194,13 @@ jobs:
           set -euo pipefail
           pacman -Syu --noconfirm --needed \
             base-devel git sudo python python-cryptography python-zeroconf \
-            python-qrcode qt6-declarative
+            python-qrcode qt6-declarative qt6-wayland wl-clipboard libnotify
           useradd -m builder
           rm -rf /tmp/pkg
           mkdir -p /tmp/pkg /src/dist/makepkg
           bash /src/scripts/prepare-candidate-pkgbuild.sh /tmp/pkg
-          if grep -q 'refs/tags/v0.1.0-test.2' /tmp/pkg/PKGBUILD; then
-            echo "candidate PKGBUILD still points at the published tag" >&2
+          if grep -q 'refs/tags/' /tmp/pkg/PKGBUILD; then
+            echo "candidate PKGBUILD still points at a release tag archive" >&2
             exit 1
           fi
           echo "---- generated recipe (not packaging/PKGBUILD) ----"

@@ -1,4 +1,4 @@
-# Maintainer-facing Arch package definition for the published v0.1.0-test.2 sources.
+# Maintainer-facing Arch package definition for the published v0.1.0-test.5 sources.
 #
 # `makepkg -sfC` with this file downloads the tag archive below. It does not
 # package the working tree. CI and scripts/build-arch-distrobox.sh call
@@ -9,23 +9,28 @@
 # manually assembled layout archive. It has no .BUILDINFO or .MTREE and is not
 # a makepkg package.
 pkgname=continuity
-pkgver=0.1.0.test2
+pkgver=0.1.0.test5
 pkgrel=1
 pkgdesc="Local-first Android/Linux continuity: pinned pairing, clipboard, files, notifications"
 arch=('x86_64')
 url="https://github.com/Surz-Mulls/Connectivity-for-freebuff"
 license=('GPL-3.0-only')
+# qt6-wayland provides the Wayland QPA plugin the Qt 6 QML client needs on a
+# Hyprland session (X11-only installs keep working through the same package).
+# wl-clipboard supplies wl-copy/wl-paste, the only clipboard backend the daemon
+# uses on Wayland; libnotify supplies notify-send for desktop notifications.
 depends=('python' 'python-cryptography' 'python-zeroconf' 'python-qrcode'
-         'qt6-declarative')
-optdepends=('python-pyside6: alternative QML runtime instead of qt6-declarative')
-# Source is the immutable v0.1.0-test.2 tag archive (tag target 8db808a7).
-# The checksum was measured from that URL (two downloads, same digest) on 2026-11-08.
-# Do not use SKIP. Candidate commits are not built from this URL: CI and
+         'qt6-declarative' 'qt6-wayland' 'wl-clipboard' 'libnotify')
+optdepends=('python-pyside6: alternative QML runtime instead of qt6-declarative'
+            'xclip: clipboard backend on an X11 session instead of Wayland')
+# Source is the immutable v0.1.0-test.5 tag archive (tag target 11ab7868).
+# The checksum was measured from that URL on 2026-12-03. Do not use SKIP.
+# Candidate commits are not built from this URL: CI and
 # scripts/build-arch-distrobox.sh generate a separate recipe with
 # scripts/prepare-candidate-pkgbuild.sh so they package the commit under test.
-_srcdir_name="Connectivity-for-freebuff-0.1.0-test.2"
-source=("v0.1.0-test.2.tar.gz::https://github.com/Surz-Mulls/Connectivity-for-freebuff/archive/refs/tags/v0.1.0-test.2.tar.gz")
-sha256sums=('aa817ab138cca16efecb15f59def0cfe59845fad852c0e989b015f69ed1e3698')
+_srcdir_name="Connectivity-for-freebuff-0.1.0-test.5"
+source=("v0.1.0-test.5.tar.gz::https://github.com/Surz-Mulls/Connectivity-for-freebuff/archive/refs/tags/v0.1.0-test.5.tar.gz")
+sha256sums=('4a5971bd0adfade7ede9915b619802af1561e0cd89f9c217a2aced2a44093b84')
 
 package() {
   local src="$srcdir/$_srcdir_name"

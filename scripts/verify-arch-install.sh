@@ -20,7 +20,13 @@ continuityd --help >/dev/null
 continuityctl paths --json | python3 -c \
   'import json,sys; d=json.load(sys.stdin); assert {"api_config","runtime_dir","ipc"} <= d.keys()'
 
-pacman -Q python python-cryptography python-zeroconf python-qrcode qt6-declarative >/dev/null
+pacman -Q python python-cryptography python-zeroconf python-qrcode qt6-declarative \
+  qt6-wayland wl-clipboard libnotify >/dev/null
+# Hyprland is a Wayland session, so the daemon shells out to wl-copy/wl-paste for the
+# clipboard and to notify-send for desktop notifications. Assert those exist after install.
+need wl-copy
+need wl-paste
+need notify-send
 
 qml_bin=""
 for c in qml6 qml /usr/lib/qt6/bin/qml; do

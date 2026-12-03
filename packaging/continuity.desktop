@@ -4,5 +4,7 @@ Name=Continuity
 Comment=Clipboard, files and notifications between this desktop and your phone
 Exec=continuity
 Icon=continuity
+# Wayland app_id / X11 WM_CLASS, so Hyprland and other compositors group the window.
+StartupWMClass=continuity
 Categories=Network;FileTransfer;
 Terminal=false

@@ -95,15 +95,16 @@ if [ "$(id -u)" -eq 0 ]; then
 fi
 
 pkgs=(base-devel git python python-virtualenv zstd curl
-      python-cryptography python-zeroconf python-qrcode qt6-declarative)
+      python-cryptography python-zeroconf python-qrcode qt6-declarative
+      qt6-wayland wl-clipboard libnotify)
 # Full upgrade, never a partial one: `pacman -Sy` alone is unsupported on Arch.
 sudo pacman -Syu --noconfirm --needed "${pkgs[@]}"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 bash "$src/scripts/prepare-candidate-pkgbuild.sh" "$work"
-if grep -q 'refs/tags/v0.1.0-test.2' "$work/PKGBUILD"; then
-  echo "refusing to build: candidate recipe still points at the published tag" >&2
+if grep -q 'refs/tags/' "$work/PKGBUILD"; then
+  echo "refusing to build: candidate recipe still points at a release tag archive" >&2
   exit 1
 fi
 
