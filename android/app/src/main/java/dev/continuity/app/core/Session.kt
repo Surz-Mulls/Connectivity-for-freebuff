@@ -432,6 +432,7 @@ class ContinuitySession(
             Protocol.Msg.FILE_DONE -> Protocol.Msg.FILE_RESULT
             Protocol.Msg.HANDOFF_URL -> Protocol.Msg.HANDOFF_RESULT
             Protocol.Msg.STATUS_REQUEST -> Protocol.Msg.STATUS
+            Protocol.Msg.MEDIA_COMMAND -> Protocol.Msg.MEDIA_RESULT
             Protocol.Msg.PAIR_CONFIRM -> Protocol.Msg.PAIR_CONFIRM
             else -> type
         }
