@@ -1,13 +1,13 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-04T12:45:50Z",
+  "updated": "2026-12-04T12:48:50Z",
   "project": "Connectivity for FreeBuff",
   "stage": "post-release-work-unreleased",
   "module": "Media metadata/control and the metadata-only local activity shelf, on top of the published v0.1.0-test.6",
   "state": "Branch Grok gains two previously missing feature groups, both local: media state/control (the daemon validates and attributes the phone's real MediaSession state per pinned fingerprint and routes only six allowlisted transport commands; Android reads the active session through MediaSessionManager and reports no session honestly; media_enabled plus a pausable media feature gate both directions) and a metadata-only activity shelf (file/link/clipboard direction and result, never clipboard text or notification bodies; retention and a 200-row cap; IPC/CLI/Qt/Quickshell). It also stops advertising sync.folders without a handler, retains the outbound supervision task and returns CLI exit 2 for transport failures. 169 daemon tests and 36 Android JVM tests pass; the debug APK builds. Nothing in this pass was pushed, tagged or published: v0.1.0-test.6 remains the latest pre-release (from ee93803). A real phone MediaSession, live mDNS, Hyprland/Quickshell and the Qt UI remain unverified here",
   "branch": "Grok",
-  "head_commit": "0b52fe32027b2e998ab9fccb9d416e9f8f473aeb",
-  "head_commit_role": "latest code commit (media + activity shelf); documentation record b929b26 and this STATUS commit follow it",
+  "head_commit": "0c283107ccfdff4ec894f4c0859f2fc8f21c1238",
+  "head_commit_role": "latest code commit (Android media.result reply fix on top of the 0b52fe3 media/activity feature commit); documentation record b929b26 and this STATUS commit follow it",
   "post_test4_code_head": "511517f3f951db050b6387a7c87e1bb665544bb6",
   "tag": "v0.1.0-test.6",
   "tag_published": true,
@@ -81,7 +81,7 @@
     "release_candidate_test6": "Run 47308029505 on ee93803: build success (Python suite, Android JVM tests + APK, AppImage, portable, genuine makepkg in archlinux:latest with pacman -U install, assemble+verify) and publish success (local verifier on the exact bytes, tag refusal check, gh release create, published-tag verifier). 9 assets; tag -> ee93803.",
     "published_verifier_local_test6": "Independent download of all 8 listed assets from the test.6 release: sha256sum -c SHA256SUMS OK for every file; BUILD-MANIFEST tag v0.1.0-test.6 commit ee93803. tools/verify_release.py --local --expect-commit ee93803: 16 PASS, 1 FAIL. The FAIL is the AppImage self-test, blocked here by missing libglib-2.0.so.0 and no_new_privs; the same check passed in the publish job before publishing. Recorded as an environment limitation, not a pass.",
     "media_and_activity_python": "169 passed (.venv/bin/python -m pytest daemon/tests -q): test_media.py adds 10 functions (strict state validation incl. 9 malformed bodies, exact command allowlist, per-fingerprint attribution, paused-media denial, routed command with no request on rejection, disabled/absent session denial, capability truth) and test_activity.py adds 8 functions (disabled writes nothing, transfer upsert, clipboard length-only, handoff direction, retention + 200-row cap, restart persistence and durable clear, malformed file, IPC list/clear).",
-    "android_after_media_activity": "36 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest; MediaBridgeTest adds 3) and :app:assembleDebug BUILD SUCCESSFUL in 43s; APK 29390883 B produced. No device or emulator UI check was possible here."
+    "android_after_media_activity": "36 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest; MediaBridgeTest adds 3) and :app:assembleDebug BUILD SUCCESSFUL in 29s after the media.result reply mapping fix; APK 29390883 B produced. No device or emulator UI check was possible here."
   },
   "published_assets": {
     "continuity-linux-x86_64.AppImage": {
@@ -306,7 +306,7 @@
       "unverified": "Android dismissal gating needs a device/emulator with the listener connected."
     },
     "fix14_media_and_activity": {
-      "commit": "0b52fe3",
+      "commit": "0b52fe3, 0c28310",
       "status": "media implemented-unverified; activity shelf implemented-and-tested; capability/supervision/CLI fixes tested",
       "detail": "media.py validates media.state and media.command (six-action allowlist), attributes state per pinned fingerprint and gates on media_enabled/feature pause; Android MediaRelay reads the real active MediaSession and executes TransportControls, reporting absence honestly. history.py persists metadata-only activity rows to a 0600 atomic JSON file with retention/cap/clear and no clipboard text or notification bodies. advertised_capabilities no longer claims sync.folders without a handler; outbound supervision tasks are retained and awaited; CLI transport failures return exit 2 as documented.",
       "unverified": "Real phone MediaSession, notification-access grant, Qt Activity page and Quickshell panel rendering; no phone, Qt runtime or Hyprland here."
