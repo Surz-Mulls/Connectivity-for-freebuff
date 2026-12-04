@@ -5,6 +5,32 @@ Newest entry on top. One entry per module. Status vocabulary: **implemented-and-
 
 ---
 
+## 2026-12-04 — Trusted endpoint refresh (unreleased at the time of this commit)
+
+The periodic discovery loop existed, but a trusted peer that came back at a new address was still
+contacted at the stale remembered host/port: `on_discovered_peers()` checked only the advertised
+fingerprint and then reused the old target, and the fingerprint field is off by default. This entry
+is on branch `Grok`; the newest published release is still `v0.1.0-test.5` (tag `11ab786`) until the
+candidate is published below.
+
+| Fix | Commit | Status | Evidence |
+|---|---|---|---|
+| Advertised endpoints are untrusted candidates | `b7760e9` | implemented-and-tested (daemon, loopback TLS) | A discovered IPv4/IPv6 address and port may move the reconnect target only when the advertised fingerprint exactly and fully matches a non-revoked trust-store entry. Name/device-id matches, missing or different fingerprints, revoked/unknown peers and malformed values change nothing; no advertisement can create trust |
+| Pinned handshake is the only proof | `b7760e9` | implemented-and-tested (daemon, loopback TLS) | The candidate is recorded with `endpoint.verified=false` and `source=discovery`; `connect(expected_fingerprint=…)` must complete the pinned TLS handshake before the endpoint is remembered or the device is shown connected. A failed candidate is dropped (`reconnect.endpoint_rejected`) and the last authenticated endpoint is retried inside the same bounded, jittered series |
+| Endpoint input validation and one loop per peer | `b7760e9` | implemented-and-tested | Addresses are normalised as IPv4/IPv6 literals (zone ids kept for IPv6), host names/whitespace/out-of-range octets/unspecified addresses are rejected, ports must be integers (or all-digit strings) in 1–65535, and a poisoned advertisement is ignored rather than falling back. Repeated and concurrent advertisements start exactly one reconnect loop; cancellation and shutdown still cancel the single task |
+| Privacy default made explicit | `b7760e9` | implemented-and-tested (documented) | `discovery_broadcast_fingerprint` remains **false** by default. A stable fingerprint in mDNS is a trackable identifier on every network; without the flag a moved peer is not rediscovered and the last authenticated endpoint is reused. README, `docs/install.md` and the feature matrix now say this, and the setting's comment explains the trade-off |
+
+### Checks run for this pass
+
+Daemon suite **140 passed** (22 new in `daemon/tests/test_endpoint_refresh.py`: same address, new
+IPv4, new IPv6, new port, fingerprint mismatch, revoked, unknown, invalid endpoints, concurrent
+advertisements, wrong-fingerprint TLS rejection, failed candidate, successful pinned update and
+single-loop counts). Android `:app:testDebugUnitTest` **33 tests, 0 failures** and
+`:app:assembleDebug` **BUILD SUCCESSFUL**. Theme drift check clean; release verifier, AppImage
+scanner (11 fail-closed cases) and browser-extension installer tests pass; desktop entries and
+`scripts/tests/test_build_arch_distrobox.sh` pass. No real second host, so live mDNS and an actual
+phone IP change stay unverified.
+
 ## 2026-12-03 — Android 15 edge-to-edge and the Arch/Hyprland release recipe
 
 The user asked to confirm the app is built for Android 15 and the Linux client for Arch/Hyprland.

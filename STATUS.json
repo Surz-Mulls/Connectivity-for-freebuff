@@ -1,13 +1,13 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-03T12:45:00Z",
+  "updated": "2026-12-04T09:40:00Z",
   "project": "Connectivity for FreeBuff",
-  "stage": "pre-release-published",
-  "module": "Android 15 edge-to-edge insets and the Arch/Hyprland release recipe (tag bump, Wayland deps)",
-  "state": "v0.1.0-test.5 published as a pre-release from 11ab786, including the four post-test.4 review fixes and the audit fixes (paused features, clipboard auto-clear, retention, typed settings, discovery restart). A follow-up pass added Android 15 edge-to-edge insets in MainActivity and moved packaging/PKGBUILD to the published tag with qt6-wayland, wl-clipboard and libnotify; the Arch makepkg build and the Hyprland window rules remain unverified in this VM",
+  "stage": "pre-release-published-plus-unreleased-candidate",
+  "module": "Trusted endpoint refresh: a discovered address is only a candidate for an exact trusted fingerprint",
+  "state": "v0.1.0-test.5 is still the newest published pre-release (tag 11ab786). Branch Grok carries unreleased work on top of it: the trusted endpoint refresh (advertised IPv4/IPv6 endpoint is a candidate for an exact non-revoked fingerprint only; the pinned TLS handshake is the only proof; malformed endpoints, mismatches, revoked and unknown peers are ignored; one reconnect loop per peer; a failed candidate falls back), the Android 15 edge-to-edge fix and the Arch/Hyprland recipe. test.6 is a candidate and is not published at this commit",
   "branch": "Grok",
-  "head_commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
-  "head_commit_role": "commit the v0.1.0-test.5 tag points at",
+  "head_commit": "9f388deebbec10751e9f8522b99ea61d35ddf68d",
+  "head_commit_role": "code+docs commit for the unreleased endpoint-refresh candidate; the record commit for this pass (PROGRESS.md, STATUS.json, release-notes template) follows it and is the tag target if test.6 is published",
   "post_test4_code_head": "511517f3f951db050b6387a7c87e1bb665544bb6",
   "tag": "v0.1.0-test.5",
   "tag_published": true,
@@ -68,6 +68,8 @@
     "published_verifier_local": "Independent tools/verify_release.py v0.1.0-test.5 in this VM: 17 PASS, 1 FAIL. All content checks pass (SHA256SUMS, manifest commit, AppImage extract/ELF/host paths, APK signature, Arch metadata, portable layout, report hashes). The AppImage self-test cannot start here because libglib-2.0.so.0 is absent and sudo is blocked by no_new_privs; the same self-test passed in the CI publish job on the same bytes. Recorded as an environment limitation, not a pass.",
     "published_scan_test5": "scripts/check-appimage-glibc.py on the published test.5 AppImage (sha256 b561192e\u2026): 312 inspected, 0 failed; GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
     "android15_insets": "MainActivity now calls enableEdgeToEdge() and pads the app bar with WindowInsets.statusBars; :app:testDebugUnitTest 33 tests/0 failures and :app:assembleDebug BUILD SUCCESSFUL. compileSdk/targetSdk stay 35 (Android 15). No device or emulator UI check was possible here.",
+    "endpoint_refresh": "140 passed (.venv/bin/python -m pytest daemon/tests -q); test_endpoint_refresh.py adds 22 cases: same address, new IPv4, new IPv6, new port, fingerprint mismatch, revoked, unknown, invalid endpoint (6 parametrized), concurrent advertisements -> one loop, real loopback TLS wrong-fingerprint rejection, dead candidate never reported connected and falls back, successful pinned connection records the new endpoint, parser rejects host names/whitespace/bad octets/unspecified/out-of-range ports.",
+    "android_after_endpoint_refresh": "33 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest) and :app:assembleDebug BUILD SUCCESSFUL in 1m34s; APK 29219163 B produced. No device UI check was possible here.",
     "arch_recipe_release_tag": "scripts/prepare-candidate-pkgbuild.sh run against a temp dir: the generated recipe has _srcdir_name=continuity-candidate and no refs/tags/ source. packaging/PKGBUILD now pins pkgver 0.1.0.test5 / v0.1.0-test.5 with archive sha256 4a5971bd0adfade7ede9915b619802af1561e0cd89f9c217a2aced2a44093b84 (431353 B, measured from the tag URL on 2026-12-03). makepkg could not run here: no Arch host in this VM."
   },
   "published_assets": {

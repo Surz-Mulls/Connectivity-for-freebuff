@@ -47,6 +47,12 @@ machine, so they are not self-contained. Their Arch assets are manually assemble
 not `makepkg` packages. See `docs/RELEASE_CORRECTIONS.md`. Those releases and tags are unchanged.
 `v0.1.0-test.3` stays published as-is; this pre-release does not replace or re-upload its assets.
 
+## Changes in this build
+
+The module-by-module change record for the exact tagged commit is
+[`PROGRESS.md`](https://github.com/Surz-Mulls/Connectivity-for-freebuff/blob/@COMMIT@/PROGRESS.md):
+status vocabulary, test evidence and anything deliberately left unimplemented or unverified.
+
 ## What is not verified
 
 Automatic reconnect is unit-tested but not device-tested. Pairing, file transfer, clipboard,
