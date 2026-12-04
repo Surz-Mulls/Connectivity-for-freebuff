@@ -23,7 +23,7 @@ follow them. Nothing was pushed, tagged or published in this pass.
 Daemon suite **169 passed** (140 before; +10 media, +8 activity shelf functions, +parametrised
 media rejection cases). Android `:app:testDebugUnitTest` **36 tests, 0 failures/0 skipped** (33
 before; `MediaBridgeTest` adds 3) and `:app:assembleDebug` **BUILD SUCCESSFUL**, APK
-**29,390,883 B** (debug-signed), rebuilt after the `media.result` reply mapping fix (`0c28310`). Theme files were not touched. The Qt Activity page and the media
+**29,390,919 B** (debug-signed), rebuilt after the `media.result` reply mapping fix (`0c28310`). Theme files were not touched. The Qt Activity page and the media
 controls in `DevicesPage.qml`/the Quickshell panel were authored but **not executed**: this host has
 no Qt 6 runtime, no Quickshell and no Hyprland session. A real MediaSession and the Android media
 permission path need the phone.
