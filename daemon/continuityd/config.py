@@ -93,9 +93,13 @@ class Settings:
     privacy_mode: bool = False
     paused_features: list[str] = field(default_factory=list)
     discovery_enabled: bool = True
-    # Off by default: mDNS is unauthenticated link-local broadcast. The TXT record still names the
-    # device and its platform, but the full certificate fingerprint is only advertised when the user
-    # opts in. Pairing never trusts mDNS in either case.
+    # Explicit default: OFF. The TXT record still names the device and its platform, but the full
+    # certificate fingerprint is only advertised when the user opts in. mDNS is unauthenticated
+    # link-local broadcast, so a stable fingerprint in it is a trackable identifier: every listener
+    # on every joined network can tell that the same device is present, and can log when it moves
+    # between addresses. Trusted endpoint refresh (a paired peer that changes IP) needs this flag;
+    # without it, reconnect keeps using the last authenticated endpoint and never treats an mDNS
+    # address as a target. Pairing never trusts mDNS in either case.
     discovery_broadcast_fingerprint: bool = False
     # privileged integrations stay off until the user explicitly enables them
     adb_enabled: bool = False

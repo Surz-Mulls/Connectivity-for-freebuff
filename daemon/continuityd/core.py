@@ -22,7 +22,12 @@ from .clipboard import ClipboardService
 from .config import PAUSABLE_FEATURES, Settings, runtime_dir
 from .dex import DexError, DexService
 from .diagnostics import DiagnosticsRunner, export as export_report
-from .discovery import DISCOVERY_ACTIVE_INTERVAL, DISCOVERY_IDLE_INTERVAL, Discovery
+from .discovery import (
+    DISCOVERY_ACTIVE_INTERVAL,
+    DISCOVERY_IDLE_INTERVAL,
+    Discovery,
+    advertisement,
+)
 from .identity import Identity
 from .notifications import NotificationService
 from .protocol import Msg, ProtocolError, now_iso, sanitize_filename, validate_url
@@ -111,13 +116,24 @@ class ReconnectState:
     attempt: int = 0
     last_error: str = ""
     next_delay_s: float = 0.0
+    #: The last endpoint at which the pinned TLS handshake authenticated this exact fingerprint.
+    verified_host: str = ""
+    verified_port: int = 0
+    #: ``host``/``port`` are the next attempt target. ``endpoint_verified`` is False while that
+    #: target is an unauthenticated mDNS candidate, and candidate_source names where it came from.
+    endpoint_verified: bool = True
+    candidate_source: str = ""
     task: asyncio.Task | None = None
 
     def public(self) -> dict:
         return {"fingerprint": self.fingerprint, "name": self.name, "state": self.state,
                 "attempt": self.attempt, "last_error": self.last_error[:120],
                 "next_delay_s": round(self.next_delay_s, 2),
-                "target": {"host": self.host, "port": self.port} if self.host else None}
+                "target": {"host": self.host, "port": self.port} if self.host else None,
+                "endpoint": ({"host": self.host, "port": self.port,
+                              "verified": self.endpoint_verified,
+                              "source": self.candidate_source or "pinned-session"}
+                             if self.host else None)}
 
 
 @dataclass
@@ -328,6 +344,7 @@ class DeviceManager:
 
     # ---------------------------------------------------------------- reconnect
     def _record_reconnect_target(self, fingerprint: str, host: str, port: int) -> None:
+        """Remember an endpoint that a pinned TLS handshake just authenticated."""
         state = self.reconnects.get(fingerprint)
         if state is None:
             device = self.devices.get(fingerprint)
@@ -335,6 +352,8 @@ class DeviceManager:
             self.reconnects[fingerprint] = state
         device = self.devices.get(fingerprint)
         state.host, state.port = host, port
+        state.verified_host, state.verified_port = host, port
+        state.endpoint_verified, state.candidate_source = True, ""
         state.name = device.name if device else ""
         state.state, state.attempt, state.last_error = "idle", 0, ""
 
@@ -367,28 +386,85 @@ class DeviceManager:
         state.task = asyncio.create_task(self._reconnect_loop(state, reason))
 
     def on_discovered_peers(self, peers: list[dict]) -> None:
-        """Re-arm an exhausted reconnect only for a trusted peer that reappears.
+        """Refresh the reconnect candidate endpoint from an authenticated peer's advertisement.
 
-        Discovery is advisory and its fingerprint field is opt-in, so this never falls back to a
-        name/device-id guess and never connects to an unknown or revoked peer. The target address
-        is the one the trusted session previously recorded; discovery is not allowed to replace
-        it with an unauthenticated mDNS address. Inbound-only peers have no remembered target and
-        are therefore left alone.
+        An advertisement is untrusted: it can only ever *move* a target that already belongs to a
+        fingerprint in the trust store. Nothing here creates trust, and nothing connects to an
+        unknown or revoked peer. An advertisement without the opt-in fingerprint, with a different
+        fingerprint, or with a malformed address/port is ignored, so a name or device-id match can
+        never redirect a connection. The candidate is not treated as connected: only
+        :meth:`connect` with ``expected_fingerprint`` succeeding at the pinned TLS handshake updates
+        the remembered endpoint and marks the peer connected. A failed candidate falls back to the
+        last authenticated endpoint.
         """
-        for peer in peers:
-            fingerprint = str(peer.get("fingerprint", "")).strip()
-            if not fingerprint or not self.trust.is_trusted(fingerprint):
+        candidates: dict[str, list[tuple[str, int]]] = {}
+        advertised: set[str] = set()
+        for peer in peers or []:
+            parsed = advertisement(peer)
+            if parsed is None:
                 continue
+            fingerprint, endpoint = parsed
+            if not self.trust.is_trusted(fingerprint):
+                continue  # unknown or revoked: never a target, never trust from mDNS
+            advertised.add(fingerprint)
+            if endpoint is not None:
+                candidates.setdefault(fingerprint, []).append(endpoint)
+        for fingerprint in advertised:
+            if fingerprint in self.sessions:
+                continue
+            endpoints = candidates.get(fingerprint) or []
             state = self.reconnects.get(fingerprint)
-            if state is None or not state.host or state.port <= 0:
-                continue
+            if state is None:
+                if not endpoints:
+                    continue  # no authenticated endpoint and nothing usable advertised
+                entry = self.trust.get(fingerprint)
+                state = ReconnectState(fingerprint=fingerprint,
+                                       name=entry.label() if entry else "")
+                self.reconnects[fingerprint] = state
+            if endpoints:
+                self._offer_candidate(state, endpoints)
             if state.state not in ("offline", "idle"):
                 continue
             if state.task is not None and not state.task.done():
                 continue
-            if fingerprint in self.sessions:
-                continue
             self.schedule_reconnect(fingerprint, "peer rediscovered")
+
+    def _offer_candidate(self, state: ReconnectState,
+                         endpoints: list[tuple[str, int]]) -> None:
+        """Point the next attempt at one advertised endpoint, preferring the authenticated one.
+
+        The caller has already matched ``state.fingerprint`` exactly against the trust store; the
+        endpoint itself stays a candidate until the pinned handshake authenticates that peer.
+        """
+        verified = ((state.verified_host, state.verified_port)
+                    if state.verified_host and state.verified_port else None)
+        chosen = verified if verified in endpoints else endpoints[0]
+        if (state.host, state.port) == chosen:
+            return
+        previous = (state.host, state.port)
+        state.host, state.port = chosen
+        state.endpoint_verified = chosen == verified
+        state.candidate_source = "" if state.endpoint_verified else "discovery"
+        self.emit("reconnect.endpoint_updated", {
+            "fingerprint": state.fingerprint,
+            "target": {"host": chosen[0], "port": chosen[1]},
+            "previous": ({"host": previous[0], "port": previous[1]}
+                         if previous[0] else None),
+            "verified": state.endpoint_verified,
+        })
+
+    def _reject_candidate(self, state: ReconnectState) -> None:
+        """Drop an unauthenticated candidate after a failed attempt, back to the pinned endpoint."""
+        if state.endpoint_verified or not (state.verified_host and state.verified_port):
+            return
+        rejected = {"host": state.host, "port": state.port}
+        state.host, state.port = state.verified_host, state.verified_port
+        state.endpoint_verified, state.candidate_source = True, ""
+        self.emit("reconnect.endpoint_rejected", {
+            "fingerprint": state.fingerprint,
+            "target": rejected,
+            "fallback": {"host": state.host, "port": state.port},
+        })
 
     async def _reconnect_loop(self, state: ReconnectState, reason: str) -> None:
         try:
@@ -412,6 +488,9 @@ class DeviceManager:
                 except (SessionError, ProtocolError, ConnectionError, OSError,
                         asyncio.TimeoutError, TimeoutError) as exc:
                     state.state, state.last_error = "backoff", f"{exc.__class__.__name__}: {exc}"[:120]
+                    # The candidate never completed a pinned handshake, so it proved nothing:
+                    # drop it and use the last authenticated endpoint for the remaining attempts.
+                    self._reject_candidate(state)
                     delay = min(self.reconnect_policy.delay_for(state.attempt + 1),
                                 self.reconnect_policy.max_delay)
             state.state, state.next_delay_s = "offline", 0.0

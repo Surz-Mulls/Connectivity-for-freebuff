@@ -5,6 +5,12 @@ UI can offer peers before connecting; the full certificate fingerprint is omitte
 ``discovery_broadcast_fingerprint`` is enabled. A peer is authenticated by the handshake pin
 regardless of what mDNS claimed.
 
+Endpoint refresh uses the opt-in fingerprint: an advertised address/port is only ever a *candidate*
+for a peer whose fingerprint is already in the trust store, and the candidate is discarded the
+moment the pinned TLS handshake fails to authenticate that exact fingerprint. An advertisement
+without a fingerprint, with a different fingerprint, or with a malformed address/port can never
+change a target or create trust.
+
 A periodic browser drives the reconnect re-arm without a user-triggered ``discover`` command. It
 runs slowly: an active connection or reconnect series browses every
 :data:`DISCOVERY_ACTIVE_INTERVAL` seconds, an idle daemon every :data:`DISCOVERY_IDLE_INTERVAL`
@@ -15,9 +21,10 @@ browser running.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
 import socket
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from .config import SERVICE_TYPE
@@ -40,11 +47,12 @@ class DiscoveredPeer:
     fingerprint: str = ""
     device_id: str = ""
     platform: str = ""
+    addresses: list[str] = field(default_factory=list)
 
     def public(self) -> dict:
         return {"name": self.name, "host": self.host, "port": self.port,
                 "fingerprint": self.fingerprint, "device_id": self.device_id,
-                "platform": self.platform}
+                "platform": self.platform, "addresses": list(self.addresses)}
 
 
 def _text(value) -> str:
@@ -58,6 +66,96 @@ def _text(value) -> str:
 def decode_properties(properties) -> dict[str, str]:
     """Decode zeroconf TXT keys/values, which may be bytes, str or None."""
     return {_text(key): _text(value) for key, value in (properties or {}).items()}
+
+
+def normalize_host(value) -> str | None:
+    """Return a canonical IPv4/IPv6 literal, or None for anything that is not a bare address.
+
+    mDNS never needs a host name here, so names, whitespace, empty strings, out-of-range octets and
+    zone ids on IPv4 are all rejected instead of being handed to ``connect()``. IPv6 zone ids
+    (``fe80::1%eth0``) are kept because link-local peers need them to route.
+    """
+    text = _text(value).strip()
+    if not text or any(ch.isspace() for ch in text):
+        return None
+    if text.startswith("[") or text.endswith("]"):
+        if not (text.startswith("[") and text.endswith("]")):
+            return None
+        text = text[1:-1]
+    host, separator, zone = text.partition("%")
+    if separator and (not zone or not zone.replace("_", "a").replace("-", "a").isalnum()):
+        return None
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return None
+    if address.version == 4:
+        if separator:
+            return None
+        if address.is_unspecified:
+            return None
+        return address.compressed
+    if address.is_unspecified:
+        return None
+    return f"{address.compressed}%{zone}" if separator else address.compressed
+
+
+def normalize_port(value) -> int | None:
+    """Return a usable TCP port, or None. Strings are accepted only when they are all digits."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        port = value
+    elif isinstance(value, str) and value.strip().isdigit():
+        port = int(value.strip())
+    else:
+        return None
+    return port if 1 <= port <= 65535 else None
+
+
+def normalize_fingerprint(value) -> str | None:
+    """Return the lower-case 64-hex fingerprint, or None. Used as an exact identity match only."""
+    text = _text(value).strip().lower()
+    if len(text) != 64 or any(ch not in "0123456789abcdef" for ch in text):
+        return None
+    return text
+
+
+def advertisement(peer) -> tuple[str, tuple[str, int] | None] | None:
+    """Parse one discovery result into ``(fingerprint, candidate endpoint or None)``.
+
+    ``None`` means the advertisement is unusable (no fingerprint, or a poisoned endpoint) and must
+    be ignored entirely. An advertisement that names the fingerprint but carries no usable address
+    returns ``(fingerprint, None)``; callers may then reuse a previously authenticated endpoint but
+    never invent one from the advertisement.
+    """
+    if not isinstance(peer, dict):
+        return None
+    fingerprint = normalize_fingerprint(peer.get("fingerprint"))
+    if fingerprint is None:
+        return None
+    host = None
+    raw_host = peer.get("host")
+    if isinstance(raw_host, str) and raw_host.strip():
+        host = normalize_host(raw_host)
+        if host is None:
+            return None  # malformed address: fail closed, do not fall back to another field
+    else:
+        addresses = peer.get("addresses")
+        if isinstance(addresses, (list, tuple)):
+            for candidate in addresses:
+                host = normalize_host(candidate)
+                if host is not None:
+                    break
+    raw_port = peer.get("port")
+    port = normalize_port(raw_port)
+    if raw_port not in (None, "") and port is None:
+        return None  # invalid port: fail closed
+    if host is None:
+        return fingerprint, None
+    if port is None:
+        return None
+    return fingerprint, (host, port)
 
 
 def peer_addresses(info) -> list[str]:
@@ -99,7 +197,11 @@ def peer_from_info(info, service_name: str) -> DiscoveredPeer | None:
     if not 1 <= port <= 65535:
         return None
     properties = decode_properties(getattr(info, "properties", None))
-    addresses = peer_addresses(info)
+    addresses: list[str] = []
+    for raw in peer_addresses(info):
+        address = normalize_host(raw)
+        if address is not None and address not in addresses:
+            addresses.append(address)
     return DiscoveredPeer(
         name=properties.get("name") or _text(service_name).split(".")[0],
         host=addresses[0] if addresses else "",
@@ -107,6 +209,7 @@ def peer_from_info(info, service_name: str) -> DiscoveredPeer | None:
         fingerprint=properties.get("fp", ""),
         device_id=properties.get("id", ""),
         platform=properties.get("platform", ""),
+        addresses=addresses,
     )
 
 
