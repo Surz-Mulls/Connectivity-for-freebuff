@@ -53,7 +53,7 @@ Item {
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    height: 96
+                    height: modelData.media ? 148 : 96
                     radius: Theme.radiusMd
                     color: Theme.surface0
                     ColumnLayout {
@@ -82,6 +82,39 @@ Item {
                                   + (modelData.rtt_ms !== null ? " · " + modelData.rtt_ms + " ms" : "")
                             color: Theme.subtext
                             font.pixelSize: Theme.fontcaption
+                        }
+                        // Real metadata reported by the phone's active MediaSession; hidden when
+                        // nothing is playing. Transport buttons send allowlisted commands only.
+                        Text {
+                            visible: !!modelData.media
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            color: Theme.subtext
+                            font.pixelSize: Theme.fontcaption
+                            text: modelData.media
+                                  ? (modelData.media.playing ? "▶ " : "⏸ ")
+                                    + (modelData.media.title || modelData.media.app)
+                                    + (modelData.media.artist ? " — " + modelData.media.artist : "")
+                                  : ""
+                        }
+                        RowLayout {
+                            visible: !!modelData.media
+                            spacing: 6
+                            Button {
+                                text: "⏮"
+                                onClicked: page.command("media.command",
+                                    { fingerprint: modelData.fingerprint, command: "previous" })
+                            }
+                            Button {
+                                text: modelData.media && modelData.media.playing ? "⏸" : "▶"
+                                onClicked: page.command("media.command",
+                                    { fingerprint: modelData.fingerprint, command: "play_pause" })
+                            }
+                            Button {
+                                text: "⏭"
+                                onClicked: page.command("media.command",
+                                    { fingerprint: modelData.fingerprint, command: "next" })
+                            }
                         }
                         RowLayout {
                             spacing: 8

@@ -40,6 +40,7 @@ class Msg:
     NOTIFY_ACTION = "notify.action"
     MEDIA_STATE = "media.state"
     MEDIA_COMMAND = "media.command"
+    MEDIA_RESULT = "media.result"
     HANDOFF_URL = "handoff.url"
     HANDOFF_RESULT = "handoff.result"
     FIND_RING = "find.ring"
@@ -116,6 +117,7 @@ REQUIRED_BODY: dict[str, tuple[str, ...]] = {
     Msg.NOTIFY_ACTION: ("key", "action_id"),
     Msg.MEDIA_STATE: ("app", "playing"),
     Msg.MEDIA_COMMAND: ("command",),
+    Msg.MEDIA_RESULT: ("ok",),
     Msg.HANDOFF_URL: ("url",),
     Msg.HANDOFF_RESULT: ("accepted",),
     Msg.STATUS: ("battery",),

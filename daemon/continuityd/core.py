@@ -28,7 +28,10 @@ from .discovery import (
     Discovery,
     advertisement,
 )
+from .history import ActivityStore
 from .identity import Identity
+from .media import normalize_command as normalize_media_command
+from .media import normalize_state as normalize_media_state
 from .notifications import NotificationService
 from .protocol import Msg, ProtocolError, now_iso, sanitize_filename, validate_url
 from .session import Peer, Session, SessionError, advertised_capabilities, start_server
@@ -150,6 +153,8 @@ class Device:
     network: str = ""
     app_version: str = ""
     rtt_ms: float | None = None
+    #: latest validated media.state from this peer (or None when nothing is playing/known)
+    media: dict | None = None
 
     def public(self) -> dict:
         return {
@@ -157,6 +162,7 @@ class Device:
             "platform": self.platform, "caps": sorted(self.caps), "state": self.state,
             "address": self.address, "last_seen": self.last_seen, "battery": self.battery,
             "network": self.network, "app_version": self.app_version, "rtt_ms": self.rtt_ms,
+            "media": self.media,
         }
 
 
@@ -167,7 +173,8 @@ class DeviceManager:
         self.identity = identity
         self.trust = trust
         self.bus = EventBus()
-        self.emit = self.bus.emit
+        self.activity = ActivityStore(settings)
+        self.emit = self._emit
         self.capabilities = advertised_capabilities(settings)
         self.clipboard = ClipboardService(settings, self.emit)
         self.notifications = NotificationService(settings, self.emit)
@@ -192,9 +199,24 @@ class DeviceManager:
         #: snapshot so the desktop UI can render the approval prompt (§ pending-transfer UI)
         self._pending_transfers: dict[str, tuple[asyncio.Future, dict]] = {}
         self.last_error = ""
+        #: fire-and-forget tasks (session supervisors) are retained here so the event loop cannot
+        #: garbage-collect them mid-flight; asyncio only keeps weak references to tasks
+        self._background: set[asyncio.Task] = set()
         self.recent_failures: deque[dict] = deque(maxlen=20)
         self.metrics = {"connections_total": 0, "messages_in": 0, "messages_out": 0,
                         "bytes_in": 0, "bytes_out": 0}
+
+    def _emit(self, event: str, data: dict | None = None) -> None:
+        """Fan out an event and feed the local activity shelf.
+
+        The shelf is metadata-only (see :mod:`continuityd.history`); a failure there must never
+        interrupt a session or a transfer, so observation is isolated from the bus.
+        """
+        try:
+            self.activity.observe(event, data)
+        except Exception:  # noqa: BLE001 - the shelf is not on the critical path
+            log.debug("activity shelf failed for %s", event, exc_info=True)
+        self.bus.emit(event, data)
 
     # ---------------------------------------------------------------- lifecycle
     async def start(self) -> None:
@@ -222,6 +244,12 @@ class DeviceManager:
         # task error after the loop closes).
         if pending:
             await asyncio.gather(*pending, return_exceptions=True)
+        background = [task for task in self._background if not task.done()]
+        for task in background:
+            task.cancel()
+        if background:
+            await asyncio.gather(*background, return_exceptions=True)
+        self._background.clear()
         for future, _ in list(self._pairing_requests.values()):
             if not future.done():
                 future.set_result(False)
@@ -282,6 +310,9 @@ class DeviceManager:
             caps=sorted(peer.caps), state="connected" if connected else "unpaired",
             address=address, app_version=peer.device.get("app_version", ""),
             battery=existing.battery if existing else None,
+            # Keep the last reported media state across a reconnect; a stale display is cleared
+            # by the phone's next media.state or by disabling/pausing media.
+            media=existing.media if existing else None,
         )
         self.devices[peer.fingerprint] = device
         self.sessions[peer.fingerprint] = session
@@ -324,8 +355,14 @@ class DeviceManager:
         self._register(session, f"{host}:{port}", connected=session.trusted)
         if session.trusted:
             self._record_reconnect_target(session.peer.fingerprint, host, port)
-        # keep the connection alive in the background
-        asyncio.create_task(self._supervise(session, task))
+        # Keep the connection alive in the background. The task handle is retained: asyncio only
+        # keeps weak references, so a fire-and-forget supervisor can otherwise disappear.
+        supervisor = asyncio.create_task(self._supervise(session, task))
+        # Some tests build a manager with ``__new__``; keep the attribute optional there.
+        if not hasattr(self, "_background"):
+            self._background = set()
+        self._background.add(supervisor)
+        supervisor.add_done_callback(self._background.discard)
         return {"fingerprint": session.peer.fingerprint, "trusted": session.trusted,
                 "device": session.peer.describe()}
 
@@ -588,12 +625,15 @@ class DeviceManager:
             return {"battery": {"level": None, "charging": None}, "network": "unknown",
                     "app_version": __version__, "foreground": True}
         if msg_type == Msg.MEDIA_STATE:
-            self.emit("media.state", dict(body))
+            if not self.settings.media_enabled or not self.settings.feature_allowed("media"):
+                raise SessionError("privacy.blocked", "media status is disabled")
+            self._update_media(session, body)
             return None
         if msg_type == Msg.MEDIA_COMMAND:
+            # Transport commands flow desktop -> phone. The desktop exposes what the phone
+            # reports; it does not host a media session of its own to control.
             raise SessionError("capability.denied",
-                               "media command bridges to the phone from the engine, "
-                               "not from the desktop daemon")
+                               "the desktop does not host a controllable media session")
         if msg_type == Msg.PRIVACY_SET:
             raise SessionError("privacy.blocked",
                                "privacy is local-only; a peer cannot change this device's policy")
@@ -624,6 +664,15 @@ class DeviceManager:
         device.last_seen = now_iso()
         self.emit("device.status", device.public())
 
+    def _update_media(self, session: Session, body: dict) -> None:
+        if not session.peer:
+            return
+        device = self.devices.get(session.peer.fingerprint)
+        if not device:
+            return
+        device.media = normalize_media_state(body)
+        self.emit("media.state", {"fingerprint": device.fingerprint, **device.media})
+
     # ---------------------------------------------------------------- actions
     def session_for(self, fingerprint: str) -> Session:
         session = self.sessions.get(fingerprint)
@@ -641,6 +690,8 @@ class DeviceManager:
     async def send_handoff(self, fingerprint: str, url: str) -> dict:
         url = validate_url(url)
         reply = await self.session_for(fingerprint).request(Msg.HANDOFF_URL, {"url": url})
+        device = self.devices.get(fingerprint)
+        self.emit("handoff.sent", {"url": url, "to": device.name if device else ""})
         return reply["body"]
 
     async def ring(self, fingerprint: str, duration_s: int = 10) -> dict:
@@ -648,6 +699,22 @@ class DeviceManager:
         reply = await self.session_for(fingerprint).request(Msg.FIND_RING,
                                                             {"duration_s": duration})
         return reply["body"]
+
+    async def media_command(self, fingerprint: str, command: object) -> dict:
+        """Send one allowlisted transport command to a paired phone."""
+        if not self.settings.media_enabled or not self.settings.feature_allowed("media"):
+            raise SessionError("privacy.blocked", "media control is disabled")
+        action = normalize_media_command(command)
+        session = self.session_for(fingerprint)
+        if "media.control" not in (session.peer.caps if session.peer else set()):
+            raise SessionError("capability.denied",
+                               "the peer did not advertise media.control")
+        reply = await session.request(Msg.MEDIA_COMMAND, {"command": action}, timeout=8)
+        body = reply.get("body") or {}
+        if not body.get("ok"):
+            raise SessionError("capability.denied",
+                               str(body.get("error") or "the phone rejected the media command"))
+        return {"ok": True, "command": action}
 
     async def ping_device(self, fingerprint: str) -> dict:
         session = self.session_for(fingerprint)
@@ -730,6 +797,9 @@ class DeviceManager:
             "notifications_include_sensitive": self.settings.notifications_include_sensitive,
             "files_enabled": self.settings.files_enabled,
             "files_auto_accept": self.settings.files_auto_accept,
+            "media_enabled": self.settings.media_enabled,
+            "history_enabled": self.settings.history_enabled,
+            "history_retention_days": self.settings.history_retention_days,
             "adb_enabled": self.settings.adb_enabled,
             "shizuku_enabled": self.settings.shizuku_enabled,
         }
@@ -763,6 +833,8 @@ class DeviceManager:
             ],
             "reconnects": [state.public() for state in self.reconnects.values()],
             "clipboard": dict(self.clipboard.status),
+            # Metadata-only local shelf (§5.O); newest first, already trimmed to retention.
+            "activity": self.activity.snapshot(),
             "notifications": self.notifications.snapshot(),
             "dex": self.dex.status(),
             "metrics": dict(self.metrics),

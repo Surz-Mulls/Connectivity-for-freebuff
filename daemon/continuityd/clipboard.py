@@ -135,6 +135,10 @@ class ClipboardService:
         self.last_digest, self.last_text = digest, text
         if sensitive:
             self._schedule_auto_clear(digest)
+        # Metadata only: the activity shelf records that text moved and how long it was, never
+        # the text itself.
+        self.emit("clipboard.sent", {"digest": digest, "length": len(text),
+                                     "sensitive": sensitive})
         return result
 
     async def on_set(self, session: Session, body: dict) -> dict:
@@ -164,9 +168,11 @@ class ClipboardService:
         if sensitive:
             self._schedule_auto_clear(digest)
         self.status["last_result"] = "applied" if applied else "received-no-backend"
+        # No preview: clipboard content must not leave this service over IPC/event streams, and
+        # the UI only ever needs the direction/result. The shelf records the length, not the text.
         self.emit("clipboard.updated", {"digest": digest, "source": "phone",
                                         "sensitive": sensitive, "applied": applied,
-                                        "preview": text[:120]})
+                                        "length": len(text)})
         return {"digest": digest, "applied": applied,
                 "reason": "" if applied else "no clipboard tool on this desktop"}
 

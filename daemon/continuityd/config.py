@@ -18,7 +18,7 @@ CHUNK_SIZE = 256 * 1024
 #: Feature keys a user may pause from the privacy surface. These are local policy keys, not
 #: capabilities: pausing one never changes what is advertised, it only stops the local side from
 #: acting on that kind of traffic.
-PAUSABLE_FEATURES = ("clipboard", "notifications", "files")
+PAUSABLE_FEATURES = ("clipboard", "notifications", "files", "media")
 
 
 def _xdg(env: str, fallback: str) -> Path:
@@ -86,8 +86,10 @@ class Settings:
     verification_code_handoff: bool = False
     files_enabled: bool = True
     files_auto_accept: bool = False
+    media_enabled: bool = True
     receive_dir: str = ""
     sync_folders: list[str] = field(default_factory=list)
+    #: local-only activity shelf (§5.O): metadata only, never clipboard text or notification bodies
     history_retention_days: int = 7
     history_enabled: bool = True
     privacy_mode: bool = False

@@ -26,6 +26,10 @@ from .trust import TrustStore
 LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 
 
+class TransportError(Exception):
+    """No daemon / socket transport failure. Maps to documented exit code 2."""
+
+
 def _setup_logging(level: str) -> None:
     logging.basicConfig(level=getattr(logging, level.upper(), logging.INFO), format=LOG_FORMAT)
 
@@ -33,19 +37,22 @@ def _setup_logging(level: str) -> None:
 async def _ipc_request(command: dict, timeout: float = 60.0) -> dict:
     path = ipc_socket_path()
     if not path.exists():
-        raise SystemExit(f"daemon is not running (no socket at {path}); start it with "
-                         f"'continuityd run'")
-    reader, writer = await asyncio.open_unix_connection(str(path))
+        raise TransportError(f"daemon is not running (no socket at {path}); start it with "
+                             f"'continuityd run'")
+    try:
+        reader, writer = await asyncio.open_unix_connection(str(path))
+    except OSError as exc:
+        raise TransportError(f"cannot connect to the daemon socket: {exc}") from exc
     try:
         hello = await reader.readline()
         if not hello:
-            raise SystemExit("daemon closed the connection")
+            raise TransportError("daemon closed the connection")
         writer.write((json.dumps(command) + "\n").encode())
         await writer.drain()
         while True:
             line = await asyncio.wait_for(reader.readline(), timeout)
             if not line:
-                raise SystemExit("daemon closed the connection")
+                raise TransportError("daemon closed the connection")
             payload = json.loads(line)
             if payload.get("event") == "result":
                 return payload.get("data", {})
@@ -120,8 +127,13 @@ def _dispatch(command: dict, as_json: bool, timeout: float = 60.0) -> int:
     """
     try:
         payload = asyncio.run(_ipc_request(command, timeout))
-    except SystemExit:
-        raise
+    except TransportError as exc:
+        # Documented in docs/cli-schema.md: no daemon/transport is exit 2, not 1.
+        if as_json:
+            print(json.dumps({"ok": False, "code": "internal", "message": str(exc)}))
+        else:
+            print(f"error: {exc}", file=sys.stderr)
+        return 2
     except (OSError, json.JSONDecodeError) as exc:
         if as_json:
             print(json.dumps({"ok": False, "code": "internal", "message": str(exc)}))
@@ -192,6 +204,17 @@ def cmd_ping(args) -> int:
     return _dispatch({"cmd": "find.ping", "fingerprint": args.fingerprint}, args.json)
 
 
+def cmd_media(args) -> int:
+    return _dispatch({"cmd": "media.command", "fingerprint": args.fingerprint,
+                      "command": args.action}, args.json)
+
+
+def cmd_history(args) -> int:
+    if args.clear:
+        return _dispatch({"cmd": "history.clear"}, args.json)
+    return _dispatch({"cmd": "history.list"}, args.json)
+
+
 def cmd_privacy(args) -> int:
     command: dict = {"cmd": "privacy.set"}
     if args.on or args.off:
@@ -215,7 +238,11 @@ def cmd_dex(args) -> int:
 
 
 def cmd_diagnostics(args) -> int:
-    payload = asyncio.run(_ipc_request({"cmd": "diagnostics.run"}, timeout=120))
+    try:
+        payload = asyncio.run(_ipc_request({"cmd": "diagnostics.run"}, timeout=120))
+    except TransportError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if isinstance(payload, dict) and payload.get("ok") is False:
         if args.json:
             print(json.dumps(payload, indent=2, default=str))
@@ -246,7 +273,17 @@ def cmd_events(args) -> int:
                 break
             print(line.decode().rstrip())
 
-    asyncio.run(stream())
+    socket_path = ipc_socket_path()
+    if not socket_path.exists():
+        print(f"error: daemon is not running (no socket at {socket_path})", file=sys.stderr)
+        return 2
+    try:
+        asyncio.run(stream())
+    except OSError as exc:
+        print(f"error: cannot stream daemon events: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        pass
     return 0
 
 
@@ -329,6 +366,18 @@ def build_parser() -> argparse.ArgumentParser:
             item.add_argument("--duration", type=int, default=10)
         item.add_argument("--json", action="store_true")
         item.set_defaults(func=func)
+
+    media = sub.add_parser("media", help="send a media transport command to the phone")
+    media.add_argument("fingerprint")
+    media.add_argument("action", choices=["play", "pause", "play_pause", "next",
+                                          "previous", "stop"])
+    media.add_argument("--json", action="store_true")
+    media.set_defaults(func=cmd_media)
+
+    history = sub.add_parser("history", help="show or clear the local activity shelf")
+    history.add_argument("--clear", action="store_true")
+    history.add_argument("--json", action="store_true")
+    history.set_defaults(func=cmd_history)
 
     privacy = sub.add_parser("privacy", help="pause features / change clipboard direction")
     privacy.add_argument("--on", action="store_true")

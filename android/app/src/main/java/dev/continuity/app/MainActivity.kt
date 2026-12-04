@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.continuity.app.core.AppState
 import dev.continuity.app.core.ContinuityService
+import dev.continuity.app.core.MediaRelay
 import dev.continuity.app.core.NotificationRelay
 import dev.continuity.app.core.Store
 import dev.continuity.app.ui.Theme
@@ -297,6 +298,7 @@ private fun PrivacyTab(store: Store) {
     var clipboard by remember { mutableStateOf(store.clipboardEnabled) }
     var notifications by remember { mutableStateOf(store.notificationsEnabled) }
     var sensitive by remember { mutableStateOf(store.notificationsIncludeSensitive) }
+    var media by remember { mutableStateOf(store.mediaEnabled) }
     var privacy by remember { mutableStateOf(store.privacyMode) }
 
     InfoCard("Sharing") {
@@ -308,6 +310,12 @@ private fun PrivacyTab(store: Store) {
         }
         SwitchRow("Include sensitive notifications", sensitive) {
             sensitive = it; store.notificationsIncludeSensitive = it
+        }
+        SwitchRow("Media controls (now playing)", media) {
+            media = it; store.mediaEnabled = it
+            // Turning it back on re-reads the real session; off is enforced in MediaRelay's
+            // publish/command path, so stale state is never sent.
+            if (it) ContinuityService.current?.let { service -> MediaRelay.attach(service) }
         }
         SwitchRow("Privacy mode (pause everything)", privacy) {
             privacy = it; store.privacyMode = it

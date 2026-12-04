@@ -265,6 +265,16 @@ class IPCServer:
     async def _cmd_find_ping(self, command: dict) -> dict:
         return await self.manager.ping_device(str(command.get("fingerprint", "")))
 
+    async def _cmd_media_command(self, command: dict) -> dict:
+        return await self.manager.media_command(str(command.get("fingerprint", "")),
+                                                command.get("command"))
+
+    async def _cmd_history_list(self, command: dict) -> list[dict]:
+        return self.manager.activity.snapshot()
+
+    async def _cmd_history_clear(self, command: dict) -> dict:
+        return {"cleared": self.manager.activity.clear()}
+
     async def _cmd_privacy_set(self, command: dict) -> dict:
         return self.manager.update_privacy(
             privacy_mode=command.get("privacy_mode"),
@@ -278,7 +288,8 @@ class IPCServer:
     async def _cmd_settings_set(self, command: dict) -> dict:
         allowed = {"clipboard_allow_sensitive", "clipboard_images", "clipboard_auto_clear_s",
                    "notifications_enabled", "notifications_include_sensitive",
-                   "notifications_retention_days", "files_auto_accept", "adb_enabled",
+                   "notifications_retention_days", "files_auto_accept", "media_enabled",
+                   "history_enabled", "history_retention_days", "adb_enabled",
                    "discovery_enabled", "log_level"}
         settings = command.get("settings")
         if not isinstance(settings, dict):
@@ -348,6 +359,7 @@ async def _http_reply(writer: asyncio.StreamWriter, status: int, payload: dict) 
 SETTING_BOUNDS = {
     "clipboard_auto_clear_s": (0, 86400),
     "notifications_retention_days": (1, 365),
+    "history_retention_days": (1, 365),
 }
 
 

@@ -193,6 +193,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("files_enabled", true)
         set(value) = prefs.edit().putBoolean("files_enabled", value).apply()
 
+    /** Media metadata mirroring and transport controls; off means nothing is reported or executed. */
+    var mediaEnabled: Boolean
+        get() = prefs.getBoolean("media_enabled", true)
+        set(value) = prefs.edit().putBoolean("media_enabled", value).apply()
+
     /**
      * Off by default on purpose. Accepting file *offers* and auto-accepting their *contents* are
      * different decisions; only this explicit opt-in skips the per-file Accept/Reject prompt, and

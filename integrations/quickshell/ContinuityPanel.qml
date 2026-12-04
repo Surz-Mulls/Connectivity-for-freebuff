@@ -31,6 +31,8 @@ ShellRoot {
             args = ["continuityctl", "ring", firstDevice.fingerprint]
         } else if (name === "clipboard" && firstDevice.fingerprint) {
             args = ["continuityctl", "push-clipboard", firstDevice.fingerprint]
+        } else if (name === "media" && firstDevice.fingerprint && payload) {
+            args = ["continuityctl", "media", firstDevice.fingerprint, payload]
         }
         commandProcess.command = args
         commandProcess.running = true
@@ -74,7 +76,7 @@ ShellRoot {
     PanelWindow {
         id: popup
         width: 360
-        height: 320
+        height: 400
         anchors { top: true; right: true }
         color: "#1e1e2e"
 
@@ -110,6 +112,43 @@ ShellRoot {
                       ? "Battery " + root.firstDevice.battery.level + "%"
                         + (root.firstDevice.battery.charging ? " (charging)" : "")
                       : ""
+            }
+
+            Text {
+                visible: !!(root.firstDevice.media)
+                width: parent.width
+                elide: Text.ElideRight
+                color: "#cdd6f4"
+                font.pixelSize: 12
+                text: root.firstDevice.media
+                      ? (root.firstDevice.media.playing ? "▶ " : "⏸ ")
+                        + (root.firstDevice.media.title || root.firstDevice.media.app)
+                        + (root.firstDevice.media.artist
+                           ? " — " + root.firstDevice.media.artist : "")
+                      : ""
+            }
+
+            Row {
+                visible: !!(root.firstDevice.media)
+                spacing: 8
+                Rectangle {
+                    width: 36; height: 32; radius: 8; color: "#313244"
+                    Text { anchors.centerIn: parent; color: "#cdd6f4"; font.pixelSize: 12; text: "⏮" }
+                    MouseArea { anchors.fill: parent; onClicked: root.runCommand("media", "previous") }
+                }
+                Rectangle {
+                    width: 36; height: 32; radius: 8; color: "#313244"
+                    Text {
+                        anchors.centerIn: parent; color: "#cdd6f4"; font.pixelSize: 12
+                        text: root.firstDevice.media && root.firstDevice.media.playing ? "⏸" : "▶"
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: root.runCommand("media", "play_pause") }
+                }
+                Rectangle {
+                    width: 36; height: 32; radius: 8; color: "#313244"
+                    Text { anchors.centerIn: parent; color: "#cdd6f4"; font.pixelSize: 12; text: "⏭" }
+                    MouseArea { anchors.fill: parent; onClicked: root.runCommand("media", "next") }
+                }
             }
 
             Text {

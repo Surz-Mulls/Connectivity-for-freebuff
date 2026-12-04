@@ -131,6 +131,7 @@ class ContinuityService : Service() {
     override fun onDestroy() {
         running.set(false)
         cancelReconnect()
+        MediaRelay.detach()
         runCatching { unregisterReceiver(fileDecisionReceiver) }
         fileDecision.values.forEach { it.deferred.complete(false) }
         fileDecision.clear()
@@ -282,6 +283,10 @@ class ContinuityService : Service() {
         updateNotification("Connected to ${peer.name}")
         if (peer.trusted) {
             session.send(Protocol.Msg.STATUS, batteryStatus())
+            // Read the real active MediaSession now that a trusted desktop is present. attach()
+            // is idempotent and catches the missing-notification-access SecurityException.
+            MediaRelay.attach(this)
+            MediaRelay.refresh()
         }
     }
 
@@ -348,8 +353,23 @@ class ContinuityService : Service() {
                 }
             }
             Protocol.Msg.MEDIA_COMMAND -> {
-                session.sendError("capability.denied", "media bridge not implemented in this build")
-                null
+                when {
+                    session.peer?.caps?.contains(Protocol.Caps.MEDIA_CONTROL) != true -> {
+                        session.sendError("capability.denied",
+                            "this desktop did not advertise media.control")
+                        null
+                    }
+                    !store.mediaEnabled || store.privacyMode -> {
+                        session.sendError("privacy.blocked", "media control is disabled")
+                        null
+                    }
+                    else -> {
+                        val command = body.optString("command")
+                        val ok = MediaRelay.command(command)
+                        JSONObject().put("ok", ok).put(
+                            "error", if (ok) "" else "no active media session for this command")
+                    }
+                }
             }
             Protocol.Msg.CAMERA_REQUEST -> {
                 session.sendError("capability.denied",
@@ -828,6 +848,19 @@ class ContinuityService : Service() {
     fun trustedSession(): ContinuitySession? =
         sessions.firstOrNull { it.peer?.trusted == true }
 
+    /**
+     * Send a validated media snapshot to the connected desktop. Called by [MediaRelay] on every
+     * playback/metadata change; disabled or privacy mode drops it before it leaves the device.
+     */
+    internal fun submitMediaState(state: JSONObject?) {
+        val snapshot = state ?: return
+        if (!store.mediaEnabled || store.privacyMode) return
+        val session = trustedSession() ?: return
+        scope.launch {
+            runCatching { session.send(Protocol.Msg.MEDIA_STATE, snapshot) }
+        }
+    }
+
     private fun readClipboard(): String? {
         val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         return manager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
@@ -903,6 +936,7 @@ class ContinuityService : Service() {
         .put("sessions", sessions.size)
         .put("clipboard_enabled", store.clipboardEnabled)
         .put("notifications_enabled", store.notificationsEnabled)
+        .put("media_enabled", store.mediaEnabled)
         .put("privacy_mode", store.privacyMode)
 
     private fun note(message: String) {

@@ -263,6 +263,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             TabButton { text: "Devices" }
             TabButton { text: "Transfers" }
+            TabButton { text: "Activity" }
             TabButton { text: "DeX Workspace" }
             TabButton { text: "Privacy" }
             TabButton { text: "Diagnostics" }
@@ -277,6 +278,8 @@ ApplicationWindow {
             DevicesPage { status: root.status; onCommand: root.command }
             // ---------------------------------------------------------------- Transfers
             TransfersPage { status: root.status; onCommand: root.command }
+            // ---------------------------------------------------------------- Activity
+            ActivityPage { status: root.status; onCommand: root.command }
             // ---------------------------------------------------------------- DeX
             DexPage { status: root.status; onCommand: root.command }
             // ---------------------------------------------------------------- Privacy

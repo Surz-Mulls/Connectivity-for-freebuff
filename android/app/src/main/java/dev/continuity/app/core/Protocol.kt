@@ -41,6 +41,7 @@ object Protocol {
         const val NOTIFY_ACTION = "notify.action"
         const val MEDIA_STATE = "media.state"
         const val MEDIA_COMMAND = "media.command"
+        const val MEDIA_RESULT = "media.result"
         const val HANDOFF_URL = "handoff.url"
         const val HANDOFF_RESULT = "handoff.result"
         const val FIND_RING = "find.ring"
@@ -64,6 +65,8 @@ object Protocol {
         const val NOTIFICATIONS_MIRROR = "notifications.mirror"
         const val NOTIFICATIONS_REPLY = "notifications.reply"
         const val NOTIFICATIONS_DISMISS = "notifications.dismiss"
+        const val MEDIA_STATE = "media.state"
+        const val MEDIA_CONTROL = "media.control"
         const val HANDOFF_OPEN = "handoff.open"
         const val HANDOFF_SEND = "handoff.send"
         const val FIND_RING = "find.ring"
@@ -73,6 +76,7 @@ object Protocol {
         val androidDefault = listOf(
             CLIPBOARD_READ, CLIPBOARD_WRITE, FILES_SEND, FILES_RECEIVE,
             NOTIFICATIONS_MIRROR, NOTIFICATIONS_REPLY, NOTIFICATIONS_DISMISS,
+            MEDIA_STATE, MEDIA_CONTROL,
             HANDOFF_OPEN, HANDOFF_SEND, FIND_RING, FIND_PING, STATUS_BATTERY
         )
     }

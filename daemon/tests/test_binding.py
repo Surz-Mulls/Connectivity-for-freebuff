@@ -199,8 +199,11 @@ def test_transcript_binds_role_identities_nonces_and_tls_channel():
 
 def test_unimplemented_features_are_not_advertised(settings):
     caps = advertised_capabilities(settings)
-    for fake in ("camera.capture", "media.control", "sync.folders"):
+    # Media is implemented now (daemon validation + Android MediaSession bridge), so it must be
+    # advertised; camera capture and folder sync still have no handlers and must not be.
+    for fake in ("camera.capture", "sync.folders"):
         assert fake not in caps
+    assert "media.state" in caps and "media.control" in caps
     assert "files.send" in caps and "status.battery" in caps
 
 

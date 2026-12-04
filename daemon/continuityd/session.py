@@ -495,6 +495,7 @@ def _reply_type(msg_type: str) -> str:
         Msg.FILE_DONE: Msg.FILE_RESULT,
         Msg.HANDOFF_URL: Msg.HANDOFF_RESULT,
         Msg.STATUS_REQUEST: Msg.STATUS,
+        Msg.MEDIA_COMMAND: Msg.MEDIA_RESULT,
         Msg.DEX_PROBE: Msg.DEX_SESSION,
         Msg.PAIR_CONFIRM: Msg.PAIR_CONFIRM,
     }
@@ -558,8 +559,11 @@ def advertised_capabilities(settings: Settings) -> list[str]:
         caps += ["files.send", "files.receive"]
     if settings.notifications_enabled:
         caps += ["notifications.mirror", "notifications.dismiss", "notifications.reply"]
-    if settings.sync_folders:
-        caps.append("sync.folders")
+    if settings.media_enabled:
+        caps += ["media.state", "media.control"]
+    # Folder sync is deliberately not advertised even when ``sync_folders`` is non-empty: the
+    # message handlers still answer ``capability.denied``, and claiming a capability the daemon
+    # cannot serve is exactly what the protocol forbids ("only what it implements").
     if settings.adb_enabled:
         caps.append("dex.session")
     return sorted(set(caps))
