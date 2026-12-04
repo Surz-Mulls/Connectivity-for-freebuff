@@ -56,6 +56,9 @@ All responses are `Cache-Control: no-store`. Errors use the protocol error codes
 | `handoff.send` | `fingerprint`, `url` | `{accepted}` |
 | `find.ring` | `fingerprint`, `duration_s` | `{ok}` |
 | `find.ping` | `fingerprint` | `{ok, rtt_ms}` |
+| `media.command` | `fingerprint`, `command` (`play|pause|play_pause|next|previous|stop`) | `{ok, command}` |
+| `history.list` | — | activity rows (metadata only, newest first) |
+| `history.clear` | — | `{cleared}` |
 | `privacy.set` | `privacy_mode?`, `clipboard_direction?`, `paused_features?` | privacy snapshot |
 | `settings.get` / `settings.set` | `settings{…}` | settings (allowlisted keys only) |
 | `diagnostics.run` | — | `{report, paths}` (writes sanitized JSON + Markdown) |
@@ -67,19 +70,20 @@ All responses are `Cache-Control: no-store`. Errors use the protocol error codes
 
 `settings.set` accepts only: `clipboard_allow_sensitive`, `clipboard_images`,
 `clipboard_auto_clear_s`, `notifications_enabled`, `notifications_include_sensitive`,
-`notifications_retention_days`, `files_auto_accept`, `adb_enabled`, `discovery_enabled`,
-`log_level`. Anything else is `protocol.unsupported` — in particular privileged integrations cannot
-be enabled by a remote or untrusted call, and `verification_code_handoff` is refused because that
-feature is not implemented (a stored flag with no behaviour would be a lie).
+`notifications_retention_days`, `files_auto_accept`, `media_enabled`, `history_enabled`,
+`history_retention_days`, `adb_enabled`, `discovery_enabled`, `log_level`. Anything else is
+`protocol.unsupported` — in particular privileged integrations cannot be enabled by a remote or
+untrusted call, and `verification_code_handoff` is refused because that feature is not implemented
+(a stored flag with no behaviour would be a lie).
 
 Values are type-checked against the existing field, not coerced: a boolean setting needs a JSON
 boolean (`"false"` is rejected rather than silently treated as true), integer settings need an
 integer inside their documented range (`clipboard_auto_clear_s` 0–86400, where 0 disables;
-`notifications_retention_days` 1–365), and string settings need a short string. A malformed object
-returns `protocol.json`.
+`notifications_retention_days` 1–365; `history_retention_days` 1–365), and string settings need a
+short string. A malformed object returns `protocol.json`.
 
 `privacy.set` accepts `privacy_mode?`, `clipboard_direction?` and `paused_features?`, where
-`paused_features` is a list drawn from `clipboard`, `notifications`, `files`. Pausing is a local
+`paused_features` is a list drawn from `clipboard`, `notifications`, `files`, `media`. Pausing is a local
 policy gate: it stops the daemon from acting on that traffic without changing what is advertised to
 peers, and an unknown name is `protocol.unsupported` rather than being ignored.
 
@@ -96,17 +100,23 @@ peers, and an unknown name is `protocol.unsupported` rather than being ignored.
               "clipboard_allow_sensitive":false,"paused_features":[],
               "notifications_enabled":true,"notifications_include_sensitive":false,
               "files_enabled":true,"files_auto_accept":false,
+              "media_enabled":true,"history_enabled":true,"history_retention_days":7,
               "adb_enabled":false,"shizuku_enabled":false},
   "devices": [{"fingerprint":"…","id":"…","name":"…","platform":"android",
                "caps":["…"],"state":"connected|unpaired|disconnected|revoked",
                "address":"ip:port","last_seen":"…","battery":{"level":87,"charging":false},
-               "network":"wifi","app_version":"0.1.0","rtt_ms":4.2}],
+               "network":"wifi","app_version":"0.1.0","rtt_ms":4.2,
+               "media":{"app":"…","playing":true,"title":"…","artist":"…",
+                        "album":"…","duration_ms":0,"position_ms":0,"actions":["play"]}|null}],
   "trusted": [{"fingerprint":"…","device_id":"…","name":"…","paired_at":"…","revoked":false}],
   "transfers": [{"id":"…","direction":"send|receive","name":"…","size":0,
                  "transferred":0,"state":"pending|active|done|failed|cancelled",
                  "error":"","peer":"…","path":"…","progress":0.0}],
   "clipboard": {"backend":"wayland|unavailable","available":true,
                 "direction":"both","last_result":"idle"},
+  "activity": [{"id":"uuid","ref":"transfer-id|empty","kind":"file|link|clipboard",
+                "direction":"in|out|system","title":"…","detail":"…","peer":"…",
+                "status":"sent|received|done|failed|cancelled","size":2048,"ts":0.0}],
   "notifications": [{"key":"…","app":"…","title":"…","text":"…","actions":[],
                      "sensitive":false,"replyable":false,"dismissed":false}],
   "dex": {"enabled":false,"session":null,"paths":{"adb":null,"scrcpy":null}},
@@ -123,10 +133,10 @@ Battery, `rtt_ms` and notification text are `null`/empty when unknown — the UI
 
 `daemon.started`, `daemon.stopped`, `device.connected`, `device.pairing_required`,
 `device.disconnected`, `device.status`, `pairing.request`, `pairing.timeout`, `trust.revoked`,
-`clipboard.updated`, `clipboard.blocked`, `clipboard.cleared`, `transfer.request`,
+`clipboard.updated`, `clipboard.sent`, `clipboard.blocked`, `clipboard.cleared`, `transfer.request`,
 `transfer.started`, `transfer.progress`, `transfer.done`, `transfer.failed`,
 `transfer.cancelled`, `notification.posted`, `notification.dismissed`, `handoff.received`,
-`find.ring`, `find.ping`, `media.state`, `privacy.changed`, `dex.session`,
+`handoff.sent`, `find.ring`, `find.ping`, `media.state`, `privacy.changed`, `dex.session`,
 `discovery.results`, `diagnostics.ready`.
 
 Events carry `{event, data, ts}`. Consumers must treat them as hints and reconcile with

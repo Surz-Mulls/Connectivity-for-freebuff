@@ -129,11 +129,12 @@ is answered with `capability.denied`; it is never silently ignored. Current sets
 
 | Side | Capabilities |
 |---|---|
-| daemon | `clipboard.read`, `clipboard.write`, `files.send`, `files.receive`, `notifications.post`, `handoff.url`, `find.ring`, `status` |
-| Android | `clipboard.read`, `clipboard.write`, `files.send`, `files.receive`, `notifications.post`, `handoff.url`, `find.ring`, `status` |
+| daemon | `clipboard.read`, `clipboard.write`, `files.send`, `files.receive`, `notifications.post`, `media.state`, `media.control`, `handoff.url`, `find.ring`, `status` |
+| Android | `clipboard.read`, `clipboard.write`, `files.send`, `files.receive`, `notifications.post`, `media.state`, `media.control`, `handoff.url`, `find.ring`, `status` |
 
-`media.control`, `camera.capture` and `sync.folders` were advertised in v1 but never implemented;
-they are gone. A peer that requests them now gets `capability.denied` rather than a hang.
+`camera.capture` and `sync.folders` are still absent: requesting either gets `capability.denied`
+rather than a hang. `media.state`/`media.control` are advertised only when the local media setting is
+enabled; the daemon validates and routes them, and the phone reports its real active MediaSession.
 
 ## 7. Message bodies
 
@@ -148,6 +149,8 @@ they are gone. A peer that requests them now gets `capability.denied` rather tha
 | `handoff.url` | `{url, title}` | `{accepted}` |
 | `find.ring` | `{duration_s}` | `{ok}` |
 | `status` | `{}` | `{battery, network, app_version, foreground}` |
+| `media.state` | `{app, playing, title?, artist?, album?, duration_ms?, position_ms?, actions?}` | none (advisory) |
+| `media.command` | `{command}` from `play`, `pause`, `play_pause`, `next`, `previous`, `stop` | `media.result {ok, error?}` |
 | `trust.revoke` | `{fingerprint}` | `{revoked}` |
 | `ping` / `bye` | `{}` | `pong {ts}` / close |
 

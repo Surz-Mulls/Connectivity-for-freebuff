@@ -164,7 +164,7 @@ adb install -r artifacts/android/app-debug.apk
 | `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_CONNECTED_DEVICE` | keep the paired connection alive; **not** `dataSync` | start service |
 | `POST_NOTIFICATIONS` | foreground service notice + mirrored "open link" notifications | Android 13+ prompt |
 | `READ_MEDIA_IMAGES` | only when you share photos through the share sheet | on action |
-| Notification access (`NotificationListenerService`) | mirror notifications and reply via the app's own RemoteInput | you enable it in Settings |
+| Notification access (`NotificationListenerService`) | mirror notifications and reply via the app's own RemoteInput; also lets the app read the active `MediaSession` for now-playing metadata and transport controls | you enable it in Settings |
 | "Allow restricted settings" | required for sideloaded builds before notification access can be granted | Android 13+/HyperOS |
 | `RECEIVE_SENSITIVE_NOTIFICATIONS` app-op | Android 15 redacts sensitive notifications; **optional and never automated** | you decide, via `adb shell appops set dev.continuity.app RECEIVE_SENSITIVE_NOTIFICATIONS allow` |
 | HyperOS: Autostart = on, battery = "No restrictions" | keep the service alive on Xiaomi ROMs | verify on the device |

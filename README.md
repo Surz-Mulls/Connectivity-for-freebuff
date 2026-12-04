@@ -17,7 +17,7 @@ the repository root). The research pack that the prompt references is preserved 
 
 | Component | Path | Status |
 |---|---|---|
-| Daemon (protocol, pairing, clipboard, files, notifications, diagnostics, DeX supervision) | `daemon/` | implemented, 97 automated tests passing (protocol v2) |
+| Daemon (protocol, pairing, clipboard, files, notifications, media, activity shelf, diagnostics, DeX supervision) | `daemon/` | implemented, 169 automated tests passing (protocol v2) |
 | Wire protocol specification v2 | `protocol/PROTOCOL.md` | normative |
 | Local IPC: Unix socket + loopback HTTP bridge, schema | `daemon/continuityd/ipc.py`, `docs/ipc-schema.md` | implemented + tested |
 | CLI (`continuityd`, `continuityctl`) | `daemon/continuityd/cli.py` | implemented |
@@ -138,9 +138,12 @@ if one appears. It bundles CPython 3.12 and PySide6/Qt 6.
   `not_verified` / `blocked` in `docs/feature-matrix.md`, never "passing".
 * The desktop QML UI was authored here but **not executed** in this environment (no Qt 6 package
   installable without root). The daemon, CLI, IPC and Android build were executed.
-* Folder sync, camera capture/scan, media control, call/SMS bridging and second-screen output are
-  specified in the prompt but **not implemented in this build**; each returns an explicit error
-  rather than a fake control. See the matrix for the exact state and the reason.
+* Media metadata/control and the local activity shelf are **implemented but unverified on a
+  device**: the daemon validates/routes them and the Android app reads the real active
+  `MediaSession`, but no phone was available here.
+* Folder sync, camera capture/scan, call/SMS bridging and second-screen output are specified in the
+  prompt but **not implemented in this build**; each returns an explicit error rather than a fake
+  control. See the matrix for the exact state and the reason.
 * KDE Connect's remote-input failure (`§0.4` of the prompt) could not be reproduced here; the
   evidence-collection procedure is in `docs/baseline-remote-input.md` and is marked blocked.
 

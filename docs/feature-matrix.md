@@ -50,6 +50,7 @@ Nothing below is marked passing because it compiled.
 | Dolphin "Send to phone" | implemented-unverified | `integrations/dolphin/` |
 | Two-way folder sync | **not-implemented** | returns `capability.denied`; conflict design documented only |
 | Transfer history UI | implemented-and-tested (daemon snapshot) | `TransfersPage.qml` |
+| Local activity shelf (files, links, clipboard metadata) | implemented-and-tested (daemon) | `daemon/continuityd/history.py` persists metadata-only rows to a 0600 JSON file under the data directory, newest first, capped at 200 and trimmed by `history_retention_days` on every write and read. Clipboard rows store direction and character count, never text; notification bodies are never recorded; file rows update in place by transfer id. `history_enabled` off writes nothing. IPC `history.list`/`history.clear`, CLI `continuityctl history [--clear]`, Qt `ActivityPage.qml`, and Quickshell consume the same snapshot. `test_activity.py` (8 functions) covers disabled writes, transfer upsert, no-content clipboard rows, handoff direction, retention and cap, restart persistence, clear durability, malformed files and IPC. **The UI page was not executed here (no Qt runtime).** |
 
 ## Notifications, media, calls
 
@@ -58,7 +59,7 @@ Nothing below is marked passing because it compiled.
 | Mirror notifications (dedupe, actions, retention) | implemented-unverified | daemon store + Android listener; retention (`notifications_retention_days`) is now actually applied on post and on snapshot (`test_privacy_and_settings.py`). The Android listener itself still needs a device |
 | Reply through the notification's own RemoteInput | implemented-unverified | `NotificationRelay.reply` |
 | Sensitive notification redaction handling | implemented-unverified | honours opt-in; app-op is user-applied, never automated |
-| Media metadata/control | **not-implemented** | explicit `capability.denied` |
+| Media metadata/control | implemented-unverified | The daemon validates and attributes `media.state` per connected fingerprint (`media.py`, strict app/playing/metadata/position checks, action allowlist), exposes it in `devices[].media`, and routes `media.command` through an exact allowlist (`play`, `pause`, `play_pause`, `next`, `previous`, `stop`). Android reads the real active `MediaSession` through `MediaSessionManager`/`MediaController` (requires the notification access the app already asks for), reports metadata and playback changes, and executes commands through `TransportControls`; a missing session or permission is reported as unavailable, never faked. Privacy: `media_enabled` + the pausable `media` feature gate both directions. Tests: daemon 10 cases in `test_media.py`; Android `MediaBridgeTest` (3 JVM cases). **No phone was available, so a real session and per-app behaviour are unverified.** |
 | Calls / SMS / contacts | **not-implemented** | needs roles we deliberately do not request |
 | Verification-code handoff with auto-clear | **not-implemented** | requires SMS permission or sensitive-notification app-op |
 

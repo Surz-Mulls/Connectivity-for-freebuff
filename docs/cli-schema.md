@@ -35,10 +35,13 @@ Errors:
 
 Top-level keys: `schema`, `updated`, `daemon` (`{version, state, port, uptime_s, device,
 capabilities, last_error}`), `privacy`, `devices`, `trusted`, `transfers`, `pending_transfers`,
-`reconnects`, `clipboard`, `notifications`, `dex`, `metrics`, `pairing`.
+`reconnects`, `clipboard`, `activity`, `notifications`, `dex`, `metrics`, `pairing`.
 
 * `devices[]`: `{fingerprint, id, name, platform, caps[], state, address, last_seen, battery,
-  network, app_version, rtt_ms}`; `state` is one of `connected | disconnected | unpaired | revoked`.
+  network, app_version, rtt_ms, media}`; `state` is one of `connected | disconnected | unpaired |
+  revoked`, and `media` is the last validated phone MediaSession state (`null` when none is active).
+* `activity[]`: metadata-only shelf rows (newest first): `{id, ref, kind, direction, title,
+  detail, peer, status, size, ts}`. Clipboard rows carry a character count, never text.
 * `pending_transfers[]` (approval offers, not yet in `transfers`): `{transfer_id, id, name, size,
   peer, peer_fingerprint, expires_in_s}`. The desktop UI's Accept/Decline buttons call
   `file.accept` with `transfer_id`.
@@ -72,6 +75,9 @@ XDG paths; `api_config` is the only safe way to hand the UI the daemon port/toke
 * `clipboard.push` → phone reply body `{digest, applied, reason}`.
 * `handoff.send` → phone reply body `{accepted, url}`.
 * `find.ring` → `{ok: true}`; `find.ping` → `{ok: true, rtt_ms}`.
+* `media.command` → `{ok: true, command}`; the command is restricted to `play`, `pause`,
+  `play_pause`, `next`, `previous`, `stop` before anything is sent.
+* `history.list` → activity rows; `history.clear` → `{cleared: n}`.
 * `privacy.set` → the privacy sub-object of the state document.
 * `dex.probe` → probe report incl. `capabilities` (booleans are conditioned on actual flags,
   device state and transport, not on binaries being installed) and `notes[]`.
