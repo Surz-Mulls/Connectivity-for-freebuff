@@ -7,6 +7,12 @@ send back the files named at the end.
 
 Use the assets from the same release; do not mix versions. Start with `sha256sum -c SHA256SUMS`.
 
+The published pre-release at the time of writing is **`v0.1.0-test.5`** (tag commit `11ab786`).
+Branch `Grok` carries newer, **unreleased** work on top of that tag — the trusted-endpoint-refresh
+reconnect fix and the Android 15 / Arch-Hyprland packaging changes — which no published asset
+contains yet. Validate the release assets, and record which tag you used; never mix a branch build
+with test.5 assets.
+
 ## 1. Install the Android APK (Mi 12, HyperOS)
 
 ```sh
@@ -70,6 +76,18 @@ Expected: reconnect attempts are bounded and visible; revoked peers are never si
 the final state is connected or an explicit offline state, never a false "connected". Send the
 status snapshots taken immediately after each step.
 
+IP-change variant (only possible where the peer advertises its fingerprint): set
+`"discovery_broadcast_fingerprint": true` in `~/.config/continuity/settings.json` on both sides,
+restart the daemon, move the phone to a different DHCP lease or Wi-Fi network so its address
+changes, and watch `continuityctl status --json`. The `reconnects` entry should show a target with
+`"verified": false, "source": "discovery"` while it is only a candidate, then either
+`"verified": true` after a successful pinned connection, or a fall back to the last authenticated
+endpoint with a `reconnect.endpoint_rejected` event after a failed one. A wrong fingerprint must
+never move the target, and the peer must never be reported connected without the handshake.
+This flag is a privacy trade-off: the certificate fingerprint is a stable identifier that every
+listener on every joined network can log. It is off by default; only enable it for this test if you
+accept that.
+
 ## 5. QML window, Quickshell and Dolphin (Hyprland)
 
 ```sh
@@ -104,7 +122,7 @@ This is the specific Arch + spaces path the automated Ubuntu job cannot prove.
 For the Arch package:
 
 ```sh
-sudo pacman -U continuity-0.1.0.test3-1-x86_64.pkg.tar.zst
+sudo pacman -U continuity-0.1.0.test.5-1-x86_64.pkg.tar.zst
 continuityd --help
 continuityctl paths --json
 ```

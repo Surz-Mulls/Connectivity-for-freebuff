@@ -85,7 +85,11 @@ user-initiated; the app never toggles developer settings or app-ops through ADB.
   camera/mic/screen activation. DeX is opt-in and drives allowlisted `scrcpy`/`adb` argv only.
 * mDNS discovery is unauthenticated and therefore advisory. The TXT record omits the certificate
   fingerprint by default (`discovery_broadcast_fingerprint`); enabling it only changes what is
-  advertised, never what is trusted.
+  advertised, never what is trusted. With it enabled, a paired peer that changes address can be
+  rediscovered: its advertised address/port is only a candidate for that exact trusted fingerprint,
+  and is used only after the pinned TLS handshake authenticates the peer. Broadcasting a stable
+  fingerprint is a privacy trade-off (it is a trackable identifier on every network you join), which
+  is why it stays off by default.
 
 Details: `protocol/PROTOCOL.md` §1, §6, §9 and `docs/feature-matrix.md` (security section).
 

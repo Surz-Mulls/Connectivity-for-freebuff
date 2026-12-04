@@ -207,3 +207,31 @@ must then re-pair.
 If your host is not Arch, a user-owned Arch distrobox is a reasonable way to get Qt 6 and `scrcpy`
 for testing the *desktop* side. It does not reproduce a Hyprland/Quickshell session, GPU video,
 PipeWire devices or USB/Bluetooth access. Nothing in this repo requires it.
+
+## Discovery, trusted endpoint refresh and privacy
+
+`discovery_enabled` (default `true`) advertises the daemon as `_continuity._tcp.local.` and browses
+for peers. The TXT record always carries the device id, friendly name, platform and protocol; the
+certificate fingerprint is only added when `discovery_broadcast_fingerprint` is `true`.
+
+That flag stays **off by default** for a specific reason: a certificate fingerprint never changes,
+so broadcasting it turns mDNS into a cross-network presence beacon. Anyone who can receive multicast
+on any network the device joins — café Wi-Fi, a hotel LAN, a shared office VLAN — can record the same
+identifier, tell that this device is present, and log when it appears at a new address. The record
+is unauthenticated, so it proves nothing about who sent it.
+
+Enabling the flag changes what is *advertised*, never what is *trusted*:
+
+* A discovered peer is only a reconnect candidate when its advertised fingerprint exactly matches a
+  peer that is already in `trusted-peers.json` and is not revoked. A matching name or device id is
+  not accepted, and no advertisement can create trust.
+* The advertised address and port are treated as untrusted input. Malformed addresses, host names,
+  out-of-range ports and unspecified addresses (`0.0.0.0`, `::`) are discarded, and IPv4/IPv6
+  literals (including IPv6 zone ids) are normalised before use.
+* Nothing is "connected" until the pinned TLS handshake authenticates that fingerprint. Only a
+  successful handshake updates the remembered endpoint; a failed candidate is dropped and the last
+  authenticated endpoint is retried within the same bounded, jittered series.
+
+With the flag off, a peer that changes address is not rediscovered; reconnect keeps using the last
+authenticated endpoint and reports `offline` when it stops working. Pair again manually (or enable
+the flag) in that case.
