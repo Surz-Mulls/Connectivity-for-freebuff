@@ -9,7 +9,7 @@
 # manually assembled layout archive. It has no .BUILDINFO or .MTREE and is not
 # a makepkg package.
 pkgname=continuity
-pkgver=0.1.0.test5
+pkgver=0.1.0.test6
 pkgrel=1
 pkgdesc="Local-first Android/Linux continuity: pinned pairing, clipboard, files, notifications"
 arch=('x86_64')
@@ -28,9 +28,9 @@ optdepends=('python-pyside6: alternative QML runtime instead of qt6-declarative'
 # Candidate commits are not built from this URL: CI and
 # scripts/build-arch-distrobox.sh generate a separate recipe with
 # scripts/prepare-candidate-pkgbuild.sh so they package the commit under test.
-_srcdir_name="Connectivity-for-freebuff-0.1.0-test.5"
-source=("v0.1.0-test.5.tar.gz::https://github.com/Surz-Mulls/Connectivity-for-freebuff/archive/refs/tags/v0.1.0-test.5.tar.gz")
-sha256sums=('4a5971bd0adfade7ede9915b619802af1561e0cd89f9c217a2aced2a44093b84')
+_srcdir_name="Connectivity-for-freebuff-0.1.0-test.6"
+source=("v0.1.0-test.6.tar.gz::https://github.com/Surz-Mulls/Connectivity-for-freebuff/archive/refs/tags/v0.1.0-test.6.tar.gz")
+sha256sums=('034bf42d76c9ebe605241f9e250db8e1f175ef122ce0b287e6b8557563adcaa8')
 
 package() {
   local src="$srcdir/$_srcdir_name"

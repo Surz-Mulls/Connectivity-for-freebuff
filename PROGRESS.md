@@ -5,13 +5,13 @@ Newest entry on top. One entry per module. Status vocabulary: **implemented-and-
 
 ---
 
-## 2026-12-04 — Trusted endpoint refresh (unreleased at the time of this commit)
+## 2026-12-04 — Trusted endpoint refresh (published as v0.1.0-test.6)
 
 The periodic discovery loop existed, but a trusted peer that came back at a new address was still
 contacted at the stale remembered host/port: `on_discovered_peers()` checked only the advertised
 fingerprint and then reused the old target, and the fingerprint field is off by default. This entry
-is on branch `Grok`; the newest published release is still `v0.1.0-test.5` (tag `11ab786`) until the
-candidate is published below.
+is on branch `Grok`, on top of the published `v0.1.0-test.5` (tag `11ab786`), and is published as
+`v0.1.0-test.6` from `ee93803`.
 
 | Fix | Commit | Status | Evidence |
 |---|---|---|---|
@@ -30,6 +30,29 @@ single-loop counts). Android `:app:testDebugUnitTest` **33 tests, 0 failures** a
 scanner (11 fail-closed cases) and browser-extension installer tests pass; desktop entries and
 `scripts/tests/test_build_arch_distrobox.sh` pass. No real second host, so live mDNS and an actual
 phone IP change stay unverified.
+
+### Published as v0.1.0-test.6
+
+CI [47307507009](https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47307507009) on
+`ee93803` is green and every job was checked individually: `python`, `android`, `linux`,
+`arch-makepkg` and `appimage-images` all **success** with no failed step. The dispatch-only release
+run [47308029505](https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47308029505)
+built the candidate, ran `tools/verify_release.py --local --expect-commit ee93803`, published and
+re-verified the tag: **build success, publish success**.
+
+Tag `v0.1.0-test.6` -> `ee93803`, pre-release with 9 assets: AppImage 136,833,528 B `a1a7cbae…`;
+APK 29,219,163 B `abf03d56…` (debug-signed); Arch `continuity-0.1.0.test.6-1-x86_64` 85,042 B
+`62b70510…` (genuine `makepkg`, `pacman -U` installed in the Arch container); portable 165,345 B
+`044c0510…`; desktop 319 B `1089105b…`; plus BUILD-MANIFEST (commit `ee93803`), notes, validation
+report and SHA256SUMS. `main` is untouched; test.1–test.5 are unchanged.
+
+Independent check in this VM: all 8 files downloaded from the release and `sha256sum -c SHA256SUMS`
+**OK**; `tools/verify_release.py --local --expect-commit ee93803` reported **16 PASS, 1 FAIL**. The
+single FAIL is the AppImage self-test, which still cannot start here because `libglib-2.0.so.0` is
+absent and `sudo` is blocked by `no_new_privs`; it passed in the publish job on the same bytes (the
+publish job refuses to publish if it fails). `packaging/PKGBUILD` now pins `0.1.0.test6` to the
+tag archive sha256 `034bf42d…` (445,536 B, measured from the tag URL), and the documentation record
+commit follows the tag.
 
 ## 2026-12-03 — Android 15 edge-to-edge and the Arch/Hyprland release recipe
 

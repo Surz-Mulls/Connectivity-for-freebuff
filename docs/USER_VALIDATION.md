@@ -7,11 +7,11 @@ send back the files named at the end.
 
 Use the assets from the same release; do not mix versions. Start with `sha256sum -c SHA256SUMS`.
 
-The published pre-release at the time of writing is **`v0.1.0-test.5`** (tag commit `11ab786`).
-Branch `Grok` carries newer, **unreleased** work on top of that tag — the trusted-endpoint-refresh
-reconnect fix and the Android 15 / Arch-Hyprland packaging changes — which no published asset
-contains yet. Validate the release assets, and record which tag you used; never mix a branch build
-with test.5 assets.
+The newest published pre-release is **`v0.1.0-test.6`** (tag commit `ee93803`). It contains the
+trusted-endpoint-refresh reconnect fix, the Android 15 / Arch-Hyprland packaging changes and the
+documentation for both. The only commits after that tag are the documentation record and the
+`packaging/PKGBUILD` pin to this release; they change no shipped code. Validate the release assets,
+record which tag you used, and never mix a branch build with release assets.
 
 ## 1. Install the Android APK (Mi 12, HyperOS)
 
@@ -122,7 +122,7 @@ This is the specific Arch + spaces path the automated Ubuntu job cannot prove.
 For the Arch package:
 
 ```sh
-sudo pacman -U continuity-0.1.0.test.5-1-x86_64.pkg.tar.zst
+sudo pacman -U continuity-0.1.0.test.6-1-x86_64.pkg.tar.zst
 continuityd --help
 continuityctl paths --json
 ```

@@ -1,19 +1,19 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-04T09:40:00Z",
+  "updated": "2026-12-04T09:50:00Z",
   "project": "Connectivity for FreeBuff",
-  "stage": "pre-release-published-plus-unreleased-candidate",
-  "module": "Trusted endpoint refresh: a discovered address is only a candidate for an exact trusted fingerprint",
-  "state": "v0.1.0-test.5 is still the newest published pre-release (tag 11ab786). Branch Grok carries unreleased work on top of it: the trusted endpoint refresh (advertised IPv4/IPv6 endpoint is a candidate for an exact non-revoked fingerprint only; the pinned TLS handshake is the only proof; malformed endpoints, mismatches, revoked and unknown peers are ignored; one reconnect loop per peer; a failed candidate falls back), the Android 15 edge-to-edge fix and the Arch/Hyprland recipe. test.6 is a candidate and is not published at this commit",
+  "stage": "pre-release-published",
+  "module": "Trusted endpoint refresh: a discovered address is only a candidate for an exact trusted fingerprint and must pass the pinned TLS handshake",
+  "state": "v0.1.0-test.6 published as a pre-release from ee93803. It adds the trusted endpoint refresh (an advertised IPv4/IPv6 endpoint only ever moves the target of an exact, non-revoked trusted fingerprint; malformed endpoints, mismatched/absent fingerprints, revoked and unknown peers are ignored; one bounded reconnect loop per peer; only a successful pinned TLS handshake records the endpoint or marks the peer connected; a failed candidate falls back), together with the Android 15 edge-to-edge fix and the Arch/Hyprland recipe from the previous pass. v0.1.0-test.5 and every older release are untouched. Live mDNS, a real phone IP change, Hyprland and device journeys remain unverified in this VM",
   "branch": "Grok",
-  "head_commit": "9f388deebbec10751e9f8522b99ea61d35ddf68d",
-  "head_commit_role": "code+docs commit for the unreleased endpoint-refresh candidate; the record commit for this pass (PROGRESS.md, STATUS.json, release-notes template) follows it and is the tag target if test.6 is published",
+  "head_commit": "ee938036b9ff7f16e8cfb539a53de48e6debf125",
+  "head_commit_role": "commit the v0.1.0-test.6 tag points at; the documentation/packaging-pin record commit that follows changes no shipped code",
   "post_test4_code_head": "511517f3f951db050b6387a7c87e1bb665544bb6",
-  "tag": "v0.1.0-test.5",
+  "tag": "v0.1.0-test.6",
   "tag_published": true,
-  "tag_target_commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
-  "release_published_at": "2026-12-03T08:17:08Z",
-  "release_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.5",
+  "tag_target_commit": "ee938036b9ff7f16e8cfb539a53de48e6debf125",
+  "release_published_at": "2026-12-04T09:41:12Z",
+  "release_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.6",
   "release_prerelease": true,
   "release_draft": false,
   "release_asset_count": 9,
@@ -43,6 +43,12 @@
       "commit": "b96fccfa6fe4d2419eb6673c38d7d67cd89bbe7d",
       "asset_count": 9,
       "note": "tag, release and assets unchanged by the test.5 publish"
+    },
+    {
+      "tag": "v0.1.0-test.5",
+      "commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
+      "asset_count": 9,
+      "note": "tag, release and assets unchanged by the test.6 publish"
     }
   ],
   "release_record": "PROGRESS.md",
@@ -70,40 +76,51 @@
     "android15_insets": "MainActivity now calls enableEdgeToEdge() and pads the app bar with WindowInsets.statusBars; :app:testDebugUnitTest 33 tests/0 failures and :app:assembleDebug BUILD SUCCESSFUL. compileSdk/targetSdk stay 35 (Android 15). No device or emulator UI check was possible here.",
     "endpoint_refresh": "140 passed (.venv/bin/python -m pytest daemon/tests -q); test_endpoint_refresh.py adds 22 cases: same address, new IPv4, new IPv6, new port, fingerprint mismatch, revoked, unknown, invalid endpoint (6 parametrized), concurrent advertisements -> one loop, real loopback TLS wrong-fingerprint rejection, dead candidate never reported connected and falls back, successful pinned connection records the new endpoint, parser rejects host names/whitespace/bad octets/unspecified/out-of-range ports.",
     "android_after_endpoint_refresh": "33 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest) and :app:assembleDebug BUILD SUCCESSFUL in 1m34s; APK 29219163 B produced. No device UI check was possible here.",
-    "arch_recipe_release_tag": "scripts/prepare-candidate-pkgbuild.sh run against a temp dir: the generated recipe has _srcdir_name=continuity-candidate and no refs/tags/ source. packaging/PKGBUILD now pins pkgver 0.1.0.test5 / v0.1.0-test.5 with archive sha256 4a5971bd0adfade7ede9915b619802af1561e0cd89f9c217a2aced2a44093b84 (431353 B, measured from the tag URL on 2026-12-03). makepkg could not run here: no Arch host in this VM."
+    "arch_recipe_release_tag": "packaging/PKGBUILD now pins pkgver 0.1.0.test6 / v0.1.0-test.6 with archive sha256 034bf42d76c9ebe605241f9e250db8e1f175ef122ce0b287e6b8557563adcaa8 (445536 B, measured from the tag URL on 2026-12-04; top-level directory Connectivity-for-freebuff-0.1.0-test.6). scripts/prepare-candidate-pkgbuild.sh still generates a tag-free candidate recipe. makepkg cannot run in this VM; the Arch package was built in CI.",
+    "ci_after_endpoint_refresh": "Run 47307507009 on ee93803 (the tag target): python, android, linux, arch-makepkg and appimage-images all success; each job inspected, no failed step.",
+    "release_candidate_test6": "Run 47308029505 on ee93803: build success (Python suite, Android JVM tests + APK, AppImage, portable, genuine makepkg in archlinux:latest with pacman -U install, assemble+verify) and publish success (local verifier on the exact bytes, tag refusal check, gh release create, published-tag verifier). 9 assets; tag -> ee93803.",
+    "published_verifier_local_test6": "Independent download of all 8 listed assets from the test.6 release: sha256sum -c SHA256SUMS OK for every file; BUILD-MANIFEST tag v0.1.0-test.6 commit ee93803. tools/verify_release.py --local --expect-commit ee93803: 16 PASS, 1 FAIL. The FAIL is the AppImage self-test, blocked here by missing libglib-2.0.so.0 and no_new_privs; the same check passed in the publish job before publishing. Recorded as an environment limitation, not a pass."
   },
   "published_assets": {
-    "continuity-android-debug.apk": {
-      "size": 29202779,
-      "sha256": "2fbeef430d067deeac4bd063fb171143f987df426b8d8001e2d99611510bbf27",
-      "signing": "debug"
-    },
     "continuity-linux-x86_64.AppImage": {
-      "size": 136673784,
-      "sha256": "f8cbad51c35a1fd2d7d42eb00e8064da897b9c647c78ef7a79112cc46972ac4c",
+      "size": 136833528,
+      "sha256": "a1a7cbaefb50a14900d267ad1682c3dabe8a5555463095cb3051098698c9b030",
       "glibc_floor": "2.34"
     },
-    "continuity-0.1.0.test.4-1-x86_64.pkg.tar.zst": {
-      "size": 78703,
-      "sha256": "29e7eaad539b4cf87ee273815ea25ee557f95f777bac40174ffa731adf959bca",
+    "continuity-android-debug.apk": {
+      "size": 29219163,
+      "sha256": "abf03d562bddf24aa60024b8705ad3116fdbe1da5c4a554a22fe46a67e576dba",
+      "signing": "debug"
+    },
+    "continuity-0.1.0.test.6-1-x86_64.pkg.tar.zst": {
+      "size": 85042,
+      "sha256": "62b70510266e5f76092c48b9d6236cca98f1f085268e27e98015eb6ff5d3da53",
       "type": "makepkg"
     },
     "continuity-linux-x86_64-portable.tar.zst": {
-      "size": 154519,
-      "sha256": "42b948cc6a7d36f587ecc048ef60886d3f7c0ace14040937cd8a253cd790dc09"
+      "size": 165345,
+      "sha256": "044c0510536d26811b47231cec387e83e18196c669dfa25a16d70c049e0ce924"
     },
     "continuity.desktop": {
-      "size": 208,
-      "sha256": "c77eb75d8a3138a4730920fc2271c57b5821f075ce5929f1307fee4193480914"
+      "size": 319,
+      "sha256": "1089105b78ee829a597ab1ec50c304826563696722e4728199439df8b70b5d54"
     },
     "BUILD-MANIFEST.json": {
       "size": 1747,
-      "sha256": "a22482e4c8b864a9341f5454cf7256c50c06873f63b2708699ef65c8f4adbb94",
-      "commit": "b96fccfa6fe4d2419eb6673c38d7d67cd89bbe7d"
+      "sha256": "c6094bf514dce4d0f7773b1790f1dd0d42c659ee17bcda3e1ac343c7a0a14877",
+      "commit": "ee938036b9ff7f16e8cfb539a53de48e6debf125"
     },
     "SHA256SUMS": {
       "size": 781,
-      "sha256": "850c126d0ec1b0ccdd08fa4ef7dd232a7d8d000d22bd4859c15f984cb71f1c75"
+      "sha256": "c160650b0cbb00a5d7e9b351ca508eb0938781129367697e9dfe62f4bc7d5165"
+    },
+    "RELEASE_NOTES_v0.1.0-test.6.md": {
+      "size": 4263,
+      "sha256": "5ac69c77247cfe82fd7b4add01440b736fd683e989c987a184272d1f8a5c8d65"
+    },
+    "VALIDATION_REPORT_v0.1.0-test.6.md": {
+      "size": 3431,
+      "sha256": "9795190bdca32d011dfe384d4697eaa299a0726075a38b651a185c64ad3fc395"
     }
   },
   "runs": {
@@ -138,6 +155,13 @@
       "result": "published pre-release; 9 assets; publish job verified the exact bytes",
       "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47064151163",
       "ci": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47063693444"
+    },
+    "released_v0_1_0_test6": {
+      "run": 47308029505,
+      "commit": "ee938036b9ff7f16e8cfb539a53de48e6debf125",
+      "result": "published pre-release; 9 assets; build and publish jobs success on the tag target",
+      "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47308029505",
+      "ci": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47307507009"
     }
   },
   "hardware": {
@@ -159,12 +183,12 @@
     "real_distrobox": "implemented-unverified"
   },
   "needs_user": [
-    "Run docs/USER_VALIDATION.md on the Mi 12 and Hyprland laptop; v0.1.0-test.5 is explicitly not device-tested.",
+    "Run docs/USER_VALIDATION.md on the Mi 12 and Hyprland laptop; v0.1.0-test.6 is explicitly not device-tested.",
     "Use only v0.1.0-test.3 or later. The test.1/test.2 AppImages are defective and their Arch assets are manual layout archives.",
     "Firefox/Zen native-host registration is tested, but a real Firefox/Zen session is needed to confirm MV3 service-worker/event-page behavior.",
     "Real Wi-Fi reconnection, IPv6 reconnect, the Android SharedPreferences migration and the notification listener dismissal gate need a device.",
     "Real Distrobox/podman remains unverified here; a machine with those tools can run scripts/build-arch-distrobox.sh and verify-arch-install.sh.",
-    "The AppImage self-test could not run in this cloud VM (no libglib-2.0.so.0, no sudo); it passed in the release job on the same bytes. A desktop with a Qt/glib runtime should re-run tools/verify_release.py v0.1.0-test.5.",
+    "The AppImage self-test could not run in this cloud VM (no libglib-2.0.so.0, no sudo); it passed in the release job on the same bytes. A desktop with a Qt/glib runtime should re-run tools/verify_release.py v0.1.0-test.6.",
     "Debian/RPM packaging has no infrastructure in this repo; no packages were produced or claimed."
   ],
   "release_gate_summary": {
@@ -176,14 +200,18 @@
     "base_image_job_green": true,
     "old_releases_untouched": true,
     "main_untouched": true,
-    "new_pre_release": "v0.1.0-test.5",
+    "new_pre_release": "v0.1.0-test.6",
     "post_release_fixes_ci_green": true,
     "post_release_fixes_release_candidate_dry_build": true,
     "post_test4_fixes_ci_green": true,
     "post_test4_fixes_candidate_prepared": true,
     "post_audit_fixes_local_tests": true,
     "post_audit_fixes_ci_green": true,
-    "post_audit_fixes_candidate_published": true
+    "post_audit_fixes_candidate_published": true,
+    "endpoint_refresh_tests": true,
+    "endpoint_refresh_ci_green": true,
+    "endpoint_refresh_candidate_published": true,
+    "endpoint_refresh_published_bytes_verified": true
   },
   "fixes": {
     "fix1_android_reconnect": {
