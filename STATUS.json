@@ -1,13 +1,13 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-04T09:50:00Z",
+  "updated": "2026-12-04T12:45:50Z",
   "project": "Connectivity for FreeBuff",
-  "stage": "pre-release-published",
-  "module": "Trusted endpoint refresh: a discovered address is only a candidate for an exact trusted fingerprint and must pass the pinned TLS handshake",
-  "state": "v0.1.0-test.6 published as a pre-release from ee93803. It adds the trusted endpoint refresh (an advertised IPv4/IPv6 endpoint only ever moves the target of an exact, non-revoked trusted fingerprint; malformed endpoints, mismatched/absent fingerprints, revoked and unknown peers are ignored; one bounded reconnect loop per peer; only a successful pinned TLS handshake records the endpoint or marks the peer connected; a failed candidate falls back), together with the Android 15 edge-to-edge fix and the Arch/Hyprland recipe from the previous pass. v0.1.0-test.5 and every older release are untouched. Live mDNS, a real phone IP change, Hyprland and device journeys remain unverified in this VM",
+  "stage": "post-release-work-unreleased",
+  "module": "Media metadata/control and the metadata-only local activity shelf, on top of the published v0.1.0-test.6",
+  "state": "Branch Grok gains two previously missing feature groups, both local: media state/control (the daemon validates and attributes the phone's real MediaSession state per pinned fingerprint and routes only six allowlisted transport commands; Android reads the active session through MediaSessionManager and reports no session honestly; media_enabled plus a pausable media feature gate both directions) and a metadata-only activity shelf (file/link/clipboard direction and result, never clipboard text or notification bodies; retention and a 200-row cap; IPC/CLI/Qt/Quickshell). It also stops advertising sync.folders without a handler, retains the outbound supervision task and returns CLI exit 2 for transport failures. 169 daemon tests and 36 Android JVM tests pass; the debug APK builds. Nothing in this pass was pushed, tagged or published: v0.1.0-test.6 remains the latest pre-release (from ee93803). A real phone MediaSession, live mDNS, Hyprland/Quickshell and the Qt UI remain unverified here",
   "branch": "Grok",
-  "head_commit": "ee938036b9ff7f16e8cfb539a53de48e6debf125",
-  "head_commit_role": "commit the v0.1.0-test.6 tag points at; the documentation/packaging-pin record commit that follows changes no shipped code",
+  "head_commit": "0b52fe32027b2e998ab9fccb9d416e9f8f473aeb",
+  "head_commit_role": "latest code commit (media + activity shelf); documentation record b929b26 and this STATUS commit follow it",
   "post_test4_code_head": "511517f3f951db050b6387a7c87e1bb665544bb6",
   "tag": "v0.1.0-test.6",
   "tag_published": true,
@@ -79,7 +79,9 @@
     "arch_recipe_release_tag": "packaging/PKGBUILD now pins pkgver 0.1.0.test6 / v0.1.0-test.6 with archive sha256 034bf42d76c9ebe605241f9e250db8e1f175ef122ce0b287e6b8557563adcaa8 (445536 B, measured from the tag URL on 2026-12-04; top-level directory Connectivity-for-freebuff-0.1.0-test.6). scripts/prepare-candidate-pkgbuild.sh still generates a tag-free candidate recipe. makepkg cannot run in this VM; the Arch package was built in CI.",
     "ci_after_endpoint_refresh": "Run 47307507009 on ee93803 (the tag target): python, android, linux, arch-makepkg and appimage-images all success; each job inspected, no failed step.",
     "release_candidate_test6": "Run 47308029505 on ee93803: build success (Python suite, Android JVM tests + APK, AppImage, portable, genuine makepkg in archlinux:latest with pacman -U install, assemble+verify) and publish success (local verifier on the exact bytes, tag refusal check, gh release create, published-tag verifier). 9 assets; tag -> ee93803.",
-    "published_verifier_local_test6": "Independent download of all 8 listed assets from the test.6 release: sha256sum -c SHA256SUMS OK for every file; BUILD-MANIFEST tag v0.1.0-test.6 commit ee93803. tools/verify_release.py --local --expect-commit ee93803: 16 PASS, 1 FAIL. The FAIL is the AppImage self-test, blocked here by missing libglib-2.0.so.0 and no_new_privs; the same check passed in the publish job before publishing. Recorded as an environment limitation, not a pass."
+    "published_verifier_local_test6": "Independent download of all 8 listed assets from the test.6 release: sha256sum -c SHA256SUMS OK for every file; BUILD-MANIFEST tag v0.1.0-test.6 commit ee93803. tools/verify_release.py --local --expect-commit ee93803: 16 PASS, 1 FAIL. The FAIL is the AppImage self-test, blocked here by missing libglib-2.0.so.0 and no_new_privs; the same check passed in the publish job before publishing. Recorded as an environment limitation, not a pass.",
+    "media_and_activity_python": "169 passed (.venv/bin/python -m pytest daemon/tests -q): test_media.py adds 10 functions (strict state validation incl. 9 malformed bodies, exact command allowlist, per-fingerprint attribution, paused-media denial, routed command with no request on rejection, disabled/absent session denial, capability truth) and test_activity.py adds 8 functions (disabled writes nothing, transfer upsert, clipboard length-only, handoff direction, retention + 200-row cap, restart persistence and durable clear, malformed file, IPC list/clear).",
+    "android_after_media_activity": "36 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest; MediaBridgeTest adds 3) and :app:assembleDebug BUILD SUCCESSFUL in 43s; APK 29390883 B produced. No device or emulator UI check was possible here."
   },
   "published_assets": {
     "continuity-linux-x86_64.AppImage": {
@@ -180,7 +182,9 @@
     "kde_connect_remote_input_baseline": "blocked",
     "dex_journeys": "implemented-unverified",
     "dex_native_desktop_mode_android_15": "not-implemented",
-    "real_distrobox": "implemented-unverified"
+    "real_distrobox": "implemented-unverified",
+    "media_state_and_transport": "implemented-unverified (real MediaSession needs the phone)",
+    "activity_shelf": "implemented-and-tested (daemon); Qt page and Quickshell rendering unverified"
   },
   "needs_user": [
     "Run docs/USER_VALIDATION.md on the Mi 12 and Hyprland laptop; v0.1.0-test.6 is explicitly not device-tested.",
@@ -189,7 +193,8 @@
     "Real Wi-Fi reconnection, IPv6 reconnect, the Android SharedPreferences migration and the notification listener dismissal gate need a device.",
     "Real Distrobox/podman remains unverified here; a machine with those tools can run scripts/build-arch-distrobox.sh and verify-arch-install.sh.",
     "The AppImage self-test could not run in this cloud VM (no libglib-2.0.so.0, no sudo); it passed in the release job on the same bytes. A desktop with a Qt/glib runtime should re-run tools/verify_release.py v0.1.0-test.6.",
-    "Debian/RPM packaging has no infrastructure in this repo; no packages were produced or claimed."
+    "Debian/RPM packaging has no infrastructure in this repo; no packages were produced or claimed.",
+    "Verify media on the Mi 12: grant notification access, play something, confirm the desktop shows the real title/artist and that play/pause/next/previous work; then disable media and confirm no state is sent."
   ],
   "release_gate_summary": {
     "exact_commit_ci_green": true,
@@ -211,7 +216,10 @@
     "endpoint_refresh_tests": true,
     "endpoint_refresh_ci_green": true,
     "endpoint_refresh_candidate_published": true,
-    "endpoint_refresh_published_bytes_verified": true
+    "endpoint_refresh_published_bytes_verified": true,
+    "media_activity_local_tests": true,
+    "media_activity_android_build": true,
+    "media_activity_published": false
   },
   "fixes": {
     "fix1_android_reconnect": {
@@ -296,6 +304,12 @@
       "status": "implemented-and-tested (unit)",
       "detail": "Discovery.start closes the previous AsyncZeroconf before re-registering; DeviceManager.stop gathers cancelled reconnect tasks; NotificationService applies retention on post and snapshot; Android onNotificationRemoved honours the same mirroring/privacy gates as posts.",
       "unverified": "Android dismissal gating needs a device/emulator with the listener connected."
+    },
+    "fix14_media_and_activity": {
+      "commit": "0b52fe3",
+      "status": "media implemented-unverified; activity shelf implemented-and-tested; capability/supervision/CLI fixes tested",
+      "detail": "media.py validates media.state and media.command (six-action allowlist), attributes state per pinned fingerprint and gates on media_enabled/feature pause; Android MediaRelay reads the real active MediaSession and executes TransportControls, reporting absence honestly. history.py persists metadata-only activity rows to a 0600 atomic JSON file with retention/cap/clear and no clipboard text or notification bodies. advertised_capabilities no longer claims sync.folders without a handler; outbound supervision tasks are retained and awaited; CLI transport failures return exit 2 as documented.",
+      "unverified": "Real phone MediaSession, notification-access grant, Qt Activity page and Quickshell panel rendering; no phone, Qt runtime or Hyprland here."
     }
   },
   "published_candidate": {
