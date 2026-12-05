@@ -1,22 +1,22 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-05T08:10:33Z",
+  "updated": "2026-12-05T08:20:08Z",
   "project": "Connectivity for FreeBuff",
-  "stage": "post-release-work-unreleased",
+  "stage": "pre-release-published",
   "module": "Master-correction Phase 2: Android privacy, pairing, sharing and notification repair; session D-Bus; Qt file paths",
-  "state": "Branch Grok audits the contract against the actual source. Android clipboard messages are now validated for type, size, digest and sensitivity before touching the clipboard; pairing pins the authenticated fingerprint after SAS and remembers the endpoint only after authentication; the share sheet completes single/multiple transfers with progress and cancellation; continuity://pair links still require SAS; notification content is redacted by policy and reply IDs cannot fall back. The daemon returns the real clipboard tool exit status, exposes a read-only io.continuity.Daemon session D-Bus surface, and the Qt file dialog sends local paths. 172 daemon tests and 52 Android JVM tests pass; lintDebug is 0 errors. No emulator is possible on this host (no /dev/kvm and libX11 is absent), and no session bus exists, so those paths are unverified. Nothing was pushed, tagged or published in this pass; v0.1.0-test.6 remains the latest pre-release.",
+  "state": "Branch Grok implements and publishes v0.1.0-test.7. Android clipboard data is validated for type, size, digest, direction and sensitivity before writing; SAS pins the authenticated fingerprint and endpoint only after authentication; the share sheet completes single/multiple transfers with progress and cancellation; continuity://pair cannot bypass SAS; notification content is redacted by policy and reply IDs cannot fall back. The daemon reports the clipboard tool exit status and exposes a read-only io.continuity.Daemon session D-Bus surface. The Qt file dialog sends local paths. 172 daemon tests and 52 Android JVM tests pass; lintDebug has 0 errors; the AppImage built and its extracted self-test passed. The release is published as a prerelease with 5 assets. No physical phone, emulator, session bus or Qt runtime was available, so those paths remain unverified; folder sync, camera, calls/SMS, second screen, webcam/mic, hotspot and Universal Control remain not implemented.",
   "branch": "Grok",
   "head_commit": "670a65f8e7fae3ff6b854a8be8b67232c7fb16ef",
-  "head_commit_role": "latest code commit (Android repair); D-Bus 1eefda4 and Qt 8b8ffe4 precede it, and this STATUS record follows it",
+  "head_commit_role": "latest code commit; the tagged release commit aef19e6 contains the docs, release notes and this status record",
   "post_test4_code_head": "511517f3f951db050b6387a7c87e1bb665544bb6",
-  "tag": "v0.1.0-test.6",
+  "tag": "v0.1.0-test.7",
   "tag_published": true,
-  "tag_target_commit": "ee938036b9ff7f16e8cfb539a53de48e6debf125",
-  "release_published_at": "2026-12-04T09:41:12Z",
-  "release_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.6",
+  "tag_target_commit": "aef19e6e379a7a133c99942436a3276b623eb937",
+  "release_published_at": "2026-12-05T08:20:08Z",
+  "release_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.7",
   "release_prerelease": true,
   "release_draft": false,
-  "release_asset_count": 9,
+  "release_asset_count": 5,
   "main_modified": false,
   "main_commit": "3ee3a9c3a71bb5127e3773a40432bfd0767b94ab",
   "previous_releases_untouched": [
@@ -49,6 +49,12 @@
       "commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
       "asset_count": 9,
       "note": "tag, release and assets unchanged by the test.6 publish"
+    },
+    {
+      "tag": "v0.1.0-test.6",
+      "commit": "ee938036b9ff7f16e8cfb539a53de48e6debf125",
+      "asset_count": 9,
+      "note": "tag, release and assets unchanged by the test.7 publish"
     }
   ],
   "release_record": "PROGRESS.md",
@@ -87,48 +93,31 @@
     "master_correction_lint": ":app:lintDebug BUILD SUCCESSFUL, 0 errors and 14 warnings (dependency/icon plus the intentional custom X509TrustManager used with pinned-fingerprint authentication).",
     "master_correction_emulator": "BLOCKED: API 33 x86_64 AVD created, but /dev/kvm is absent and the emulator binary cannot load libX11.so.6. No boot, install or UI test was run.",
     "master_correction_dbus": "test_dbus.py exercises the no-session-bus branch only; no dbus-daemon or gdbus is installed here, so the live io.continuity.Daemon round-trip is unverified.",
-    "master_correction_appimage": "Built from pinned CPython/PySide6: 137828856 B, sha256 7a98f3722cb1ff98b4ec667ca2bdabd22bd40d3598e1d8d4f4c788e7e875e1d5; extracted AppRun --self-test ok; 321 ELFs scanned, glibc 2.34/GLIBCXX 3.4.29/CXXABI 1.3.13, no OpenSSL."
+    "master_correction_appimage": "Built from pinned CPython/PySide6: 137828856 B, sha256 7a98f3722cb1ff98b4ec667ca2bdabd22bd40d3598e1d8d4f4c788e7e875e1d5; extracted AppRun --self-test ok; 321 ELFs scanned, glibc 2.34/GLIBCXX 3.4.29/CXXABI 1.3.13, no OpenSSL.",
+    "master_correction_release": "GitHub release 470147282 published 2026-12-05T08:20:08Z from tag v0.1.0-test.7 (target aef19e6e379a7a133c99942436a3276b623eb937); 5 assets, all GitHub sha256 digests match the local files. No GitHub Actions run was made for this tag; release verification here is local."
   },
   "published_assets": {
-    "continuity-linux-x86_64.AppImage": {
-      "size": 136833528,
-      "sha256": "a1a7cbaefb50a14900d267ad1682c3dabe8a5555463095cb3051098698c9b030",
-      "glibc_floor": "2.34"
-    },
     "continuity-android-debug.apk": {
-      "size": 29219163,
-      "sha256": "abf03d562bddf24aa60024b8705ad3116fdbe1da5c4a554a22fe46a67e576dba",
+      "size": 29487879,
+      "sha256": "f85c87fb8e0de97ddfd5e0d7ac3a1e3c72beb7653aced1afb6da37dac7af2719",
       "signing": "debug"
     },
-    "continuity-0.1.0.test.6-1-x86_64.pkg.tar.zst": {
-      "size": 85042,
-      "sha256": "62b70510266e5f76092c48b9d6236cca98f1f085268e27e98015eb6ff5d3da53",
-      "type": "makepkg"
-    },
-    "continuity-linux-x86_64-portable.tar.zst": {
-      "size": 165345,
-      "sha256": "044c0510536d26811b47231cec387e83e18196c669dfa25a16d70c049e0ce924"
-    },
-    "continuity.desktop": {
-      "size": 319,
-      "sha256": "1089105b78ee829a597ab1ec50c304826563696722e4728199439df8b70b5d54"
-    },
-    "BUILD-MANIFEST.json": {
-      "size": 1747,
-      "sha256": "c6094bf514dce4d0f7773b1790f1dd0d42c659ee17bcda3e1ac343c7a0a14877",
-      "commit": "ee938036b9ff7f16e8cfb539a53de48e6debf125"
+    "continuity-linux-x86_64.AppImage": {
+      "size": 137828856,
+      "sha256": "7a98f3722cb1ff98b4ec667ca2bdabd22bd40d3598e1d8d4f4c788e7e875e1d5",
+      "glibc_floor": "2.34"
     },
     "SHA256SUMS": {
-      "size": 781,
-      "sha256": "c160650b0cbb00a5d7e9b351ca508eb0938781129367697e9dfe62f4bc7d5165"
+      "size": 392,
+      "sha256": "698bf5c891388e03b2777cc337d64ffbfb075744b6aafd410d5e940fe9df859d"
     },
-    "RELEASE_NOTES_v0.1.0-test.6.md": {
-      "size": 4263,
-      "sha256": "5ac69c77247cfe82fd7b4add01440b736fd683e989c987a184272d1f8a5c8d65"
+    "RELEASE_NOTES_v0.1.0-test.7.md": {
+      "size": 3964,
+      "sha256": "5803b045228e63802914e118a815b18a979758a4785579b7eba04bad34133bf9"
     },
-    "VALIDATION_REPORT_v0.1.0-test.6.md": {
-      "size": 3431,
-      "sha256": "9795190bdca32d011dfe384d4697eaa299a0726075a38b651a185c64ad3fc395"
+    "VALIDATION_REPORT_v0.1.0-test.7.md": {
+      "size": 1840,
+      "sha256": "31a62f35a69a1d46e0b97decbff0c22a50da9d7a1b6a279cd20356920c709b90"
     }
   },
   "runs": {
@@ -193,7 +182,7 @@
     "activity_shelf": "implemented-and-tested (daemon); Qt page and Quickshell rendering unverified"
   },
   "needs_user": [
-    "Run docs/USER_VALIDATION.md on the Mi 12 and Hyprland laptop; v0.1.0-test.6 is explicitly not device-tested.",
+    "Run docs/USER_VALIDATION.md on the Mi 12 and Hyprland laptop; v0.1.0-test.7 is explicitly not device-tested.",
     "Use only v0.1.0-test.3 or later. The test.1/test.2 AppImages are defective and their Arch assets are manual layout archives.",
     "Firefox/Zen native-host registration is tested, but a real Firefox/Zen session is needed to confirm MV3 service-worker/event-page behavior.",
     "Real Wi-Fi reconnection, IPv6 reconnect, the Android SharedPreferences migration and the notification listener dismissal gate need a device.",
@@ -232,8 +221,10 @@
     "master_correction_local_tests": true,
     "master_correction_android_lint": true,
     "master_correction_emulator": false,
-    "master_correction_published": false,
-    "master_correction_appimage": true
+    "master_correction_published": true,
+    "master_correction_appimage": true,
+    "master_correction_ci_green": false,
+    "master_correction_release_assets_verified": true
   },
   "fixes": {
     "fix1_android_reconnect": {

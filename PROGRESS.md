@@ -5,11 +5,13 @@ Newest entry on top. One entry per module. Status vocabulary: **implemented-and-
 
 ---
 
-## 2026-12-05 — Master-correction audit: privacy, pairing, sharing, D-Bus (unreleased)
+## 2026-12-05 — Master-correction audit: privacy, pairing, sharing, D-Bus (published as v0.1.0-test.7)
 
 Branch `Grok`, on top of the published `v0.1.0-test.6` (`ee93803`) and the media/activity work.
 This pass followed `continuity_master_correction_prompt.md` and fixed the Phase 2 defects it names.
-Nothing was pushed, tagged or published while the checks were running.
+It is published as the prerelease `v0.1.0-test.7` from `aef19e6` (tag target), with five assets:
+debug APK, AppImage, release notes, validation report and SHA256SUMS. Every uploaded GitHub
+sha256 digest matches the local artifact. No GitHub Actions run was made for this tag.
 
 | Fix | Commit | Status | Evidence |
 |---|---|---|---|
@@ -32,6 +34,12 @@ sha256 `f85c87fb…` (debug-signed).
 **Emulator blocked:** an API 33 x86_64 AVD was created, but this host has no `/dev/kvm` and the
 emulator binary cannot load `libX11.so.6`; no emulator boot, install or UI test was performed.
 `dbus-daemon`/`gdbus` are also absent, so the D-Bus service is code-reviewed and unit-tested only.
+
+Published assets (verified by GitHub's sha256 digest):
+`continuity-android-debug.apk` 29,487,879 B `f85c87fb…`; `continuity-linux-x86_64.AppImage`
+137,828,856 B `7a98f372…`; `SHA256SUMS`; release notes; validation report. The AppImage was
+built from the pinned CPython/PySide6, its extracted `AppRun --self-test` passed, and 321 ELFs
+were scanned at glibc 2.34 / GLIBCXX 3.4.29 / CXXABI 1.3.13 with no OpenSSL.
 
 Still missing after this pass: folder sync, camera capture/document scan, calls/SMS/contacts,
 second-screen output, webcam/mic, hotspot and Universal Control. They remain `not-implemented` or
