@@ -40,18 +40,21 @@ class NotificationRelay : NotificationListenerService() {
         val session = serviceSession() ?: return
         val notification = sbn.notification
         val extras = notification.extras
-        val sensitive = notification.visibility == Notification.VISIBILITY_SECRET ||
-            notification.visibility == Notification.VISIBILITY_PRIVATE
-        val title: String
-        val text: String
-        if (notification.visibility == Notification.VISIBILITY_SECRET) {
-            // Android keeps this content off the listener surface; respect it, never recover it.
-            title = "Content hidden"
-            text = "Notification content is not mirrored (Android secret visibility)"
-        } else {
-            title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
-            text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
-        }
+        val secret = notification.visibility == Notification.VISIBILITY_SECRET
+        val private = notification.visibility == Notification.VISIBILITY_PRIVATE
+        // Android hides secret content from listeners entirely. A private notification is
+        // redacted on this phone unless the user explicitly opted into sensitive sharing; the
+        // setting must gate the content before it is serialized, not after.
+        val content = NotificationPolicy.content(
+            secret = secret,
+            private = private,
+            includeSensitive = store.notificationsIncludeSensitive,
+            title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "",
+            text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "",
+        )
+        val sensitive = content.sensitive
+        val title = content.title
+        val text = content.text
         val actions = JSONArray()
         for ((index, action) in (notification.actions ?: emptyArray()).withIndex()) {
             val reply = action.remoteInputs?.any { it.resultKey != null } == true
@@ -103,17 +106,17 @@ class NotificationRelay : NotificationListenerService() {
         /** Send a reply through the notification's own RemoteInput action. */
         fun reply(key: String, actionId: String, text: String): Boolean {
             val relay = active ?: return false
+            if (text.isEmpty() || text.length > 4096) return false
             val sbn = relay.activeNotifications.firstOrNull { it.key == key } ?: return false
             val actions = sbn.notification.actions ?: return false
             fun hasRemoteInput(action: Notification.Action): Boolean =
                 action.remoteInputs?.any { it.resultKey != null } == true
-            val action = when {
-                actionId.startsWith("a") && actionId.length > 1 ->
-                    actionId.substring(1).toIntOrNull()?.takeIf { it in actions.indices }
-                        ?.let { actions[it] }?.takeIf { hasRemoteInput(it) }
-                        ?: actions.firstOrNull { hasRemoteInput(it) }
-                else -> actions.firstOrNull { hasRemoteInput(it) }
-            } ?: return false
+            // Only the action the desktop named may run. Falling back to the first reply action
+            // could send text to a different conversation when an id was stale or invalid.
+            val replyActions = actions.indices.filter { hasRemoteInput(actions[it]) }.toSet()
+            val index = NotificationPolicy.replyIndex(actionId, actions.size, replyActions)
+                ?: return false
+            val action = actions[index]
             val remoteInput = action.remoteInputs?.firstOrNull { it.resultKey != null } ?: return false
             val intent = Intent()
             val bundle = android.os.Bundle()

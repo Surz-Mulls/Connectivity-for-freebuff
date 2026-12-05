@@ -1,6 +1,7 @@
 package dev.continuity.app.core
 
 import android.content.Context
+import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
 
@@ -10,6 +11,15 @@ object AppState {
     val pairing = MutableStateFlow<JSONObject?>(null)
     val log = MutableStateFlow<List<String>>(emptyList())
 
+    /** A share-sheet item waiting for explicit confirmation and a destination. */
+    val pendingShares = MutableStateFlow<PendingShare?>(null)
+
+    /** A validated `continuity://pair` link waiting for the user to start pairing. */
+    val pendingPair = MutableStateFlow<PairingLink?>(null)
+
+    /** Progress of the current outgoing file; null when idle. */
+    val transfer = MutableStateFlow<TransferProgress?>(null)
+
     /** Measured foreground state, set by [MainActivity]/onResume and onPause — never assumed. */
     @Volatile
     var activityVisible: Boolean = false
@@ -18,6 +28,18 @@ object AppState {
         log.value = (log.value + message).takeLast(80)
     }
 }
+
+data class PendingShare(val uris: List<Uri>)
+
+data class PairingLink(val host: String, val port: Int, val fingerprint: String?)
+
+data class TransferProgress(
+    val name: String,
+    val sent: Long,
+    val total: Long,
+    val active: Boolean,
+    val failed: Boolean = false,
+)
 
 class PairingDecision(val request: JSONObject) {
     @Volatile var answered = false
@@ -255,47 +277,40 @@ class Store(context: Context) {
         return runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
     }
 
-    fun isTrusted(fingerprint: String): Boolean {
-        val entry = trustedJson().optJSONObject(fingerprint) ?: return false
-        return !entry.optBoolean("revoked", false)
-    }
+    fun isTrusted(fingerprint: String): Boolean = TrustRecords.isTrusted(trustedJson(), fingerprint)
 
-    fun isRevoked(fingerprint: String): Boolean =
-        trustedJson().optJSONObject(fingerprint)?.optBoolean("revoked", false) ?: false
+    fun isRevoked(fingerprint: String): Boolean = TrustRecords.isRevoked(trustedJson(), fingerprint)
 
     fun trust(fingerprint: String, name: String, deviceId: String, platform: String,
               sasDigits: String) {
-        val all = trustedJson()
-        all.put(
-            fingerprint,
-            JSONObject()
-                .put("name", name.take(64))
-                .put("device_id", deviceId.take(128))
-                .put("platform", platform.take(32))
-                .put("paired_at", java.time.Instant.now().toString())
-                .put("sas", sasDigits)
-                .put("revoked", false)
+        val all = TrustRecords.put(
+            trustedJson(), fingerprint, name, deviceId, platform, sasDigits,
+            java.time.Instant.now().toString(),
+        )
+        prefs.edit().putString("trusted", all.toString()).apply()
+        // The actual authenticated desktop fingerprint is what automatic reconnect pins to,
+        // not the optional field the user typed before pairing (which is usually empty).
+        expectedFingerprintValue = fingerprint
+    }
+
+    /** Remember which endpoint a trusted fingerprint was reached at, after authentication. */
+    fun rememberTrustedEndpoint(fingerprint: String, host: String, port: Int) {
+        val all = TrustRecords.rememberEndpoint(trustedJson(), fingerprint, host, port)
+        prefs.edit().putString("trusted", all.toString()).apply()
+    }
+
+    /** Find the pin belonging to a remembered endpoint, supporting more than one desktop. */
+    fun trustedFingerprintFor(host: String, port: Int): String? =
+        TrustRecords.fingerprintFor(trustedJson(), host, port)
+
+    fun revoke(fingerprint: String) {
+        val all = TrustRecords.revoke(
+            trustedJson(), fingerprint, java.time.Instant.now().toString()
         )
         prefs.edit().putString("trusted", all.toString()).apply()
     }
 
-    fun revoke(fingerprint: String) {
-        val all = trustedJson()
-        val entry = all.optJSONObject(fingerprint) ?: return
-        entry.put("revoked", true)
-        entry.put("revoked_at", java.time.Instant.now().toString())
-        all.put(fingerprint, entry)
-        prefs.edit().putString("trusted", all.toString()).apply()
-    }
-
-    fun trustedDevices(): List<JSONObject> {
-        val all = trustedJson()
-        return all.keys().asSequence().mapNotNull { key ->
-            val entry = all.optJSONObject(key) ?: return@mapNotNull null
-            if (entry.optBoolean("revoked", false)) null
-            else entry.put("fingerprint", key)
-        }.toList()
-    }
+    fun trustedDevices(): List<JSONObject> = TrustRecords.trusted(trustedJson())
 
     fun pendingPairings(): MutableMap<String, PairingDecision> = pending
 

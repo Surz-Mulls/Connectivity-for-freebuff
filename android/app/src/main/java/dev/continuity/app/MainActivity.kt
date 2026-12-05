@@ -45,16 +45,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.continuity.app.core.AppState
 import dev.continuity.app.core.ContinuityService
+import dev.continuity.app.core.DesktopTarget
 import dev.continuity.app.core.MediaRelay
 import dev.continuity.app.core.NotificationRelay
+import dev.continuity.app.core.PairingLink
+import dev.continuity.app.core.PendingShare
 import dev.continuity.app.core.Store
+import dev.continuity.app.core.TransferProgress
 import dev.continuity.app.ui.Theme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
-    private var sharedUri: Uri? = null
-    private var handoffUri: Uri? = null
 
     override fun onResume() {
         super.onResume()
@@ -104,8 +106,45 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
         when (intent.action) {
-            Intent.ACTION_SEND -> sharedUri = intent.getParcelableExtra(Intent.EXTRA_STREAM)
-            Intent.ACTION_VIEW -> handoffUri = intent.data
+            Intent.ACTION_SEND -> {
+                val uri = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                if (uri == null) {
+                    AppState.note("shared item had no readable stream")
+                } else {
+                    AppState.pendingShares.value = PendingShare(listOf(uri))
+                }
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val uris = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                    ?.filterNotNull().orEmpty()
+                if (uris.isEmpty()) {
+                    AppState.note("shared items had no readable streams")
+                } else {
+                    AppState.pendingShares.value = PendingShare(uris)
+                }
+            }
+            Intent.ACTION_VIEW -> {
+                val data = intent.data ?: return
+                if (data.scheme == "continuity" && data.host == "pair") {
+                    val target = DesktopTarget.fromParts(
+                        data.getQueryParameter("host"),
+                        data.getQueryParameter("port")?.toIntOrNull(),
+                    )
+                    val fingerprint = data.getQueryParameter("fpr")
+                        ?: data.getQueryParameter("fp")
+                    val validFingerprint = fingerprint == null ||
+                        Regex("^[0-9a-fA-F]{64}$").matches(fingerprint)
+                    if (target == null || !validFingerprint) {
+                        AppState.note("invalid continuity pairing link")
+                    } else {
+                        // The link only prefills the target. Connecting still runs the full
+                        // handshake and requires both devices to confirm the same SAS.
+                        AppState.pendingPair.value = PairingLink(
+                            target.host, target.port, fingerprint?.lowercase()
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -120,6 +159,15 @@ class MainActivity : ComponentActivity() {
         }
         startForegroundService(intent)
     }
+
+    fun startFileSend(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val intent = Intent(this, ContinuityService::class.java).apply {
+            action = ContinuityService.ACTION_SEND_FILES
+            putStringArrayListExtra("uris", ArrayList(uris.map { it.toString() }))
+        }
+        startForegroundService(intent)
+    }
 }
 
 @Composable
@@ -131,6 +179,9 @@ fun ContinuityScreen(store: Store) {
     val log by AppState.log.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Connection", "Share", "Privacy", "Diagnostics")
+    val pendingShares by AppState.pendingShares.collectAsStateWithLifecycle()
+    val pendingPair by AppState.pendingPair.collectAsStateWithLifecycle()
+    val transfer by AppState.transfer.collectAsStateWithLifecycle()
 
     Scaffold(
         containerColor = Theme.base,
@@ -165,16 +216,96 @@ fun ContinuityScreen(store: Store) {
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            pendingShares?.let { share ->
+                PendingShareCard(
+                    share = share,
+                    status = status,
+                    onSend = { uris ->
+                        AppState.pendingShares.value = null
+                        activity?.startFileSend(uris)
+                    },
+                    onCancel = { AppState.pendingShares.value = null },
+                )
+            }
+            pendingPair?.let { link ->
+                PairingLinkCard(
+                    link = link,
+                    onConnect = {
+                        AppState.pendingPair.value = null
+                        activity?.startService(
+                            ContinuityService.ACTION_CONNECT, link.host, link.port,
+                            link.fingerprint,
+                        )
+                    },
+                    onCancel = { AppState.pendingPair.value = null },
+                )
+            }
+
             when (tab) {
                 0 -> ConnectionTab(status, pairing, store) { action, host, port, fingerprint ->
                     activity?.startService(action, host, port, fingerprint)
                 }
-                1 -> ShareTab(status) { activity?.startService(ContinuityService.ACTION_PUSH_CLIPBOARD) }
+                1 -> ShareTab(
+                    status = status,
+                    transfer = transfer,
+                    onPushClipboard = {
+                        activity?.startService(ContinuityService.ACTION_PUSH_CLIPBOARD)
+                    },
+                    onCancelTransfer = {
+                        activity?.startService(ContinuityService.ACTION_CANCEL_TRANSFERS)
+                    },
+                )
                 2 -> PrivacyTab(store)
                 else -> DiagnosticsTab(status, log)
             }
+        }
+    }
+}
+
+@Composable
+private fun PendingShareCard(share: PendingShare, status: JSONObject,
+                             onSend: (List<Uri>) -> Unit, onCancel: () -> Unit) {
+    val desktop = status.optJSONObject("desktop")
+    val destination = desktop?.optString("name")?.takeIf { it.isNotBlank() }
+    InfoCard("Share to your computer") {
+        Text(
+            if (share.uris.size == 1) "1 file selected" else "${share.uris.size} files selected",
+            color = Theme.text,
+        )
+        Text(
+            share.uris.take(3).joinToString("\n") { it.lastPathSegment ?: "file" },
+            color = Theme.subtext,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            destination?.let { "Destination: $it" } ?: "No desktop connected — pair one first.",
+            color = if (destination != null) Theme.ok else Theme.warn,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { onSend(share.uris) }, enabled = destination != null) {
+                Text("Send")
+            }
+            Button(onClick = onCancel) { Text("Cancel") }
+        }
+    }
+}
+
+@Composable
+private fun PairingLinkCard(link: PairingLink, onConnect: () -> Unit, onCancel: () -> Unit) {
+    InfoCard("Pairing link") {
+        Text("${link.host}:${link.port}", color = Theme.text)
+        Text(
+            link.fingerprint?.let { "Pinned: ${it.take(16)}…" }
+                ?: "No fingerprint in the link; both devices still show a code to compare.",
+            color = Theme.subtext,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onConnect) { Text("Connect and verify code") }
+            Button(onClick = onCancel) { Text("Cancel") }
         }
     }
 }
@@ -267,7 +398,8 @@ private fun ConnectionTab(status: JSONObject, pairing: JSONObject?, store: Store
 }
 
 @Composable
-private fun ShareTab(status: JSONObject, onPushClipboard: () -> Unit) {
+private fun ShareTab(status: JSONObject, transfer: TransferProgress?,
+                     onPushClipboard: () -> Unit, onCancelTransfer: () -> Unit) {
     val context = LocalContext.current
     InfoCard("Send from this phone") {
         Text(
@@ -283,6 +415,23 @@ private fun ShareTab(status: JSONObject, onPushClipboard: () -> Unit) {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }) { Text("Notification access settings") }
+    }
+    transfer?.let { item ->
+        InfoCard("Transfer") {
+            Text(item.name, color = Theme.text)
+            val percent = if (item.total > 0) (item.sent * 100 / item.total).toInt() else 0
+            Text(
+                when {
+                    item.active -> "$percent% · ${item.sent} of ${item.total} bytes"
+                    item.failed -> "Failed"
+                    else -> "Complete · ${item.total} bytes"
+                },
+                color = if (item.failed) Theme.error else Theme.subtext,
+            )
+            if (item.active) {
+                Button(onClick = onCancelTransfer) { Text("Cancel transfer") }
+            }
+        }
     }
     InfoCard("Receiving") {
         Text(

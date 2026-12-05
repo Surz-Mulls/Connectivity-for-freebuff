@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -68,6 +69,11 @@ class ContinuityService : Service() {
     private var reconnectAttempts = 0
     private var reconnectJob: Job? = null
     private var pairingDeferred: CompletableDeferred<Boolean>? = null
+    private val connecting = AtomicBoolean(false)
+    /** Set by the UI's Cancel button; checked between chunks so a transfer stops promptly. */
+    @Volatile private var cancelTransfers = false
+    /** Last digest this phone sent or applied; suppresses a clipboard echo loop. */
+    @Volatile private var lastClipboardDigest = ""
     private val receiveDir by lazy { File(getExternalFilesDir(null), "received").apply { mkdirs() } }
     private val chunkBuffers = java.util.concurrent.ConcurrentHashMap<String, File>()
 
@@ -108,21 +114,39 @@ class ContinuityService : Service() {
                 val port = intent.getIntExtra("port", 0)
                 val fingerprint = intent.getStringExtra("fingerprint")
                 if (host.isNotEmpty() && port > 0) {
-                    store.expectedFingerprintValue = fingerprint
-                    reconnectAttempts = 0        // an explicit user action resets the backoff series
+                    // Use an explicit pin for this attempt only. A blank field must not erase a
+                    // good pin, and nothing is remembered until the session authenticates.
+                    reconnectAttempts = 0    // an explicit user action resets the backoff series
                     cancelReconnect()
-                    connect(host, port)
+                    connect(host, port, fingerprint?.takeIf { it.isNotBlank() })
                 }
             }
             ACTION_PUSH_CLIPBOARD -> pushClipboard()
             ACTION_RING_DESKTOP -> ringDesktop()
-            ACTION_SEND_FILE -> intent.getStringExtra("uri")?.let { sendFile(Uri.parse(it)) }
+            ACTION_SEND_FILE -> {
+                cancelTransfers = false
+                intent.getStringExtra("uri")?.let { sendFile(Uri.parse(it)) }
+            }
+            ACTION_SEND_FILES -> {
+                cancelTransfers = false
+                intent.getStringArrayListExtra("uris")
+                    ?.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
+                    ?.let { sendFiles(it) }
+            }
+            ACTION_CANCEL_TRANSFERS -> cancelTransfers = true
             ACTION_STOP -> {
                 stopSelf()
                 return START_NOT_STICKY
             }
         }
         startListening()
+        if (intent?.action == null && store.lastDesktopTarget != null &&
+            store.expectedFingerprint() != null
+        ) {
+            // Process death, START_STICKY restart or the boot receiver: resume the trusted
+            // target with the normal bounded retry policy. No new trust is created here.
+            scheduleReconnect("service restarted")
+        }
         return START_STICKY
     }
 
@@ -196,19 +220,43 @@ class ContinuityService : Service() {
         }
     }
 
-    private fun connect(host: String, port: Int) {
+    private fun connect(host: String, port: Int, pinnedFingerprint: String? = null) {
+        val target = DesktopTarget.fromParts(host, port) ?: run {
+            note("invalid desktop address")
+            return
+        }
+        // One connect attempt at a time: a reconnect timer and an explicit tap must not race
+        // into two handshakes for the same target.
+        if (!connecting.compareAndSet(false, true)) {
+            note("a connection attempt is already in progress")
+            return
+        }
         scope.launch {
-            val socket = try {
-                (clientContext().socketFactory.createSocket(host, port) as SSLSocket).apply {
-                    soTimeout = 30_000
+            try {
+                val socket = try {
+                    (clientContext().socketFactory.createSocket(target.host, target.port) as SSLSocket).apply {
+                        soTimeout = 30_000
+                    }
+                } catch (exc: Exception) {
+                    note("connect failed: ${exc.message}")
+                    scheduleReconnect("connect failed: ${exc.message}")
+                    return@launch
                 }
-            } catch (exc: Exception) {
-                note("connect failed: ${exc.message}")
-                scheduleReconnect("connect failed: ${exc.message}")
-                return@launch
+                val pin = pinnedFingerprint
+                    ?: store.trustedFingerprintFor(target.host, target.port)
+                    ?: if (target.host == store.lastDesktopHost &&
+                        target.port == store.lastDesktopPort
+                    ) {
+                        store.expectedFingerprintValue
+                    } else {
+                        // A different, never-pinned endpoint is a new pairing: SAS confirmation
+                        // is required, so an old desktop pin must not block it.
+                        null
+                    }
+                attach(socket, initiator = true, target = target, pinned = pin)
+            } finally {
+                connecting.set(false)
             }
-            store.rememberDesktop(host, port)
-            attach(socket, initiator = true)
         }
     }
 
@@ -243,7 +291,8 @@ class ContinuityService : Service() {
         }
     }
 
-    private fun attach(socket: Socket, initiator: Boolean) {
+    private fun attach(socket: Socket, initiator: Boolean,
+                       target: DesktopTarget? = null, pinned: String? = null) {
         val session = ContinuitySession(
             identity = identity,
             store = store,
@@ -252,7 +301,21 @@ class ContinuityService : Service() {
             handler = ::handleMessage,
             blobHandler = ::handleBlob,
             approver = ::approvePairing,
-            onReady = { onSessionReady(it) },
+            pinnedFingerprint = pinned,
+            onReady = { ready ->
+                val peer = ready.peer
+                if (peer != null && peer.trusted) {
+                    // Persist the authenticated fingerprint and endpoint only now, after the
+                    // handshake and any SAS confirmation. A failed or unpaired attempt leaves
+                    // the previous trusted target untouched.
+                    store.expectedFingerprintValue = peer.fingerprint
+                    if (target != null) {
+                        store.rememberDesktop(target.host, target.port)
+                        store.rememberTrustedEndpoint(peer.fingerprint, target.host, target.port)
+                    }
+                }
+                onSessionReady(ready)
+            },
             onClosed = { closed, failure ->
                 sessions.remove(closed)
                 AppState.status.value = statusJson(port = serverSocket?.localPort ?: 0)
@@ -310,16 +373,28 @@ class ContinuityService : Service() {
         val body = msg.optJSONObject("body") ?: JSONObject()
         return when (type) {
             Protocol.Msg.CLIPBOARD_SET -> {
-                if (!store.clipboardEnabled || store.privacyMode ||
-                    store.clipboardDirection == "to_phone"
-                ) {
-                    session.sendError("privacy.blocked", "clipboard receiving is disabled")
-                    null
-                } else {
-                    val text = body.optString("data", "")
-                    val applied = setClipboard(text)
-                    AppState.note("clipboard from desktop: ${text.take(40)}")
-                    JSONObject().put("digest", body.optString("digest")).put("applied", applied)
+                when (val decision = ClipboardPolicy.receive(
+                    enabled = store.clipboardEnabled,
+                    direction = store.clipboardDirection,
+                    privacyMode = store.privacyMode,
+                    allowSensitive = store.clipboardAllowSensitive,
+                    body = body,
+                )) {
+                    is ClipboardDecision.Reject -> {
+                        session.sendError(decision.code, decision.reason)
+                        null
+                    }
+                    is ClipboardDecision.Accept -> {
+                        val applied = setClipboard(decision.text, decision.sensitive)
+                        if (applied) lastClipboardDigest = decision.digest
+                        // Metadata only: never put clipboard content in logs or status.
+                        AppState.note(
+                            "clipboard from desktop: " +
+                                (if (applied) "applied" else "write failed") +
+                                " (${decision.text.length} chars)"
+                        )
+                        JSONObject().put("digest", decision.digest).put("applied", applied)
+                    }
                 }
             }
             Protocol.Msg.FILE_OFFER -> acceptOffer(session, body)
@@ -384,7 +459,11 @@ class ContinuityService : Service() {
             }
             Protocol.Msg.TRUST_REVOKE -> {
                 val fingerprint = body.optString("fingerprint")
-                if (fingerprint.isNotEmpty()) store.revoke(fingerprint)
+                if (fingerprint.isNotEmpty()) {
+                    store.revoke(fingerprint)
+                    if (fingerprint == store.expectedFingerprintValue) cancelReconnect()
+                    sessions.firstOrNull { it.peer?.fingerprint == fingerprint }?.stop()
+                }
                 JSONObject().put("revoked", true)
             }
             else -> {
@@ -728,26 +807,59 @@ class ContinuityService : Service() {
     fun pushClipboard() {
         val session = trustedSession() ?: run { note("no paired desktop"); return }
         scope.launch {
-            val text = readClipboard()
-            if (text.isNullOrBlank()) {
-                note("clipboard is empty")
+            val local = readClipboard()
+            if (local == null) {
+                note("clipboard is empty or unavailable")
                 return@launch
             }
-            val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
-                .joinToString("") { "%02x".format(it) }
+            val decision = ClipboardPolicy.outgoing(
+                text = local.text,
+                flaggedSensitive = local.sensitive,
+                enabled = store.clipboardEnabled,
+                direction = store.clipboardDirection,
+                privacyMode = store.privacyMode,
+                allowSensitive = store.clipboardAllowSensitive,
+            )
+            if (decision is ClipboardDecision.Reject) {
+                note(decision.reason)
+                return@launch
+            }
+            decision as ClipboardDecision.Accept
+            if (decision.digest == lastClipboardDigest) {
+                note("clipboard unchanged since the last sync")
+                return@launch
+            }
             val reply = session.request(
                 Protocol.Msg.CLIPBOARD_SET,
-                JSONObject().put("kind", "text").put("data", text).put("digest", digest)
-                    .put("sensitive", false)
+                JSONObject().put("kind", "text").put("data", decision.text)
+                    .put("digest", decision.digest).put("sensitive", decision.sensitive)
             )
             val applied = reply?.optJSONObject("body")?.optBoolean("applied") == true
+            if (applied) lastClipboardDigest = decision.digest
             note(if (applied) "clipboard sent" else "clipboard rejected by the desktop")
         }
     }
 
     fun sendFile(uri: Uri) {
         val session = trustedSession() ?: run { note("no paired desktop"); return }
+        scope.launch { sendFileInSession(session, uri) }
+    }
+
+    /** Share-sheet multi-select: one offer per file, sent in order over the same session. */
+    fun sendFiles(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val session = trustedSession() ?: run { note("no paired desktop"); return }
         scope.launch {
+            uris.forEach { uri ->
+                if (cancelTransfers) return@launch
+                sendFileInSession(session, uri)
+            }
+        }
+    }
+
+    private suspend fun sendFileInSession(session: ContinuitySession, uri: Uri) {
+        try {
+        run {
             val resolver = contentResolver
             var name = "shared-file"
             var size = 0L
@@ -765,17 +877,21 @@ class ContinuityService : Service() {
             var total = 0L
             try {
                 val input = resolver.openInputStream(uri)
-                    ?: run { note("cannot read the selected file"); return@launch }
+                    ?: run { note("cannot read the selected file"); return }
                 input.use { source ->
                     java.io.FileOutputStream(spool).use { sink ->
                         val buffer = ByteArray(Protocol.CHUNK_SIZE)
                         while (true) {
+                            if (cancelTransfers) {
+                                note("file send cancelled")
+                                return
+                            }
                             val read = source.read(buffer)
                             if (read < 0) break
                             total += read
                             if (total > TransferPolicy.MAX_FILE_SIZE) {
                                 note("file is larger than the 8 GiB limit")
-                                return@launch
+                                return
                             }
                             digest.update(buffer, 0, read)
                             sink.write(buffer, 0, read)
@@ -784,6 +900,7 @@ class ContinuityService : Service() {
                 }
                 val sha = digest.digest().joinToString("") { "%02x".format(it) }
                 val safeName = TransferPolicy.safeName(name) ?: "shared-file"
+                AppState.transfer.value = TransferProgress(safeName, 0L, total, true)
                 val accepted = session.request(
                     Protocol.Msg.FILE_OFFER,
                     JSONObject().put("transfer_id", java.util.UUID.randomUUID().toString())
@@ -793,17 +910,25 @@ class ContinuityService : Service() {
                 )?.optJSONObject("body")
                 if (accepted == null || !accepted.optBoolean("accept", false)) {
                     note("desktop declined the file")
-                    return@launch
+                    AppState.transfer.value = null
+                    return
                 }
                 val transferId = accepted.optString("transfer_id")
                 var offset = accepted.optLong("offset", 0L)
                 if (offset < 0 || offset > total) {
                     note("desktop sent an invalid resume offset")
-                    return@launch
+                    AppState.transfer.value = null
+                    return
                 }
                 java.io.FileInputStream(spool).use { stream ->
                     stream.channel.position(offset)
+                    var lastReported = -1L
                     while (offset < total) {
+                        if (cancelTransfers) {
+                            note("file send cancelled")
+                            AppState.transfer.value = null
+                            return
+                        }
                         val want = minOf(Protocol.CHUNK_SIZE.toLong(), total - offset).toInt()
                         val chunk = ByteArray(want)
                         var read = 0
@@ -819,6 +944,10 @@ class ContinuityService : Service() {
                             if (read == want) chunk else chunk.copyOf(read)
                         )
                         offset += read
+                        if (offset - lastReported >= 1_048_576 || offset == total) {
+                            lastReported = offset
+                            AppState.transfer.value = TransferProgress(safeName, offset, total, true)
+                        }
                     }
                 }
                 val result = session.request(
@@ -826,10 +955,18 @@ class ContinuityService : Service() {
                     JSONObject().put("transfer_id", transferId).put("sha256", sha),
                     timeoutMs = 120_000
                 )?.optJSONObject("body")
-                note(if (result?.optBoolean("ok") == true) "file sent" else "file transfer failed")
+                val ok = result?.optBoolean("ok") == true
+                note(if (ok) "file sent" else "file transfer failed")
+                AppState.transfer.value = TransferProgress(safeName, total, total, false, !ok)
             } finally {
                 spool.delete()
             }
+        }
+        } catch (exc: Exception) {
+            // A revoked content URI, a provider that died, or an I/O error must become a visible
+            // failure, never an unhandled coroutine exception.
+            note("file send failed: ${exc.message ?: exc.javaClass.simpleName}")
+            AppState.transfer.value = null
         }
     }
 
@@ -861,22 +998,37 @@ class ContinuityService : Service() {
         }
     }
 
-    private fun readClipboard(): String? {
+    private data class LocalClipboard(val text: String, val sensitive: Boolean)
+
+    /** Read only on an explicit user action; Android 15 blocks background clipboard reads. */
+    private fun readClipboard(): LocalClipboard? = runCatching {
         val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        return manager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-    }
+        val clip = manager.primaryClip ?: return@runCatching null
+        if (clip.itemCount == 0) return@runCatching null
+        val text = clip.getItemAt(0).text?.toString() ?: return@runCatching null
+        val flagged = manager.primaryClipDescription?.extras
+            ?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false) ?: false
+        LocalClipboard(text, flagged)
+    }.getOrNull()
 
     /**
      * Sets the clipboard and waits for the main-thread write to finish. The old version fired the
      * write on the main looper and returned ``true`` unconditionally; a failed or never-executed
      * write must be reported as failure instead of claiming success.
      */
-    private fun setClipboard(text: String): Boolean {
+    private fun setClipboard(text: String, sensitive: Boolean): Boolean {
         return runCatching {
             runBlocking(Dispatchers.Main.immediate) {
                 kotlinx.coroutines.withTimeoutOrNull(2_000L) {
                     val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    manager.setPrimaryClip(ClipData.newPlainText("Continuity", text))
+                    val clip = ClipData.newPlainText("Continuity", text)
+                    if (sensitive) {
+                        // Mark it for other apps too, so a sensitive handoff is not previewed.
+                        clip.description.extras = android.os.PersistableBundle().apply {
+                            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                        }
+                    }
+                    manager.setPrimaryClip(clip)
                     true
                 } ?: false
             }
@@ -981,6 +1133,8 @@ class ContinuityService : Service() {
         const val ACTION_PUSH_CLIPBOARD = "dev.continuity.app.PUSH_CLIPBOARD"
         const val ACTION_RING_DESKTOP = "dev.continuity.app.RING_DESKTOP"
         const val ACTION_SEND_FILE = "dev.continuity.app.SEND_FILE"
+        const val ACTION_SEND_FILES = "dev.continuity.app.SEND_FILES"
+        const val ACTION_CANCEL_TRANSFERS = "dev.continuity.app.CANCEL_TRANSFERS"
         const val ACTION_STOP = "dev.continuity.app.STOP"
         const val ACTION_FILE_ACCEPT = "dev.continuity.app.FILE_ACCEPT"
         const val ACTION_FILE_REJECT = "dev.continuity.app.FILE_REJECT"

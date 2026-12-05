@@ -51,7 +51,9 @@ class ContinuitySession(
     private val blobHandler: (ContinuitySession, JSONObject, ByteArray) -> Unit,
     private val approver: suspend (JSONObject) -> Boolean,
     private val onReady: (ContinuitySession) -> Unit,
-    private val onClosed: (ContinuitySession, String?) -> Unit
+    private val onClosed: (ContinuitySession, String?) -> Unit,
+    /** Pin for this attempt; null falls back to the last trusted fingerprint. */
+    private val pinnedFingerprint: String? = null,
 ) {
     @Volatile var peer: PeerInfo? = null
     @Volatile private var running = true
@@ -200,7 +202,7 @@ class ContinuitySession(
         if (tlsFingerprint != serverFingerprint) {
             throw SecurityException("TLS certificate is not the identity presented in-band")
         }
-        val expected = store.expectedFingerprint()
+        val expected = pinnedFingerprint
         if (expected != null && expected != serverFingerprint) {
             throw SecurityException("desktop fingerprint does not match the pin")
         }
