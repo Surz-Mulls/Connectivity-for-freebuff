@@ -1,13 +1,13 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-04T12:48:50Z",
+  "updated": "2026-12-05T08:10:33Z",
   "project": "Connectivity for FreeBuff",
   "stage": "post-release-work-unreleased",
-  "module": "Media metadata/control and the metadata-only local activity shelf, on top of the published v0.1.0-test.6",
-  "state": "Branch Grok gains two previously missing feature groups, both local: media state/control (the daemon validates and attributes the phone's real MediaSession state per pinned fingerprint and routes only six allowlisted transport commands; Android reads the active session through MediaSessionManager and reports no session honestly; media_enabled plus a pausable media feature gate both directions) and a metadata-only activity shelf (file/link/clipboard direction and result, never clipboard text or notification bodies; retention and a 200-row cap; IPC/CLI/Qt/Quickshell). It also stops advertising sync.folders without a handler, retains the outbound supervision task and returns CLI exit 2 for transport failures. 169 daemon tests and 36 Android JVM tests pass; the debug APK builds. Nothing in this pass was pushed, tagged or published: v0.1.0-test.6 remains the latest pre-release (from ee93803). A real phone MediaSession, live mDNS, Hyprland/Quickshell and the Qt UI remain unverified here",
+  "module": "Master-correction Phase 2: Android privacy, pairing, sharing and notification repair; session D-Bus; Qt file paths",
+  "state": "Branch Grok audits the contract against the actual source. Android clipboard messages are now validated for type, size, digest and sensitivity before touching the clipboard; pairing pins the authenticated fingerprint after SAS and remembers the endpoint only after authentication; the share sheet completes single/multiple transfers with progress and cancellation; continuity://pair links still require SAS; notification content is redacted by policy and reply IDs cannot fall back. The daemon returns the real clipboard tool exit status, exposes a read-only io.continuity.Daemon session D-Bus surface, and the Qt file dialog sends local paths. 172 daemon tests and 52 Android JVM tests pass; lintDebug is 0 errors. No emulator is possible on this host (no /dev/kvm and libX11 is absent), and no session bus exists, so those paths are unverified. Nothing was pushed, tagged or published in this pass; v0.1.0-test.6 remains the latest pre-release.",
   "branch": "Grok",
-  "head_commit": "0c283107ccfdff4ec894f4c0859f2fc8f21c1238",
-  "head_commit_role": "latest code commit (Android media.result reply fix on top of the 0b52fe3 media/activity feature commit); documentation record b929b26 and this STATUS commit follow it",
+  "head_commit": "670a65f8e7fae3ff6b854a8be8b67232c7fb16ef",
+  "head_commit_role": "latest code commit (Android repair); D-Bus 1eefda4 and Qt 8b8ffe4 precede it, and this STATUS record follows it",
   "post_test4_code_head": "511517f3f951db050b6387a7c87e1bb665544bb6",
   "tag": "v0.1.0-test.6",
   "tag_published": true,
@@ -60,7 +60,7 @@
     "theme": ".venv/bin/python scripts/generate-theme.py --check -> no drift.",
     "browser_extension": "scripts/tests/test_browser_extension_install.py -> pass: Chromium ID and Gecko ID manifests, Chromium allow-list unchanged, uninstall removes both.",
     "release_tooling": "scripts/tests/test_verify_release.py -> pass: duplicate asset names fail before download, duplicate SHA256SUMS entries fail, missing/extra/traversal/absolute names and manifest failures covered; main() exits 1 on the duplicate-sums fixture. tools/verify_release.py v0.1.0-test.3 still 0 FAIL/0 WARN.",
-    "appimage_scan": "scripts/tests/test_check_appimage_glibc.py -> 11 fail-closed cases pass; the real v0.1.0-test.4 AppImage (sha256 f8cbad51\u2026) scanned: 312 ELF files inspected, 0 failures, GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
+    "appimage_scan": "scripts/tests/test_check_appimage_glibc.py -> 11 fail-closed cases pass; the real v0.1.0-test.4 AppImage (sha256 f8cbad51…) scanned: 312 ELF files inspected, 0 failures, GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
     "periodic_discovery": "daemon/tests/test_reconnect.py + test_periodic_discovery.py + test_discovery.py -> 18 passed; exhausted trusted peer re-arms exactly one bounded series, untrusted/revoked/unknown start none, stop cancels the single browse task.",
     "reconnect_dead_host": "Simulated desktop run -> reconnect.gave_up {'attempts': 3, 'last_error': 'ConnectionError: host unreachable'}, state offline, exactly 3 attempts.",
     "ci": "Run 45750925326 on b96fccf: python (99 passed), android, linux, arch-makepkg, appimage-images all success.",
@@ -72,7 +72,7 @@
     "ci_after_audit": "Run 47063693444 on 11ab786: python, android, linux, arch-makepkg, appimage-images all success.",
     "release_candidate_test5": "Run 47064151163 on 11ab786: build success, publish success (confirm=v0.1.0-test.5). The publish job's local verifier and the published-tag verifier both ran; tag and 9 assets created.",
     "published_verifier_local": "Independent tools/verify_release.py v0.1.0-test.5 in this VM: 17 PASS, 1 FAIL. All content checks pass (SHA256SUMS, manifest commit, AppImage extract/ELF/host paths, APK signature, Arch metadata, portable layout, report hashes). The AppImage self-test cannot start here because libglib-2.0.so.0 is absent and sudo is blocked by no_new_privs; the same self-test passed in the CI publish job on the same bytes. Recorded as an environment limitation, not a pass.",
-    "published_scan_test5": "scripts/check-appimage-glibc.py on the published test.5 AppImage (sha256 b561192e\u2026): 312 inspected, 0 failed; GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
+    "published_scan_test5": "scripts/check-appimage-glibc.py on the published test.5 AppImage (sha256 b561192e…): 312 inspected, 0 failed; GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
     "android15_insets": "MainActivity now calls enableEdgeToEdge() and pads the app bar with WindowInsets.statusBars; :app:testDebugUnitTest 33 tests/0 failures and :app:assembleDebug BUILD SUCCESSFUL. compileSdk/targetSdk stay 35 (Android 15). No device or emulator UI check was possible here.",
     "endpoint_refresh": "140 passed (.venv/bin/python -m pytest daemon/tests -q); test_endpoint_refresh.py adds 22 cases: same address, new IPv4, new IPv6, new port, fingerprint mismatch, revoked, unknown, invalid endpoint (6 parametrized), concurrent advertisements -> one loop, real loopback TLS wrong-fingerprint rejection, dead candidate never reported connected and falls back, successful pinned connection records the new endpoint, parser rejects host names/whitespace/bad octets/unspecified/out-of-range ports.",
     "android_after_endpoint_refresh": "33 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest) and :app:assembleDebug BUILD SUCCESSFUL in 1m34s; APK 29219163 B produced. No device UI check was possible here.",
@@ -81,7 +81,12 @@
     "release_candidate_test6": "Run 47308029505 on ee93803: build success (Python suite, Android JVM tests + APK, AppImage, portable, genuine makepkg in archlinux:latest with pacman -U install, assemble+verify) and publish success (local verifier on the exact bytes, tag refusal check, gh release create, published-tag verifier). 9 assets; tag -> ee93803.",
     "published_verifier_local_test6": "Independent download of all 8 listed assets from the test.6 release: sha256sum -c SHA256SUMS OK for every file; BUILD-MANIFEST tag v0.1.0-test.6 commit ee93803. tools/verify_release.py --local --expect-commit ee93803: 16 PASS, 1 FAIL. The FAIL is the AppImage self-test, blocked here by missing libglib-2.0.so.0 and no_new_privs; the same check passed in the publish job before publishing. Recorded as an environment limitation, not a pass.",
     "media_and_activity_python": "169 passed (.venv/bin/python -m pytest daemon/tests -q): test_media.py adds 10 functions (strict state validation incl. 9 malformed bodies, exact command allowlist, per-fingerprint attribution, paused-media denial, routed command with no request on rejection, disabled/absent session denial, capability truth) and test_activity.py adds 8 functions (disabled writes nothing, transfer upsert, clipboard length-only, handoff direction, retention + 200-row cap, restart persistence and durable clear, malformed file, IPC list/clear).",
-    "android_after_media_activity": "36 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest; MediaBridgeTest adds 3) and :app:assembleDebug BUILD SUCCESSFUL in 29s after the media.result reply mapping fix; APK 29390919 B produced. No device or emulator UI check was possible here."
+    "android_after_media_activity": "36 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest; MediaBridgeTest adds 3) and :app:assembleDebug BUILD SUCCESSFUL in 29s after the media.result reply mapping fix; APK 29390919 B produced. No device or emulator UI check was possible here.",
+    "master_correction_python": "172 passed (.venv/bin/python -m pytest daemon/tests -q): adds test_dbus.py (2 cases: no session bus is reported, stop is idempotent) and a clipboard write-exit test.",
+    "master_correction_android": "52 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest): adds ClipboardPolicyTest (7), TrustRecordsTest (5) and NotificationPolicyTest (4) on top of the previous 36. :app:assembleDebug BUILD SUCCESSFUL; debug APK 29487879 B, sha256 f85c87fb8e0de97d...",
+    "master_correction_lint": ":app:lintDebug BUILD SUCCESSFUL, 0 errors and 14 warnings (dependency/icon plus the intentional custom X509TrustManager used with pinned-fingerprint authentication).",
+    "master_correction_emulator": "BLOCKED: API 33 x86_64 AVD created, but /dev/kvm is absent and the emulator binary cannot load libX11.so.6. No boot, install or UI test was run.",
+    "master_correction_dbus": "test_dbus.py exercises the no-session-bus branch only; no dbus-daemon or gdbus is installed here, so the live io.continuity.Daemon round-trip is unverified."
   },
   "published_assets": {
     "continuity-linux-x86_64.AppImage": {
@@ -194,7 +199,10 @@
     "Real Distrobox/podman remains unverified here; a machine with those tools can run scripts/build-arch-distrobox.sh and verify-arch-install.sh.",
     "The AppImage self-test could not run in this cloud VM (no libglib-2.0.so.0, no sudo); it passed in the release job on the same bytes. A desktop with a Qt/glib runtime should re-run tools/verify_release.py v0.1.0-test.6.",
     "Debian/RPM packaging has no infrastructure in this repo; no packages were produced or claimed.",
-    "Verify media on the Mi 12: grant notification access, play something, confirm the desktop shows the real title/artist and that play/pause/next/previous work; then disable media and confirm no state is sent."
+    "Verify media on the Mi 12: grant notification access, play something, confirm the desktop shows the real title/artist and that play/pause/next/previous work; then disable media and confirm no state is sent.",
+    "Run the Android share/clipboard/pairing flows on the Mi 12: share one and several files, cancel a transfer, receive a sensitive clipboard item with sharing off, re-pair with an empty fingerprint field, reboot and confirm reconnect, and try a continuity://pair link.",
+    "Run the daemon on a Hyprland session with dbus-daemon available and call io.continuity.Daemon.Snapshot through gdbus; this VM has no session bus.",
+    "Launch desktop/qml/DevicesPage.qml with Qt 6, send a file whose name contains spaces/Unicode, and confirm the daemon receives a local path rather than file:///."
   ],
   "release_gate_summary": {
     "exact_commit_ci_green": true,
@@ -219,7 +227,11 @@
     "endpoint_refresh_published_bytes_verified": true,
     "media_activity_local_tests": true,
     "media_activity_android_build": true,
-    "media_activity_published": false
+    "media_activity_published": false,
+    "master_correction_local_tests": true,
+    "master_correction_android_lint": true,
+    "master_correction_emulator": false,
+    "master_correction_published": false
   },
   "fixes": {
     "fix1_android_reconnect": {
@@ -310,6 +322,12 @@
       "status": "media implemented-unverified; activity shelf implemented-and-tested; capability/supervision/CLI fixes tested",
       "detail": "media.py validates media.state and media.command (six-action allowlist), attributes state per pinned fingerprint and gates on media_enabled/feature pause; Android MediaRelay reads the real active MediaSession and executes TransportControls, reporting absence honestly. history.py persists metadata-only activity rows to a 0600 atomic JSON file with retention/cap/clear and no clipboard text or notification bodies. advertised_capabilities no longer claims sync.folders without a handler; outbound supervision tasks are retained and awaited; CLI transport failures return exit 2 as documented.",
       "unverified": "Real phone MediaSession, notification-access grant, Qt Activity page and Quickshell panel rendering; no phone, Qt runtime or Hyprland here."
+    },
+    "fix15_master_correction": {
+      "commit": "337105b, 1eefda4, 8b8ffe4, 670a65f",
+      "status": "implemented-and-tested (daemon/JVM); implemented-unverified (device/D-Bus/QML)",
+      "detail": "ClipboardPolicy validates kind/type/1 MiB/digest/direction/sensitivity before writing and applies platform sensitive flags; SAS pins the authenticated fingerprint and endpoint only after auth, with per-endpoint pins and a boot receiver; ACTION_SEND/SEND_MULTIPLE confirm and send through the chunked service with progress/cancel; continuity://pair prefills but cannot bypass SAS; notifications redact private content and reject invalid reply IDs; daemon write_local checks the tool exit code; read-only io.continuity.Daemon D-Bus surface; Qt FileDialog URLs become local paths.",
+      "unverified": "No real Android device or emulator (/dev/kvm absent, libX11 missing); no session bus (dbus-daemon absent); no Qt/Quickshell runtime."
     }
   },
   "published_candidate": {
@@ -362,5 +380,13 @@
       }
     },
     "note": "Published from the exact commit the CI run 47063693444 passed on. The publish job ran tools/verify_release.py --local --expect-commit on the candidate bytes and the published-tag verifier as part of the release."
+  },
+  "feature_flags": {
+    "android_clipboard_policy": "implemented-and-tested (JVM), device unverified",
+    "android_pairing_pin": "implemented-and-tested (JVM), device unverified",
+    "android_share_sheet": "implemented-unverified (device/emulator unavailable)",
+    "android_notification_privacy": "implemented-and-tested (JVM), listener device unverified",
+    "session_dbus": "implemented-unverified (no session bus here)",
+    "qt_file_dialog_paths": "implemented-unverified (no Qt runtime)"
   }
 }

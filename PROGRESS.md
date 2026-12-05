@@ -5,6 +5,38 @@ Newest entry on top. One entry per module. Status vocabulary: **implemented-and-
 
 ---
 
+## 2026-12-05 — Master-correction audit: privacy, pairing, sharing, D-Bus (unreleased)
+
+Branch `Grok`, on top of the published `v0.1.0-test.6` (`ee93803`) and the media/activity work.
+This pass followed `continuity_master_correction_prompt.md` and fixed the Phase 2 defects it names.
+Nothing was pushed, tagged or published while the checks were running.
+
+| Fix | Commit | Status | Evidence |
+|---|---|---|---|
+| Android clipboard integrity and privacy | `670a65f` | implemented-and-tested (JVM) | `ClipboardPolicy` validates `kind`, field types, UTF-8 size (1 MiB), SHA-256, direction, privacy mode and the sensitive flag **before** `setPrimaryClip`. Outgoing pushes honour the platform `EXTRA_IS_SENSITIVE` flag and `clipboardAllowSensitive`; incoming sensitive writes set that flag. The digest of the last applied/sent text suppresses an echo, and no clipboard text reaches logs/status. 7 JVM cases in `ClipboardPolicyTest`. Real Android clipboard/provider behaviour still needs a device. |
+| Pairing, trust and reconnect | `670a65f` | implemented-and-tested (JVM) | SAS success now pins the authenticated desktop fingerprint (not the optional typed field), remembers host/port only after authentication, keeps one endpoint pin per trusted desktop and supports multiple desktops. `ACTION_CONNECT` no longer erases a pin before authentication; duplicate connects are rejected. A `BOOT_COMPLETED` receiver resumes only an existing trusted target/pin. 5 cases in `TrustRecordsTest`, plus the existing `ReconnectPolicyTest`. Real reboot/Wi-Fi change behaviour is unverified. |
+| Android share sheet and pairing deep links | `670a65f` | implemented-unverified | `ACTION_SEND` and `ACTION_SEND_MULTIPLE` are parsed into a confirmation card with the connected destination; each content URI goes through the existing chunked transfer with progress (bytes/percent), failure and a Cancel action. `continuity://pair?host=…&port=…&fpr=…` is validated and prefills a confirmation card; it cannot bypass the SAS handshake. Compiles, 52 JVM tests pass; no device run yet. |
+| Android notification privacy and reply routing | `670a65f` | implemented-unverified | Secret notifications are never recovered; private notifications are redacted before serialization unless `notificationsIncludeSensitive` is on; own-package notifications are skipped. Replies accept only the exact `a<index>` action that carries a RemoteInput — no fallback to another conversation. 4 JVM cases in `NotificationPolicyTest`; the listener itself needs a device. |
+| Qt file-dialog paths | `8b8ffe4` | implemented-unverified | `FileDialog.selectedFiles` URLs are decoded to local paths (spaces/Unicode included), multi-select sends one command per file, and `QtQuick.Dialogs` is imported explicitly. QML was not executed (no Qt runtime here). |
+| Session D-Bus | `1eefda4` | implemented-unverified | `io.continuity.Daemon` at `/io/continuity/Daemon` exposes read-only JSON methods `Snapshot`, `Devices`, `Transfers`, `Clipboard`, `Dex`, `Privacy`, `Diagnostics` and a `Changed` signal. No mutation path. Without a session bus or `dbus-fast`, `snapshot.dbus.available=false` records the reason and startup continues (`test_dbus.py`, 2 cases). This VM has no `dbus-daemon`, so a live bus round-trip is unverified. |
+| Daemon clipboard write result | `337105b` | implemented-and-tested | `write_local` now returns the clipboard tool's exit status instead of `true` merely because the command was invoked; `test_features.py` covers both `true` and non-zero (`false`). |
+
+### Checks run for this pass
+
+Daemon suite **172 passed** (`.venv/bin/python -m pytest daemon/tests -q`). Android
+`:app:testDebugUnitTest` **52 tests, 0 failures/0 skipped**, `:app:assembleDebug` **BUILD SUCCESSFUL**,
+and `:app:lintDebug` **0 errors, 14 warnings** (dependency/icon warnings plus the intentional
+custom `X509TrustManager` used with pinned-fingerprint authentication). APK **29,487,879 B**,
+sha256 `f85c87fb…` (debug-signed).
+
+**Emulator blocked:** an API 33 x86_64 AVD was created, but this host has no `/dev/kvm` and the
+emulator binary cannot load `libX11.so.6`; no emulator boot, install or UI test was performed.
+`dbus-daemon`/`gdbus` are also absent, so the D-Bus service is code-reviewed and unit-tested only.
+
+Still missing after this pass: folder sync, camera capture/document scan, calls/SMS/contacts,
+second-screen output, webcam/mic, hotspot and Universal Control. They remain `not-implemented` or
+`blocked` with exact reasons in `docs/feature-matrix.md`; no fake handlers were added.
+
 ## 2026-12-04 — Media metadata/control and the local activity shelf (unreleased)
 
 Branch `Grok`, on top of the published `v0.1.0-test.6` (`ee93803`). Code and tests are in
@@ -29,9 +61,9 @@ no Qt 6 runtime, no Quickshell and no Hyprland session. A real MediaSession and 
 permission path need the phone.
 
 Still missing from the goal application after this pass: folder sync, desktop-triggered camera
-capture/document scan, call/SMS bridging, second-screen output, and the required session D-Bus
-service `io.continuity.Daemon` (only the Unix socket/HTTP bridge exists). They remain recorded as
-not-implemented/blocked in `docs/feature-matrix.md`; no stub was added for them here.
+capture/document scan, call/SMS bridging and second-screen output. The session D-Bus service was
+added in the 2026-12-05 entry above; the other gaps remain recorded as not-implemented/blocked in
+`docs/feature-matrix.md`, with no fake handlers.
 
 ## 2026-12-04 — Trusted endpoint refresh (published as v0.1.0-test.6)
 

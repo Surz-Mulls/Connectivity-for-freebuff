@@ -92,6 +92,11 @@ Without `wl-clipboard` the daemon has no clipboard backend on Wayland (`continui
 reports the clipboard check as unavailable); without `libnotify` mirrored phone notifications are not
 shown on the desktop. `xclip` is only used on an X11 session.
 
+The session D-Bus surface (`io.continuity.Daemon`) needs `python-dbus-fast`; without it, the
+snapshot reports `dbus.available: false` and the Unix socket/CLI keep working. Arch may not carry
+that package in the official repositories, in which case install it with
+`pip install --user dbus-fast` or use the portable/AppImage build, which bundles it.
+
 Optional window rules — this is your own `~/.config/hypr/hyprland.conf`, no script here edits it:
 
 ```ini

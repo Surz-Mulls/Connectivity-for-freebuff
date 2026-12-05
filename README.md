@@ -17,9 +17,10 @@ the repository root). The research pack that the prompt references is preserved 
 
 | Component | Path | Status |
 |---|---|---|
-| Daemon (protocol, pairing, clipboard, files, notifications, media, activity shelf, diagnostics, DeX supervision) | `daemon/` | implemented, 169 automated tests passing (protocol v2) |
+| Daemon (protocol, pairing, clipboard, files, notifications, media, activity shelf, diagnostics, DeX supervision, session D-Bus) | `daemon/` | implemented, 172 automated tests passing (protocol v2) |
 | Wire protocol specification v2 | `protocol/PROTOCOL.md` | normative |
 | Local IPC: Unix socket + loopback HTTP bridge, schema | `daemon/continuityd/ipc.py`, `docs/ipc-schema.md` | implemented + tested |
+| Session D-Bus (`io.continuity.Daemon`) | `daemon/continuityd/dbus_service.py`, `docs/dbus.md` | read-only JSON snapshot; started only with a session bus |
 | CLI (`continuityd`, `continuityctl`) | `daemon/continuityd/cli.py` | implemented |
 | Desktop UI (Qt 6 / QML) | `desktop/qml/` | QML sources; runtime not installed on the build host |
 | Quickshell status panel | `integrations/quickshell/` | sample module, unverified on a live shell |
@@ -35,7 +36,7 @@ Test matrix: **[`docs/batch-test-matrix.md`](docs/batch-test-matrix.md)**.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e daemon[dev]        # cryptography, zeroconf, qrcode
+.venv/bin/pip install -e daemon[dev]        # cryptography, zeroconf, qrcode, dbus-fast
 .venv/bin/continuityd run                   # foreground daemon; writes IPC socket + state
 ```
 
