@@ -1,11 +1,25 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 Item {
     id: page
     property var status: ({})
     signal command(string name, var payload, var done)
+
+    // FileDialog exposes a URL, not a filesystem path. Sending `file:///home/...` to a
+    // filesystem API fails (and is unsafe on paths with spaces or unicode), so decode it once
+    // here and pass only a real local path to the daemon.
+    function localPath(url) {
+        var value = url.toString()
+        if (value.indexOf("file://") === 0) value = value.substring(7)
+        try {
+            return decodeURIComponent(value)
+        } catch (error) {
+            return value
+        }
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -143,8 +157,16 @@ Item {
                     FileDialog {
                         id: fileDialog
                         title: "Send to " + modelData.name
-                        onAccepted: page.command("file.send",
-                            { fingerprint: modelData.fingerprint, path: fileDialog.selectedFile.toString() })
+                        fileMode: FileDialog.OpenFiles
+                        onAccepted: {
+                            var files = fileDialog.selectedFiles
+                            for (var i = 0; i < files.length; i++) {
+                                page.command("file.send", {
+                                    fingerprint: modelData.fingerprint,
+                                    path: page.localPath(files[i])
+                                })
+                            }
+                        }
                     }
                 }
             }
