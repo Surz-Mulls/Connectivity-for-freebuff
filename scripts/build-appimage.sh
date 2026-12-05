@@ -148,7 +148,7 @@ cat > "$APPDIR/appenv.sh" <<'SH'
 HERE="$(dirname "$(readlink -f "$0")")"
 export PYTHONHOME="$HERE/usr"
 export PYTHONPATH="$HERE/usr/lib/python3.12:$HERE/usr/lib/python3.12/site-packages"
-export LD_LIBRARY_PATH="$HERE/usr/lib:$HERE/usr/lib/python3.12/site-packages/PySide6/Qt/lib"
+export LD_LIBRARY_PATH="$HERE/usr/lib:$HERE/usr/lib/python3.12/site-packages/PySide6/Qt/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export QT_PLUGIN_PATH="$HERE/usr/lib/python3.12/site-packages/PySide6/Qt/plugins"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$HERE/usr/lib/python3.12/site-packages/PySide6/Qt/plugins/platforms"
 export QML2_IMPORT_PATH="$HERE/usr/lib/python3.12/site-packages/PySide6/Qt/qml"
