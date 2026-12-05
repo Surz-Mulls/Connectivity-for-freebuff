@@ -30,6 +30,15 @@ def test_sensitive_detection():
     assert not looks_sensitive("https://example.com/docs")
 
 
+def test_clipboard_write_reports_the_tool_exit_code(tmp_path):
+    settings = make_settings(tmp_path)
+    ok = ClipboardService(settings, backend=ClipboardBackend(None, ["true"], "test"))
+    missing = ClipboardService(settings, backend=ClipboardBackend(None, ["false"], "test"))
+    assert ok.write_local("hello") is True
+    # The command ran but did not own a selection (the old code returned True regardless).
+    assert missing.write_local("hello") is False
+
+
 def test_clipboard_direction_and_privacy_gating(tmp_path):
     settings = make_settings(tmp_path)
     backend = ClipboardBackend(None, None, "test")

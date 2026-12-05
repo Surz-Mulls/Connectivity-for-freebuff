@@ -109,9 +109,12 @@ class ClipboardService:
         if not self.backend.write_cmd:
             return False
         try:
-            subprocess.run(self.backend.write_cmd, input=text.encode(), timeout=5,
-                           check=False, capture_output=True)
-            return True
+            result = subprocess.run(self.backend.write_cmd, input=text.encode(), timeout=5,
+                                    check=False, capture_output=True)
+            # A successful exec is not a successful copy: a missing display, a closed seat or
+            # a rejected selection still exits non-zero, and reporting true would make the phone
+            # believe text reached a clipboard it never reached.
+            return result.returncode == 0
         except (OSError, subprocess.SubprocessError):
             return False
 
