@@ -22,7 +22,8 @@ license=('GPL-3.0-only')
 depends=('python' 'python-cryptography' 'python-zeroconf' 'python-qrcode'
          'qt6-declarative' 'qt6-wayland' 'wl-clipboard' 'libnotify')
 optdepends=('python-pyside6: alternative QML runtime instead of qt6-declarative'
-            'xclip: clipboard backend on an X11 session instead of Wayland')
+            'xclip: clipboard backend on an X11 session instead of Wayland'
+            'python-dbus-fast: session D-Bus io.continuity.Daemon surface')
 # Source is the immutable v0.1.0-test.5 tag archive (tag target 11ab7868).
 # The checksum was measured from that URL on 2026-12-03. Do not use SKIP.
 # Candidate commits are not built from this URL: CI and

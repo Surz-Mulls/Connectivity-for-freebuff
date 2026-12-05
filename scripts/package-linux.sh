@@ -115,8 +115,9 @@ cat > "$STAGE/README.md" <<'TXT'
 # Continuity — portable Linux build
 
 Requires on the host: Python 3.11+, python-cryptography, python-zeroconf, python-qrcode,
-and a Qt 6 QML runtime (`qml6`/`qml`, or `pip install PySide6-Essentials`). Nothing is installed
-system-wide by this archive.
+and a Qt 6 QML runtime (`qml6`/`qml`, or `pip install PySide6-Essentials`). `python-dbus-fast`
+is optional; without it the required session D-Bus surface reports itself unavailable while the
+Unix socket keeps working. Nothing is installed system-wide by this archive.
 
     ./bin/continuityd run          # start the daemon (writes state under XDG dirs)
     ./continuity-run               # start the QML client

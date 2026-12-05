@@ -134,7 +134,8 @@ mkdir -p "$BUNDLE/site-packages"
 echo "== installing runtime dependencies into the image (PySide6 $PYSIDE)"
 "$PIP" install --quiet --disable-pip-version-check \
   --target "$BUNDLE/site-packages" \
-  "cryptography>=42" "zeroconf>=0.132" "qrcode>=7.4" "PySide6-Essentials==$PYSIDE"
+  "cryptography>=42" "zeroconf>=0.132" "qrcode>=7.4" "dbus-fast>=2.2" \
+  "PySide6-Essentials==$PYSIDE"
 
 echo "== staging the application"
 cp -r daemon/continuityd "$BUNDLE/site-packages/continuityd"
@@ -161,7 +162,7 @@ HERE="$(dirname "$(readlink -f "$0")")"
 case "${1:-}" in
   --self-test)
     exec "$HERE/usr/bin/python3.12" -c \
-      'import PySide6.QtQml, cryptography, zeroconf, qrcode; from continuityd.config import api_config_path; print("self-test ok:", api_config_path())'
+      'import PySide6.QtQml, cryptography, zeroconf, qrcode, dbus_fast; from continuityd.config import api_config_path; print("self-test ok:", api_config_path())'
     ;;
   daemon)
     shift

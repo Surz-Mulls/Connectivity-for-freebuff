@@ -19,6 +19,7 @@ from typing import Any
 
 from . import __version__
 from .clipboard import ClipboardService
+from .dbus_service import DaemonDBus
 from .config import PAUSABLE_FEATURES, Settings, runtime_dir
 from .dex import DexError, DexService
 from .diagnostics import DiagnosticsRunner, export as export_report
@@ -184,6 +185,7 @@ class DeviceManager:
                                    on_results=self.on_discovered_peers,
                                    interval_for=self.discovery_interval)
         self.diagnostics = DiagnosticsRunner(settings=settings, identity=identity, manager=self)
+        self.dbus = DaemonDBus(self.snapshot)
         self.sessions: dict[str, Session] = {}
         self.devices: dict[str, Device] = {}
         self.reconnects: dict[str, ReconnectState] = {}
@@ -207,7 +209,7 @@ class DeviceManager:
                         "bytes_in": 0, "bytes_out": 0}
 
     def _emit(self, event: str, data: dict | None = None) -> None:
-        """Fan out an event and feed the local activity shelf.
+        """Fan out an event, feed the local activity shelf, and mirror it over D-Bus.
 
         The shelf is metadata-only (see :mod:`continuityd.history`); a failure there must never
         interrupt a session or a transfer, so observation is isolated from the bus.
@@ -217,6 +219,9 @@ class DeviceManager:
         except Exception:  # noqa: BLE001 - the shelf is not on the critical path
             log.debug("activity shelf failed for %s", event, exc_info=True)
         self.bus.emit(event, data)
+        dbus = getattr(self, "dbus", None)
+        if dbus is not None:
+            dbus.notify()
 
     # ---------------------------------------------------------------- lifecycle
     async def start(self) -> None:
@@ -231,6 +236,7 @@ class DeviceManager:
         except OSError as exc:
             log.warning("could not persist settings: %s", exc)
         await self.discovery.start(self.port)
+        await self.dbus.start()
         self.emit("daemon.started", {"port": self.port, "fingerprint": self.identity.fingerprint})
 
     async def stop(self) -> None:
@@ -267,6 +273,7 @@ class DeviceManager:
             await self.server.wait_closed()
         await self.discovery.stop()
         await self.dex.stop()
+        await self.dbus.stop()
         self.emit("daemon.stopped", {})
 
     # ---------------------------------------------------------------- connections
@@ -806,6 +813,7 @@ class DeviceManager:
         return {
             "schema": "continuity.state/1",
             "updated": now,
+            "dbus": self.dbus.status(),
             "daemon": {
                 "version": __version__, "state": "running", "port": self.port,
                 "uptime_s": round(time.time() - self.started_at, 1),
