@@ -52,6 +52,11 @@ class DaemonDBus:
             "error": self._error[:200],
         }
 
+    async def _connect_bus(self):
+        """Connect one session bus. Kept separate so a name-conflict test can inject a bus."""
+        from dbus_fast.aio import MessageBus
+        return await asyncio.wait_for(MessageBus().connect(), timeout=3.0)
+
     async def start(self) -> None:
         if self.available:
             return
@@ -59,7 +64,7 @@ class DaemonDBus:
             self._error = "no DBUS_SESSION_BUS_ADDRESS in this session"
             return
         try:
-            from dbus_fast.aio import MessageBus
+            from dbus_fast.constants import RequestNameReply
             from dbus_fast.service import ServiceInterface, method, signal
 
             class _Daemon(ServiceInterface):
@@ -99,8 +104,15 @@ class DaemonDBus:
                 def Changed(self, payload: "s") -> "s":
                     return payload
 
-            bus = await asyncio.wait_for(MessageBus().connect(), timeout=3.0)
-            await asyncio.wait_for(bus.request_name(BUS_NAME), timeout=3.0)
+            bus = await self._connect_bus()
+            reply = await asyncio.wait_for(bus.request_name(BUS_NAME), timeout=3.0)
+            # A well-known name is not ours merely because request_name() returned: another
+            # process may already own it and this connection may have been queued. Exporting the
+            # object in that state would make status claim a service that clients never reach.
+            if reply not in (RequestNameReply.PRIMARY_OWNER, RequestNameReply.ALREADY_OWNER):
+                raise RuntimeError(
+                    f"session bus name {BUS_NAME} is already owned ({getattr(reply, 'name', reply)})"
+                )
             service = _Daemon(self._snapshot)
             bus.export(OBJECT_PATH, service)
             self.bus, self.interface = bus, service
@@ -110,6 +122,11 @@ class DaemonDBus:
             self.bus = None
             self.interface = None
             self._error = f"{exc.__class__.__name__}: {exc}"
+            try:
+                if 'bus' in locals():
+                    bus.disconnect()
+            except Exception:  # noqa: BLE001 - preserve the original failure
+                pass
             log.warning("D-Bus unavailable: %s", self._error)
 
     async def stop(self) -> None:

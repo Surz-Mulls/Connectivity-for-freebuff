@@ -24,7 +24,10 @@ import asyncio
 import ipaddress
 import logging
 import socket
+import struct
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable
 
 from .config import SERVICE_TYPE
@@ -53,6 +56,117 @@ class DiscoveredPeer:
         return {"name": self.name, "host": self.host, "port": self.port,
                 "fingerprint": self.fingerprint, "device_id": self.device_id,
                 "platform": self.platform, "addresses": list(self.addresses)}
+
+
+def _ipv4_addresses() -> list[str]:
+    """Interface IPv4 addresses from the kernel, never from an internet route.
+
+    Connecting a UDP socket to 8.8.8.8 was both an internet dependency and a single-interface
+    answer: offline LANs returned loopback and multi-homed hosts advertised the wrong address.
+    Linux exposes the interface list and address directly; other platforms use the resolver.
+    """
+    addresses: list[str] = []
+    if sys.platform.startswith("linux"):
+        import fcntl
+
+        try:
+            interfaces = socket.if_nameindex()
+        except OSError:
+            interfaces = []
+        for _index, name in interfaces:
+            request = struct.pack("256s", name.encode("utf-8")[:15])
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                try:
+                    flags = struct.unpack("H", fcntl.ioctl(
+                        sock.fileno(), 0x8913, request)[:2])[0]  # SIOCGIFFLAGS
+                    if not flags & 0x1 or flags & 0x8:  # not UP, or LOOPBACK
+                        continue
+                    result = fcntl.ioctl(sock.fileno(), 0x8915, request)  # SIOCGIFADDR
+                except OSError:
+                    continue
+            try:
+                address = socket.inet_ntoa(result[20:24])
+            except OSError:
+                continue
+            if address not in addresses:
+                addresses.append(address)
+    if not addresses:
+        try:
+            for entry in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+                address = entry[4][0]
+                if address not in addresses:
+                    addresses.append(address)
+        except OSError:
+            pass
+    return addresses
+
+
+def _ipv6_addresses() -> list[str]:
+    """IPv6 addresses from ``/proc/net/if_inet6`` with a zone for link-local addresses."""
+    addresses: list[str] = []
+    try:
+        lines = Path("/proc/net/if_inet6").read_text().splitlines()
+    except OSError:
+        return addresses
+    for line in lines:
+        fields = line.split()
+        if len(fields) < 6:
+            continue
+        raw, _index, _prefix, scope, _flags, name = fields[:6]
+        if name == "lo":
+            continue
+        try:
+            address = ipaddress.IPv6Address(int(raw, 16))
+        except ValueError:
+            continue
+        if address.is_loopback or address.is_unspecified or address.is_multicast:
+            continue
+        text = address.compressed
+        # A link-local address without its interface is not routable; keep the zone. mDNS
+        # registration strips it below because the socket, not the address bytes, selects scope.
+        if address.is_link_local:
+            text = f"{text}%{name}"
+        if text not in addresses:
+            addresses.append(text)
+    return addresses
+
+
+def local_addresses() -> list[str]:
+    """Every usable local interface address, IPv4 first, deduplicated.
+
+    No address is invented: when the host has no non-loopback interface the list is empty and
+    discovery refuses to advertise rather than publishing 127.0.0.1.
+    """
+    result: list[str] = []
+    for value in [*_ipv4_addresses(), *_ipv6_addresses()]:
+        host = value.partition("%")[0]
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            continue
+        if address.is_loopback or address.is_unspecified or address.is_multicast:
+            continue
+        if value not in result:
+            result.append(value)
+    return result
+
+
+def packed_addresses(addresses: list[str]) -> list[bytes]:
+    """Convert interface literals to the packed form zeroconf registers.
+
+    Link-local zones cannot be encoded in an mDNS AAAA record; the advertisement is bound to the
+    chosen interface by zeroconf's socket. The zone remains available to the QR/deep-link path.
+    """
+    packed: list[bytes] = []
+    for value in addresses:
+        host = value.partition("%")[0]
+        try:
+            raw = socket.inet_pton(socket.AF_INET6 if ":" in host else socket.AF_INET, host)
+        except OSError:
+            continue
+        if raw not in packed:
+            packed.append(raw)
+    return packed
 
 
 def _text(value) -> str:
@@ -255,12 +369,9 @@ class Discovery:
         self._browse_lock = asyncio.Lock()
 
     def _local_ip(self) -> str:
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-                sock.connect(("8.8.8.8", 80))
-                return sock.getsockname()[0]
-        except OSError:
-            return "127.0.0.1"
+        """Preferred pairing address; empty when the host has no usable interface."""
+        addresses = local_addresses()
+        return addresses[0] if addresses else ""
 
     def txt_properties(self) -> dict[str, str]:
         """TXT record fields. The fingerprint is opt-in because mDNS is unauthenticated."""
@@ -290,10 +401,14 @@ class Discovery:
             return False
         try:
             properties = self.txt_properties()
+            addresses = packed_addresses(local_addresses())
+            if not addresses:
+                log.warning("no usable local interface; refusing to advertise loopback")
+                return False
             info = ServiceInfo(
                 SERVICE_TYPE,
                 f"{self.identity.name}.{SERVICE_TYPE}",
-                addresses=[socket.inet_aton(self._local_ip())],
+                addresses=addresses,
                 port=port,
                 properties=properties,
             )
