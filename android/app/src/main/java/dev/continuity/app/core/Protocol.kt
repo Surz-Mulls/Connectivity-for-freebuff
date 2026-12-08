@@ -40,6 +40,7 @@ object Protocol {
         const val NOTIFY_DISMISS = "notify.dismiss"
         const val NOTIFY_ACTION = "notify.action"
         const val MEDIA_STATE = "media.state"
+        const val MEDIA_CLEAR = "media.clear"
         const val MEDIA_COMMAND = "media.command"
         const val MEDIA_RESULT = "media.result"
         const val HANDOFF_URL = "handoff.url"
@@ -60,6 +61,8 @@ object Protocol {
     object Caps {
         const val CLIPBOARD_READ = "clipboard.read"
         const val CLIPBOARD_WRITE = "clipboard.write"
+        const val CLIPBOARD_IMAGES = "clipboard.images"
+        const val CAMERA_CAPTURE = "camera.capture"
         const val FILES_SEND = "files.send"
         const val FILES_RECEIVE = "files.receive"
         const val NOTIFICATIONS_MIRROR = "notifications.mirror"
@@ -77,8 +80,13 @@ object Protocol {
             CLIPBOARD_READ, CLIPBOARD_WRITE, FILES_SEND, FILES_RECEIVE,
             NOTIFICATIONS_MIRROR, NOTIFICATIONS_REPLY, NOTIFICATIONS_DISMISS,
             MEDIA_STATE, MEDIA_CONTROL,
-            HANDOFF_OPEN, HANDOFF_SEND, FIND_RING, FIND_PING, STATUS_BATTERY
+            HANDOFF_OPEN, HANDOFF_SEND, FIND_RING, FIND_PING, STATUS_BATTERY,
+            CAMERA_CAPTURE
         )
+
+        /** Only advertise image clipboard when the user enabled its real handler. */
+        fun androidFor(clipboardImages: Boolean): List<String> =
+            if (clipboardImages) androidDefault + CLIPBOARD_IMAGES else androidDefault
     }
 
     fun make(type: String, body: JSONObject = JSONObject()): JSONObject =

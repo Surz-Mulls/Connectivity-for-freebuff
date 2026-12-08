@@ -88,7 +88,6 @@ class Settings:
     files_auto_accept: bool = False
     media_enabled: bool = True
     receive_dir: str = ""
-    sync_folders: list[str] = field(default_factory=list)
     #: local-only activity shelf (§5.O): metadata only, never clipboard text or notification bodies
     history_retention_days: int = 7
     history_enabled: bool = True

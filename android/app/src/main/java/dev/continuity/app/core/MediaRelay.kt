@@ -105,8 +105,9 @@ object MediaRelay {
 
     private fun publish() {
         val current = service ?: return
-        val state = snapshot() ?: return
-        current.submitMediaState(state)
+        // null is meaningful: the active session ended, notification access was lost, or the
+        // controller was destroyed. The service turns it into an explicit media.clear.
+        current.submitMediaState(snapshot())
     }
 
     /** The current session as a protocol-safe object, or null when nothing is active. */

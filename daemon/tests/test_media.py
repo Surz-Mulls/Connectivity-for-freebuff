@@ -40,11 +40,13 @@ def manager(tmp_path: Path, **overrides) -> DeviceManager:
 
 
 def phone(manager: DeviceManager, fingerprint: str = "f" * 64):
-    device = SimpleNamespace(fingerprint=fingerprint, caps={"media.control"})
+    peer = SimpleNamespace(fingerprint=fingerprint, caps={"media.control"}, name="phone",
+                           device={"id": "phone-id", "platform": "android",
+                                   "app_version": "0.1.0"})
     manager.devices[fingerprint] = SimpleNamespace(
-        fingerprint=fingerprint, media=None, public=lambda: {})
-    session = SimpleNamespace(peer=device, trusted=True)
-    return session, device
+        fingerprint=fingerprint, media=None, battery=None, public=lambda: {})
+    session = SimpleNamespace(peer=peer, trusted=True, failure=None)
+    return session, peer
 
 
 # ---------------------------------------------------------------- validation
@@ -91,6 +93,31 @@ def test_media_state_is_attributed_to_the_peer(tmp_path):
                                              "title": "Track", "artist": "Band"})
     assert manager_instance.devices["f" * 64].media["title"] == "Track"
     assert manager_instance.devices["f" * 64].media["playing"] is True
+
+
+async def test_explicit_media_clear_removes_metadata(tmp_path):
+    manager_instance = manager(tmp_path)
+    session, _device = phone(manager_instance)
+    manager_instance._update_media(session, {"app": "com.app", "playing": True,
+                                             "title": "Track"})
+    events = []
+    manager_instance.emit = lambda event, data=None: events.append((event, data))
+    await manager_instance.dispatch(session, {"type": "media.clear", "body": {}})
+    assert manager_instance.devices["f" * 64].media is None
+    assert events[-1][0] == "media.cleared"
+    assert events[-1][1]["fingerprint"] == "f" * 64
+
+
+async def test_disconnect_clears_media_and_reconnect_does_not_restore_it(tmp_path):
+    manager_instance = manager(tmp_path)
+    session, _device = phone(manager_instance)
+    manager_instance._update_media(session, {"app": "com.app", "playing": True,
+                                             "title": "Old track"})
+    manager_instance._unregister(session)
+    assert manager_instance.devices["f" * 64].media is None
+    # A re-registration must not copy the old metadata back from the previous Device row.
+    manager_instance._register(session, "192.0.2.1:1", connected=True)
+    assert manager_instance.devices["f" * 64].media is None
 
 
 async def test_paused_media_blocks_state_updates(tmp_path):
@@ -151,6 +178,7 @@ def test_media_capabilities_are_not_advertised_when_disabled(tmp_path):
 
 
 def test_sync_is_never_advertised_without_a_handler(tmp_path):
-    caps = advertised_capabilities(make_settings(tmp_path, sync_folders=["/tmp/sync"]))
+    caps = advertised_capabilities(make_settings(tmp_path))
     assert "sync.folders" not in caps
+    # The daemon does not implement the camera request/server side itself; the phone advertises it.
     assert "camera.capture" not in caps

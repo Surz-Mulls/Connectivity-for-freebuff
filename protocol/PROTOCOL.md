@@ -129,19 +129,22 @@ is answered with `capability.denied`; it is never silently ignored. Current sets
 
 | Side | Capabilities |
 |---|---|
-| daemon | `clipboard.read`, `clipboard.write`, `files.send`, `files.receive`, `notifications.post`, `media.state`, `media.control`, `handoff.url`, `find.ring`, `status` |
-| Android | `clipboard.read`, `clipboard.write`, `files.send`, `files.receive`, `notifications.post`, `media.state`, `media.control`, `handoff.url`, `find.ring`, `status` |
+| daemon base | `clipboard.read`, `clipboard.write`, `files.send`, `files.receive`, `notifications.mirror`, `notifications.dismiss`, `notifications.reply`, `media.state`, `media.control`, `handoff.send`, `handoff.open`, `find.ring`, `find.ping`, `status.battery` |
+| Android base | same base plus `camera.capture`; `clipboard.images` is added only when the user enabled the real image handler |
 
-`camera.capture` and `sync.folders` are still absent: requesting either gets `capability.denied`
-rather than a hang. `media.state`/`media.control` are advertised only when the local media setting is
-enabled; the daemon validates and routes them, and the phone reports its real active MediaSession.
+`sync.folders` and the communications capabilities (`phone.contacts`, `phone.dial`, `sms.read`,
+`sms.send`) are absent: no handler exists, so they are never advertised. `camera.capture` is the
+phone's implemented handoff boundary; `camera.request`/`camera.result` are correlated by a UUID the
+desktop issued and are not treated as a generic remote camera API. `media.state`/`media.control`
+are advertised only when the local media setting is enabled; `media.clear` explicitly removes a
+stale session.
 
 ## 7. Message bodies
 
 | Type | Body | Reply |
 |---|---|---|
-| `clipboard.set` | `{kind, data, digest, sensitive}` | `clipboard.ack {digest, applied}` |
-| `file.offer` | `{transfer_id, name, size, sha256, mime}` | `file.accept {transfer_id, offset, accept, reason?}` |
+| `clipboard.set` | `{kind, data, digest, sensitive, source?}`; `source` is empty or `otp` and `otp` requires the daemon setting | `clipboard.ack {digest, applied}` |
+| `file.offer` | `{transfer_id, name, size, sha256, mime, purpose?, request_id?}`; purpose `file`, `clipboard-image` or `camera-photo` | `file.accept {transfer_id, offset, accept, reason?}` |
 | `file.chunk` (binary) | header `{type, transfer_id, offset}` + bytes | none |
 | `file.done` | `{transfer_id, sha256}` | `file.result {transfer_id, ok, sha256?, path?, error?}` |
 | `notify.post` | `{key, app, title, text, priority, actions}` | `notify.ack` |
@@ -151,6 +154,9 @@ enabled; the daemon validates and routes them, and the phone reports its real ac
 | `status` | `{}` | `{battery, network, app_version, foreground}` |
 | `media.state` | `{app, playing, title?, artist?, album?, duration_ms?, position_ms?, actions?}` | none (advisory) |
 | `media.command` | `{command}` from `play`, `pause`, `play_pause`, `next`, `previous`, `stop` | `media.result {ok, error?}` |
+| `media.clear` | `{reason?}`; clears stale metadata, never a track | none |
+| `camera.request` | `{request_id, mode}` where mode is `photo` or `scan` | `{ok, accepted, mode}`; raises visible phone consent only |
+| `camera.result` | `{request_id, ok, reason?, sha256?, transfer_id?}` | `{accepted}`; request id must match one issued by this desktop |
 | `trust.revoke` | `{fingerprint}` | `{revoked}` |
 | `ping` / `bye` | `{}` | `pong {ts}` / close |
 
@@ -172,6 +178,9 @@ enabled; the daemon validates and routes them, and the phone reports its real ac
   remain inside the receive directory.
 * Receiving requires explicit per-transfer approval by default on both platforms. A declined,
   timed-out or unapproved offer leaves no record, no staging file and no lock behind.
+* `clipboard-image` offers are 8 MiB-bounded, MIME-allowlisted and digest-verified; they are applied
+  to the clipboard and never published as a user file. `camera-photo` offers must be JPEG, remain
+  bounded, and are published only by the ordinary no-clobber file path after desktop approval.
 
 ## 9. Errors and limits
 

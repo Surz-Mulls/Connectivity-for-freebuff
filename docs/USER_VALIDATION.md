@@ -122,7 +122,7 @@ This is the specific Arch + spaces path the automated Ubuntu job cannot prove.
 For the Arch package:
 
 ```sh
-sudo pacman -U continuity-0.1.0.test.6-1-x86_64.pkg.tar.zst
+sudo pacman -U continuity-<candidate>-1-x86_64.pkg.tar.zst   # no test.8 asset exists until it is built
 continuityd --help
 continuityctl paths --json
 ```
@@ -144,7 +144,28 @@ Expected/recorded: either input works (then the baseline is not reproduced) or i
 specific error. Send the versions, session type and journal excerpt; this row stays **blocked**
 until then.
 
-## 8. What to send back
+## 8. Camera, photo picker, image clipboard and OTP (new pass)
+
+On the paired Mi 12 with the daemon and QML client running:
+
+1. **Image clipboard:** enable **Image clipboard** on the phone Privacy tab and push an image from
+   the desktop (`Push image` on the device card), then copy a PNG/JPEG/WebP on the phone and press
+   **Push clipboard to desktop**. Expected: a preview/paste works on the receiving side; a text-only
+   clip still works with the setting off; a >8 MiB or malformed image is rejected with a visible
+   error. Record the MIME type and whether the clipboard owner advertises it.
+2. **Camera photo:** press **Take photo…**, confirm the consent card on the phone, take one photo
+   in the system camera, accept the incoming file on the desktop, and verify the saved JPEG opens.
+   Then repeat and press **Cancel** in the consent card: no file may arrive.
+3. **Scan:** press **Scan page…**; this build takes one photo (no automatic crop/multi-page). Record
+   that limitation; do not report it as an ML Kit scan.
+4. **Photo picker:** in the Share tab press **Send a photo (system picker)**, select one image, and
+   verify it arrives through the normal transfer prompt. Deny the picker and verify nothing is sent.
+5. **OTP:** enable **Verification-code handoff** only for a test sender, trigger a real OTP, and
+   verify the desktop clipboard receives only the code, that it is marked sensitive and auto-clears,
+   and that the code never appears in `continuityctl history --json`, logs or the activity shelf.
+   Repeat with a non-OTP message and with the sensitive-notification app-op absent.
+
+## 9. What to send back
 
 * `continuityctl status --json` before/after each journey.
 * `continuityctl diagnostics` output path or file.

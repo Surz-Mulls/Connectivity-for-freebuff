@@ -680,3 +680,49 @@ Distrobox wrapper tests (29 assertions), ShellCheck, the desktop-entry validator
 self-test modes. arch-makepkg built and verified a genuine package with `.PKGINFO`, `.BUILDINFO`
 and `.MTREE`. This is the final validation for the published FreeBuff code commit; the following
 docs-only commit does not change artifacts.
+
+## 2026-12-08 — v6 implementation pass on `Grok` (uncommitted at time of writing)
+
+Starting tip: `be9a0ca`. Branch `Grok` only; `main`, tags and the published `v0.1.0-test.7`
+release were not changed. No push, commit or release had been made at the point this entry was
+written.
+
+Implemented and build/test-checked:
+
+- **Image clipboard (opt-in):** strict PNG/JPEG/WebP sniffing with 8 MiB, 40 MP and 16,384 px
+  bounds (`daemon/continuityd/images.py`); Wayland MIME enumeration/read/write through argument
+  arrays; authenticated chunked `file.offer` with `purpose=clipboard-image` and digest/header
+  verification; Android foreground `ClipData` read, app-private `FileProvider` URI and a dynamic
+  `clipboard.images` capability. Never base64, never a saved file on the receiving side.
+  `test_images.py` 12 passed; `ClipboardImagePolicyTest` 3 passed.
+- **Camera/photo handoff:** desktop `camera.request` through IPC/QML; Android visible consent card,
+  system camera via FileProvider, bounded JPEG verification and correlated `camera-photo` return
+  transfer. Scan mode is explicitly a one-page camera fallback, not ML Kit cropping.
+  `test_camera.py` 2 passed.
+- **Photo picker:** AndroidX `PickVisualMedia` in the Share tab; no broad storage/media permission.
+- **OTP handoff:** off by default, narrow `OtpPolicy`, code-only sensitive clipboard write with
+  `source=otp`; daemon independently requires `verification_code_handoff` and auto-clears. No code
+  is logged, previewed or put in history. `OtpPolicyTest` 2 and daemon opt-in tests passed.
+- **Media stale state:** `media.clear` protocol message, Android sends it when no session/disabled/
+  disconnected, daemon clears `Device.media` and never restores old metadata on reconnect.
+- **DeX:** multiple UUID-keyed sessions (`MAX_SESSIONS=4`), per-session argv/PID/exit state,
+  package probe, stop-one/stop-all, and timeout/cancel process-group kill + reap. QML now selects
+  device/package/mode/audio and shows per-session cards. **Independent-window support remains
+  unverified until the real phone/scrcpy server permits it.**
+- **Discovery:** local IPv4/IPv6 interface enumeration; no `8.8.8.8` route dependency, no loopback
+  advertisement, scoped IPv6 pairing URIs.
+- **D-Bus:** verify `request_name()` result; a name conflict records `available=false` and exports
+  nothing.
+- **Hotspot guidance:** Android button opens OEM tethering settings with a Wireless-settings
+  fallback; it never toggles tethering. Desktop NetworkManager assistance is not implemented.
+- **Settings:** `verification_code_handoff` is now allowlisted and drives behavior; unknown keys
+  still fail closed.
+
+Fresh checks: **201 daemon tests passed**; **57 Android JVM tests passed with 0 failures**;
+`:app:assembleDebug` succeeded. No physical Mi 12, emulator, session D-Bus, Qt/Quickshell or
+Hyprland runtime was available, so those paths are `implemented-unverified`.
+
+Not implemented / blocked (no fake UI): two-way folder sync (manifest/SAF/conflict engine absent;
+`sync.folders` not advertised), calls/SMS/contacts, second screen, webcam/mic, Universal Control,
+Bluetooth audio/Wi-Fi Direct/Quick Share, desktop NetworkManager hotspot adapter, and the full ML Kit
+document scanner. Each has a concrete route and reason in `docs/feature-matrix.md`.

@@ -241,6 +241,10 @@ class IPCServer:
         text = self.manager.clipboard.read_local()
         return {"text_length": len(text)}
 
+    async def _cmd_clipboard_push_image(self, command: dict) -> dict:
+        return await self.manager.push_clipboard_image(
+            str(command.get("fingerprint", "")))
+
     async def _cmd_file_send(self, command: dict) -> dict:
         path = Path(str(command.get("path", ""))).expanduser()
         if not path.is_file():
@@ -253,6 +257,10 @@ class IPCServer:
         if not resolved:
             raise ProtocolError("protocol.unsupported", "no pending transfer offer")
         return {"resolved": True}
+
+    async def _cmd_camera_request(self, command: dict) -> dict:
+        return await self.manager.request_camera(
+            str(command.get("fingerprint", "")), str(command.get("mode", "photo")))
 
     async def _cmd_handoff_send(self, command: dict) -> dict:
         return await self.manager.send_handoff(str(command.get("fingerprint", "")),
@@ -288,7 +296,8 @@ class IPCServer:
     async def _cmd_settings_set(self, command: dict) -> dict:
         allowed = {"clipboard_allow_sensitive", "clipboard_images", "clipboard_auto_clear_s",
                    "notifications_enabled", "notifications_include_sensitive",
-                   "notifications_retention_days", "files_auto_accept", "media_enabled",
+                   "notifications_retention_days", "verification_code_handoff",
+                   "files_auto_accept", "media_enabled",
                    "history_enabled", "history_retention_days", "adb_enabled",
                    "discovery_enabled", "log_level"}
         settings = command.get("settings")
@@ -310,11 +319,19 @@ class IPCServer:
 
     async def _cmd_dex_start(self, command: dict) -> dict:
         serial = command.get("serial")
-        return await self.manager.dex.start(mode=str(command.get("mode", "virtual_display")),
-                                            package=command.get("package"),
-                                            serial=str(serial) if serial else None)
+        return await self.manager.dex.start(
+            mode=str(command.get("mode", "virtual_display")),
+            package=command.get("package"),
+            serial=str(serial) if serial else None,
+            session_id=(str(command["session_id"]) if command.get("session_id") else None),
+            audio=bool(command.get("audio", False)),
+        )
 
     async def _cmd_dex_stop(self, command: dict) -> dict:
+        session_id = command.get("session_id")
+        return await self.manager.dex.stop(str(session_id) if session_id else None)
+
+    async def _cmd_dex_stop_all(self, command: dict) -> dict:
         return await self.manager.dex.stop()
 
     async def _cmd_dex_status(self, command: dict) -> dict:

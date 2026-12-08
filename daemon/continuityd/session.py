@@ -547,13 +547,16 @@ async def connect(host: str, port: int) -> tuple[asyncio.StreamReader, asyncio.S
     return await asyncio.open_connection(host, port, ssl=client_context(), limit=1 << 20)
 
 
-def advertised_capabilities(settings: Settings) -> list[str]:
-    # Only capabilities that actually have a handler are advertised: claiming media/camera/sync
-    # support that answers capability.denied would mislead the peer and the UI.
+def advertised_capabilities(settings: Settings, *,
+                            clipboard_images_supported: bool = False) -> list[str]:
+    # Only capabilities that actually have a handler and a usable local backend are advertised:
+    # claiming image clipboard support from a setting alone is exactly the false negotiation the
+    # product contract forbids. Callers that do not know the backend omit the argument and get
+    # text-only capabilities.
     caps = ["status.battery", "find.ring", "find.ping", "handoff.send", "handoff.open"]
     if settings.clipboard_enabled and settings.clipboard_direction != "off":
         caps += ["clipboard.read", "clipboard.write"]
-        if settings.clipboard_images:
+        if settings.clipboard_images and clipboard_images_supported:
             caps.append("clipboard.images")
     if settings.files_enabled:
         caps += ["files.send", "files.receive"]
@@ -561,9 +564,8 @@ def advertised_capabilities(settings: Settings) -> list[str]:
         caps += ["notifications.mirror", "notifications.dismiss", "notifications.reply"]
     if settings.media_enabled:
         caps += ["media.state", "media.control"]
-    # Folder sync is deliberately not advertised even when ``sync_folders`` is non-empty: the
-    # message handlers still answer ``capability.denied``, and claiming a capability the daemon
-    # cannot serve is exactly what the protocol forbids ("only what it implements").
+    # Folder sync has no engine or handler and is deliberately not advertised: claiming a
+    # capability the daemon cannot serve is exactly what the protocol forbids.
     if settings.adb_enabled:
         caps.append("dex.session")
     return sorted(set(caps))

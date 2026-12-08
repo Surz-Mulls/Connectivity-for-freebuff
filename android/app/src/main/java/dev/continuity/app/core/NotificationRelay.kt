@@ -73,6 +73,26 @@ class NotificationRelay : NotificationListenerService() {
             .put("sensitive", sensitive)
             .put("actions", actions)
         runCatching { session.send(Protocol.Msg.NOTIFY_POST, body) }
+
+        // Handoff is a second, independent opt-in. Only the extracted digits leave the phone and
+        // only on the sensitive clipboard path; the title, sender and body never do.
+        if (store.verificationCodeHandoff) {
+            val code = OtpPolicy.extract(title, text)
+            if (code != null && OtpPolicy.sourceAllowed(sbn.packageName, emptySet())) {
+                val digest = ClipboardPolicy.digest(code)
+                if (digest != lastOtpDigest) {
+                    lastOtpDigest = digest
+                    val payload = JSONObject()
+                        .put("kind", "text")
+                        .put("data", code)
+                        .put("digest", digest)
+                        .put("sensitive", true)
+                        .put("source", "otp")
+                    runCatching { session.request(Protocol.Msg.CLIPBOARD_SET, payload) }
+                        .onSuccess { AppState.note("verification code handed off (content not stored)") }
+                }
+            }
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -102,6 +122,8 @@ class NotificationRelay : NotificationListenerService() {
                 true
             }.getOrDefault(false)
         }
+
+        @Volatile private var lastOtpDigest = ""
 
         /** Send a reply through the notification's own RemoteInput action. */
         fun reply(key: String, actionId: String, text: String): Boolean {

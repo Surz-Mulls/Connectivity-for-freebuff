@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- App-private cache only. Clipboard images are verified and written here; shared storage
+         and raw filesystem paths are never exposed through the provider. -->
+    <cache-path name="clipboard_images" path="clipboard-images/" />
+    <cache-path name="camera" path="camera/" />
+</paths>

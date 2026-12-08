@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Callable
 
 from .config import CHUNK_SIZE, Settings
+from .images import ALLOWED_IMAGE_MIMES, MAX_IMAGE_BYTES, ImageError, inspect_image
 from .protocol import Msg, ProtocolError, sanitize_filename
 from .session import Session, SessionError
 
@@ -70,12 +71,15 @@ class Transfer:
     error: str = ""
     started: float = field(default_factory=time.time)
     finished: float | None = None
+    purpose: str = "file"     # file | clipboard-image | camera-photo
+    mime: str = "application/octet-stream"
 
     def public(self) -> dict:
         return {
             "id": self.id, "direction": self.direction, "name": self.name,
             "size": self.size, "transferred": self.transferred, "state": self.state,
             "error": self.error, "peer": self.peer, "path": self.path,
+            "purpose": self.purpose, "mime": self.mime,
             "progress": round(self.transferred / self.size, 4) if self.size else 1.0,
         }
 
@@ -127,6 +131,8 @@ class TransferService:
         self._semaphore = asyncio.Semaphore(MAX_GLOBAL)
         self._locks: dict[str, asyncio.Lock] = {}
         self._finalise_lock = asyncio.Lock()
+        #: set by DeviceManager after both services exist; receives verified clipboard-image bytes
+        self.image_sink: Callable[[bytes, str], object] | None = None
 
     # ---------------------------------------------------------------- helpers
     def _unique_destination(self, directory: Path, name: str) -> Path:
@@ -190,28 +196,35 @@ class TransferService:
         self.incoming.pop(transfer_id, None)
 
     # ---------------------------------------------------------------- send
-    async def send_file(self, session: Session, path: Path, dest_name: str | None = None) -> Transfer:
+    async def send_file(self, session: Session, path: Path, dest_name: str | None = None,
+                        *, purpose: str = "file",
+                        mime: str = "application/octet-stream") -> Transfer:
         if not self.settings.feature_allowed("files"):
             raise SessionError("privacy.blocked", "file transfer is paused")
+        if purpose not in ("file", "clipboard-image", "camera-photo"):
+            raise ProtocolError("protocol.unsupported", "unknown transfer purpose")
+        if purpose in ("clipboard-image", "camera-photo") and mime not in ALLOWED_IMAGE_MIMES:
+            raise ProtocolError("protocol.unsupported", "image MIME type is not allowlisted")
         source = Path(path).expanduser()
         if not source.is_file():
             raise FileNotFoundError(str(source))
         size = source.stat().st_size
-        if size > MAX_FILE_SIZE:
-            raise ProtocolError("limit.exceeded", "file is larger than 8 GiB")
+        limit = MAX_IMAGE_BYTES if purpose in ("clipboard-image", "camera-photo") else MAX_FILE_SIZE
+        if size > limit:
+            raise ProtocolError("limit.exceeded", "file is larger than the allowed transfer limit")
         name = sanitize_filename(dest_name or source.name)
         digest = await asyncio.to_thread(_sha256_file, source)
         transfer = Transfer(id=str(uuid.uuid4()), direction="send", name=name, size=size,
                             sha256=digest, peer=getattr(getattr(session, "peer", None),
                                                         "name", "") or "",
-                            path=str(source))
+                            path=str(source), purpose=purpose, mime=mime)
         self.transfers[transfer.id] = transfer
         self.emit("transfer.started", transfer.public())
 
         async with self._semaphore:
             accepted = await session.request(Msg.FILE_OFFER, {
                 "transfer_id": transfer.id, "name": name, "size": size, "sha256": digest,
-                "mime": "application/octet-stream",
+                "mime": mime, "purpose": purpose,
             }, timeout=OFFER_TIMEOUT)
             body = accepted["body"]
             if accepted["type"] == Msg.FILE_REJECT or not body.get("accept", True):
@@ -255,8 +268,32 @@ class TransferService:
 
     # ---------------------------------------------------------------- receive
     async def on_offer(self, session: Session, body: dict) -> dict:
-        if (not self.settings.files_enabled
-                or not self.settings.feature_allowed("files")):
+        purpose = body.get("purpose", "file")
+        if purpose not in ("file", "clipboard-image", "camera-photo"):
+            raise ProtocolError("protocol.unsupported", "unknown transfer purpose")
+        mime = body.get("mime", "application/octet-stream")
+        if not isinstance(mime, str) or len(mime) > 64:
+            raise ProtocolError("protocol.json", "invalid transfer MIME type")
+        if purpose == "clipboard-image":
+            # Image clipboard is its own opt-in. It is not silently enabled by accepting files,
+            # and it is never accepted while paused/privacy mode is active.
+            if (not self.settings.clipboard_images or not self.settings.clipboard_enabled
+                    or not self.settings.feature_allowed("clipboard")
+                    or self.settings.clipboard_direction not in ("both", "to_desktop")):
+                raise SessionError("privacy.blocked", "image clipboard receiving is disabled")
+            if mime not in ALLOWED_IMAGE_MIMES:
+                raise ProtocolError("protocol.unsupported", "image MIME type is not allowlisted")
+            peer_caps = getattr(getattr(session, "peer", None), "caps", set()) or set()
+            if "clipboard.images" not in peer_caps:
+                raise SessionError("capability.denied", "peer did not negotiate clipboard.images")
+        elif purpose == "camera-photo":
+            if mime != "image/jpeg":
+                raise ProtocolError("protocol.unsupported", "camera transfers must be JPEG")
+            if (not self.settings.files_enabled
+                    or not self.settings.feature_allowed("files")):
+                raise SessionError("privacy.blocked", "camera transfer is disabled")
+        elif (not self.settings.files_enabled
+              or not self.settings.feature_allowed("files")):
             raise SessionError("privacy.blocked", "file transfer is disabled")
         peer = _peer_key(session)
         name = sanitize_filename(body.get("name"))
@@ -264,8 +301,9 @@ class TransferService:
         if isinstance(raw_size, bool) or not isinstance(raw_size, int):
             raise ProtocolError("protocol.json", "invalid file size")
         size = raw_size
-        if size < 0 or size > MAX_FILE_SIZE:
-            raise ProtocolError("limit.exceeded", "invalid file size")
+        limit = MAX_IMAGE_BYTES if purpose in ("clipboard-image", "camera-photo") else MAX_FILE_SIZE
+        if size < 0 or size > limit:
+            raise ProtocolError("limit.exceeded", "invalid file size for this transfer purpose")
         digest = _digest(body.get("sha256"))
         transfer_id = canonical_transfer_id(body.get("transfer_id"))
         peer_name = getattr(getattr(session, "peer", None), "name", "") or ""
@@ -277,7 +315,9 @@ class TransferService:
             if not existing["accepted"]:
                 return {"transfer_id": transfer_id, "offset": 0, "accept": False,
                         "reason": "awaiting approval"}
-            if (existing["name"], existing["size"], existing["sha256"]) != (name, size, digest):
+            if (existing["name"], existing["size"], existing["sha256"],
+                    existing.get("purpose"), existing.get("mime")) != (name, size, digest,
+                                                                        purpose, mime):
                 raise ProtocolError("protocol.json",
                                     "offer does not match the existing transfer")
             if not Path(existing["temp"]).exists():
@@ -301,15 +341,18 @@ class TransferService:
                 return {"transfer_id": transfer_id, "offset": 0, "accept": False,
                         "reason": "awaiting approval"}
             if (reservation["name"], reservation["size"],
-                    reservation["sha256"]) != (name, size, digest):
+                    reservation["sha256"], reservation.get("purpose"),
+                    reservation.get("mime")) != (name, size, digest, purpose, mime):
                 raise ProtocolError("protocol.json", "offer does not match the pending request")
         else:
             self._reservations[(peer, transfer_id)] = {
                 "peer": peer, "name": name, "size": size, "sha256": digest,
-                "accepted": False, "ts": time.time(),
+                "purpose": purpose, "mime": mime, "accepted": False, "ts": time.time(),
             }
 
-        approved = bool(self.settings.files_auto_accept)
+        # An image the user explicitly enabled on this device follows the same authenticated,
+        # digest-checked path as text. It is not a generic file offer and never asks twice.
+        approved = purpose == "clipboard-image" or bool(self.settings.files_auto_accept)
         if not approved:
             if self.approver is None:
                 self._reservations.pop((peer, transfer_id), None)
@@ -346,11 +389,12 @@ class TransferService:
         self.incoming[transfer_id] = {
             "id": transfer_id, "name": name, "size": size, "sha256": digest,
             "peer": peer, "written": 0, "temp": str(temp), "dest": str(destination),
-            "accepted": True,
+            "accepted": True, "purpose": purpose, "mime": mime,
         }
         self._locks[transfer_id] = asyncio.Lock()
         transfer = Transfer(id=transfer_id, direction="receive", name=name, size=size,
-                            sha256=digest, peer=peer, path=str(destination), state="active")
+                            sha256=digest, peer=peer, path=str(destination), state="active",
+                            purpose=purpose, mime=mime)
         self.transfers[transfer_id] = transfer
         self.emit("transfer.started", transfer.public())
         self._reservations.pop((peer, transfer_id), None)
@@ -418,6 +462,40 @@ class TransferService:
                 actual_digest = (await asyncio.to_thread(_sha256_file, temp)) if temp.exists() else ""
                 if actual_size != record["size"] or actual_digest != record["sha256"]:
                     return self._fail(transfer_id, record, transfer, "size or checksum mismatch")
+                if record.get("purpose") == "clipboard-image":
+                    data = await asyncio.to_thread(temp.read_bytes)
+                    try:
+                        inspect_image(data, record.get("mime"))
+                    except ImageError as exc:
+                        return self._fail(transfer_id, record, transfer, exc.message)
+                    sink = self.image_sink
+                    if sink is None:
+                        return self._fail(transfer_id, record, transfer,
+                                          "image clipboard handler is unavailable")
+                    try:
+                        result = sink(data, record.get("mime", ""))
+                        if asyncio.iscoroutine(result):
+                            result = await result
+                    except SessionError as exc:
+                        return self._fail(transfer_id, record, transfer, exc.message)
+                    except Exception as exc:  # a clipboard failure is never a successful transfer
+                        return self._fail(transfer_id, record, transfer,
+                                          f"image clipboard apply failed: {exc.__class__.__name__}")
+                    applied = (bool(result.get("applied")) if isinstance(result, dict)
+                               else bool(result))
+                    if not applied:
+                        return self._fail(transfer_id, record, transfer,
+                                          "the image was verified but could not be placed on the "
+                                          "clipboard")
+                    temp.unlink(missing_ok=True)
+                    if transfer:
+                        transfer.state = "done"
+                        transfer.path = ""
+                        transfer.transferred = record["size"]
+                        transfer.finished = time.time()
+                        self.emit("transfer.done", transfer.public())
+                    return {"transfer_id": transfer_id, "ok": True,
+                            "sha256": record["sha256"], "path": "", "clipboard": True}
                 destination = await self._finalise(record, root)
         except ProtocolError:
             raise

@@ -67,7 +67,7 @@ Item {
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    height: modelData.media ? 148 : 96
+                    height: modelData.media ? 238 : 190
                     radius: Theme.radiusMd
                     color: Theme.surface0
                     ColumnLayout {
@@ -151,6 +151,27 @@ Item {
                             Button {
                                 text: "Revoke"
                                 onClicked: page.command("trust.revoke", { fingerprint: modelData.fingerprint })
+                            }
+                        }
+                        RowLayout {
+                            spacing: 8
+                            Button {
+                                text: "Take photo…"
+                                enabled: modelData.state === "connected"
+                                onClicked: page.command("camera.request", {
+                                    fingerprint: modelData.fingerprint, mode: "photo" })
+                            }
+                            Button {
+                                text: "Scan page…"
+                                enabled: modelData.state === "connected"
+                                onClicked: page.command("camera.request", {
+                                    fingerprint: modelData.fingerprint, mode: "scan" })
+                            }
+                            Button {
+                                text: "Push image"
+                                enabled: modelData.state === "connected"
+                                onClicked: page.command("clipboard.push_image", {
+                                    fingerprint: modelData.fingerprint })
                             }
                         }
                     }

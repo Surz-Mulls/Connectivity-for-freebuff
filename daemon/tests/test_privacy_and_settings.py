@@ -180,7 +180,7 @@ async def test_settings_set_rejects_wrong_types_and_unknown_keys(tmp_path):
     assert bad_bound["ok"] is False and bad_bound["code"] == "protocol.json"
 
     unknown = await ipc.handle_command(
-        {"cmd": "settings.set", "settings": {"verification_code_handoff": True}})
+        {"cmd": "settings.set", "settings": {"not_a_setting": True}})
     assert unknown["ok"] is False and unknown["code"] == "protocol.unsupported"
     not_object = await ipc.handle_command({"cmd": "settings.set", "settings": ["a"]})
     assert not_object["ok"] is False and not_object["code"] == "protocol.json"

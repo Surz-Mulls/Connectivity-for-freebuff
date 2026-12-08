@@ -39,6 +39,7 @@ class Msg:
     NOTIFY_DISMISS = "notify.dismiss"
     NOTIFY_ACTION = "notify.action"
     MEDIA_STATE = "media.state"
+    MEDIA_CLEAR = "media.clear"
     MEDIA_COMMAND = "media.command"
     MEDIA_RESULT = "media.result"
     HANDOFF_URL = "handoff.url"
@@ -72,6 +73,7 @@ REQUIRED_CAPS: dict[str, str] = {
     Msg.NOTIFY_DISMISS: "notifications.mirror",
     Msg.NOTIFY_ACTION: "notifications.reply",
     Msg.MEDIA_STATE: "media.state",
+    Msg.MEDIA_CLEAR: "media.state",
     Msg.MEDIA_COMMAND: "media.control",
     Msg.HANDOFF_URL: "handoff.send",
     Msg.FIND_RING: "find.ring",
@@ -79,8 +81,6 @@ REQUIRED_CAPS: dict[str, str] = {
     Msg.STATUS: "status.battery",
     Msg.SYNC_MANIFEST: "sync.folders",
     Msg.SYNC_PLAN: "sync.folders",
-    Msg.CAMERA_REQUEST: "camera.capture",
-    Msg.CAMERA_RESULT: "camera.capture",
     Msg.DEX_PROBE: "dex.session",
     Msg.DEX_SESSION: "dex.session",
 }

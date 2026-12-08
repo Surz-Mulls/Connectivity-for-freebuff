@@ -229,11 +229,14 @@ def cmd_dex(args) -> int:
         command = {"cmd": "dex.probe"}
     elif args.action == "start":
         command = {"cmd": "dex.start", "mode": args.mode, "package": args.app,
-                   "serial": args.serial}
+                   "serial": args.serial, "audio": bool(args.audio),
+                   "session_id": args.session}
     elif args.action == "status":
         command = {"cmd": "dex.status"}
+    elif args.action == "stop-all":
+        command = {"cmd": "dex.stop_all"}
     else:
-        command = {"cmd": "dex.stop"}
+        command = {"cmd": "dex.stop", "session_id": args.session}
     return _dispatch(command, args.json)
 
 
@@ -387,11 +390,14 @@ def build_parser() -> argparse.ArgumentParser:
     privacy.set_defaults(func=cmd_privacy)
 
     dex = sub.add_parser("dex", help="DeX workspace")
-    dex.add_argument("action", choices=["probe", "start", "stop", "status"])
+    dex.add_argument("action", choices=["probe", "start", "stop", "stop-all", "status"])
     dex.add_argument("--mode", default="virtual_display",
                      choices=["mirror", "virtual_display", "wireless"])
     dex.add_argument("--app")
     dex.add_argument("--serial", help="ADB device serial; required when several are connected")
+    dex.add_argument("--session", help="session UUID to stop")
+    dex.add_argument("--audio", action="store_true",
+                     help="request output audio when scrcpy exposes --audio-source")
     dex.add_argument("--json", action="store_true")
     dex.set_defaults(func=cmd_dex)
 

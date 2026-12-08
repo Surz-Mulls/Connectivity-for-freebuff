@@ -51,6 +51,8 @@ All responses are `Cache-Control: no-store`. Errors use the protocol error codes
 | `trust.revoke` | `fingerprint` | `{revoked}` |
 | `clipboard.push` | `fingerprint` | protocol reply |
 | `clipboard.pull` | — | `{text_length}` (never returns the text over IPC by default) |
+| `clipboard.push_image` | `fingerprint` | image metadata + transfer record; requires `clipboard_images` |
+| `camera.request` | `fingerprint`, `mode` (`photo|scan`) | `{ok, request_id, mode}`; raises phone consent, never captures here |
 | `file.send` | `fingerprint`, `path` | transfer record |
 | `file.accept` | `transfer_id`, `accept` | `{resolved}` |
 | `handoff.send` | `fingerprint`, `url` | `{accepted}` |
@@ -62,7 +64,7 @@ All responses are `Cache-Control: no-store`. Errors use the protocol error codes
 | `privacy.set` | `privacy_mode?`, `clipboard_direction?`, `paused_features?` | privacy snapshot |
 | `settings.get` / `settings.set` | `settings{…}` | settings (allowlisted keys only) |
 | `diagnostics.run` | — | `{report, paths}` (writes sanitized JSON + Markdown) |
-| `dex.probe` / `dex.start` / `dex.stop` / `dex.status` | `mode?`, `package?` | capability report / session |
+| `dex.probe` / `dex.start` / `dex.stop` / `dex.stop_all` / `dex.status` | `mode?`, `package?`, `serial?`, `audio?`, `session_id?` | capability report / session records |
 | `notifications.list` | — | mirrored items |
 | `notifications.reply` | `fingerprint`, `key`, `text` | protocol reply |
 | `events` | — | switches the connection to the event stream |
@@ -70,11 +72,11 @@ All responses are `Cache-Control: no-store`. Errors use the protocol error codes
 
 `settings.set` accepts only: `clipboard_allow_sensitive`, `clipboard_images`,
 `clipboard_auto_clear_s`, `notifications_enabled`, `notifications_include_sensitive`,
-`notifications_retention_days`, `files_auto_accept`, `media_enabled`, `history_enabled`,
-`history_retention_days`, `adb_enabled`, `discovery_enabled`, `log_level`. Anything else is
-`protocol.unsupported` — in particular privileged integrations cannot be enabled by a remote or
-untrusted call, and `verification_code_handoff` is refused because that feature is not implemented
-(a stored flag with no behaviour would be a lie).
+`notifications_retention_days`, `verification_code_handoff`, `files_auto_accept`, `media_enabled`,
+`history_enabled`, `history_retention_days`, `adb_enabled`, `discovery_enabled`, `log_level`.
+Anything else is `protocol.unsupported`. `verification_code_handoff` is now a real opt-in: it gates
+the narrow `source=otp` clipboard path and the daemon still marks/auto-clears the item. A setting
+that does not drive behavior is not accepted merely because a field exists.
 
 Values are type-checked against the existing field, not coerced: a boolean setting needs a JSON
 boolean (`"false"` is rejected rather than silently treated as true), integer settings need an

@@ -20,6 +20,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.OpenableColumns
+import androidx.core.content.FileProvider
 import dev.continuity.app.MainActivity
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -62,6 +63,10 @@ class ContinuityService : Service() {
     private lateinit var identity: Identity
     private var serverSocket: SSLServerSocket? = null
     private val sessions = Collections.synchronizedList(mutableListOf<ContinuitySession>())
+    @Volatile private var cameraRequest: CameraCaptureRequest? = null
+    @Volatile private var lastSentTransferId = ""
+    @Volatile private var lastSentSha = ""
+    @Volatile private var lastSentOk = false
     private val running = AtomicBoolean(false)
     private var acceptJob: Job? = null
     // Automatic reconnect to the last paired desktop (bounded exponential backoff, § policy):
@@ -74,7 +79,11 @@ class ContinuityService : Service() {
     @Volatile private var cancelTransfers = false
     /** Last digest this phone sent or applied; suppresses a clipboard echo loop. */
     @Volatile private var lastClipboardDigest = ""
+    /** Whether the connected desktop currently holds a media snapshot from this phone. */
+    @Volatile private var mediaPublished = false
     private val receiveDir by lazy { File(getExternalFilesDir(null), "received").apply { mkdirs() } }
+    private val clipboardImageDir by lazy { File(cacheDir, "clipboard-images").apply { mkdirs() } }
+    @Volatile private var clipboardImageFile: File? = null
     private val chunkBuffers = java.util.concurrent.ConcurrentHashMap<String, File>()
 
     override fun onCreate() {
@@ -447,9 +456,38 @@ class ContinuityService : Service() {
                 }
             }
             Protocol.Msg.CAMERA_REQUEST -> {
-                session.sendError("capability.denied",
-                    "camera handoff is not implemented in this build")
-                null
+                val id = body.optString("request_id")
+                val mode = body.optString("mode", "photo")
+                when {
+                    !UUID_PATTERN.matches(id) -> {
+                        session.sendError("protocol.json", "invalid camera request id")
+                        null
+                    }
+                    mode !in setOf("photo", "scan") -> {
+                        session.sendError("protocol.unsupported", "unknown camera mode")
+                        null
+                    }
+                    !store.filesEnabled || store.privacyMode -> {
+                        session.sendError("privacy.blocked", "camera handoff is disabled")
+                        null
+                    }
+                    else -> {
+                        // Never opens the camera from this background handler: it raises a visible
+                        // consent activity, and only the person holding the phone can capture.
+                        val request = CameraCaptureRequest(id, mode)
+                        cameraRequest = request
+                        AppState.pendingCamera.value = request
+                        startActivity(Intent(this, MainActivity::class.java).apply {
+                            action = ACTION_CAMERA_REQUEST
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                            putExtra("request_id", id)
+                            putExtra("mode", mode)
+                        })
+                        JSONObject().put("ok", true).put("accepted", true)
+                            .put("mode", mode)
+                    }
+                }
             }
             Protocol.Msg.DEX_PROBE -> JSONObject().put("supported", false)
                 .put("reason", "DeX sessions are supervised on the desktop with adb/scrcpy")
@@ -482,7 +520,9 @@ class ContinuityService : Service() {
         val staging: File,
         val destination: File,
         var written: Long = 0L,
-        var state: String = "receiving"   // receiving | finalising
+        var state: String = "receiving",   // receiving | finalising
+        val purpose: String = "file",
+        val mime: String = "application/octet-stream",
     )
 
     /** One consent dialog, bound to (peer fingerprint, transfer id) so it cannot be hijacked. */
@@ -574,8 +614,32 @@ class ContinuityService : Service() {
     private fun acceptOffer(session: ContinuitySession, body: JSONObject): JSONObject {
         val id = body.optString("transfer_id")
         if (!TransferPolicy.isValidTransferId(id)) return rejectOffer(id, "invalid transfer id")
-        if (!store.filesEnabled || store.privacyMode) return rejectOffer(id, "file transfer disabled")
+        val purpose = body.optString("purpose", "file")
+        if (purpose !in setOf("file", "clipboard-image")) {
+            return rejectOffer(id, "unknown transfer purpose")
+        }
+        val mime = body.optString("mime", "application/octet-stream")
+        val isImage = purpose == "clipboard-image"
+        if (isImage) {
+            // Image clipboard is its own opt-in and its own direction gate. It does not inherit
+            // the file-transfer auto-accept setting.
+            if (!store.clipboardImages || !store.clipboardEnabled || store.privacyMode ||
+                store.clipboardDirection == "to_desktop" || store.clipboardDirection == "off") {
+                return rejectOffer(id, "image clipboard receiving is disabled")
+            }
+            if (mime !in ClipboardImagePolicy.MIME_TYPES) {
+                return rejectOffer(id, "image MIME type is not allowlisted")
+            }
+            if (body.optLong("size", -1L) > ClipboardImagePolicy.MAX_IMAGE_BYTES) {
+                return rejectOffer(id, "image exceeds the 8 MiB limit")
+            }
+        } else if (!store.filesEnabled || store.privacyMode) {
+            return rejectOffer(id, "file transfer disabled")
+        }
         val peer = session.peer ?: return rejectOffer(id, "no authenticated peer")
+        if (isImage && peer.caps.contains(Protocol.Caps.CLIPBOARD_IMAGES).not()) {
+            return rejectOffer(id, "peer did not negotiate clipboard.images")
+        }
         val name = TransferPolicy.safeName(body.optString("name"))
             ?: return rejectOffer(id, "unsafe file name")
         val size = body.optLong("size", -1L)
@@ -585,7 +649,8 @@ class ContinuityService : Service() {
 
         incoming[id]?.let { existing ->
             if (existing.peer != peer.fingerprint || existing.size != size ||
-                !existing.digest.equals(digest, true) || existing.name != name) {
+                !existing.digest.equals(digest, true) || existing.name != name ||
+                existing.purpose != purpose || existing.mime != mime) {
                 return rejectOffer(id, "transfer id reused")
             }
             return JSONObject().put("transfer_id", id).put("offset", existing.written)
@@ -617,7 +682,10 @@ class ContinuityService : Service() {
         }
 
         val offer = OfferCard(id, peer.fingerprint, peer.name, name, size)
-        val autoAccept = store.filesAutoAccept && peer.trusted && peer.fingerprint.isNotEmpty()
+        // A clipboard image was already enabled by an explicit setting and is digest-verified;
+        // it does not raise a second file dialog. Ordinary files still require consent unless
+        // the user opted into auto-accept.
+        val autoAccept = isImage || (store.filesAutoAccept && peer.trusted && peer.fingerprint.isNotEmpty())
         val rejectedByUser = !autoAccept && !awaitOfferDecision(offer)
         if (rejectedByUser) {
             pendingOffers.remove(id, peer.fingerprint)
@@ -632,11 +700,11 @@ class ContinuityService : Service() {
                 pendingOffers.remove(id, peer.fingerprint)
                 return rejectOffer(id, "too many concurrent transfers")
             }
-            val root = receiveDir.canonicalFile
+            val root = (if (isImage) clipboardImageDir else receiveDir).canonicalFile
             root.mkdirs()
             if (!root.isDirectory) {
                 pendingOffers.remove(id, peer.fingerprint)
-                return rejectOffer(id, "receive directory unavailable")
+                return rejectOffer(id, "receiving directory unavailable")
             }
             val destination = TransferPolicy.uniqueDestination(root, name)
             if (destination == null) {
@@ -657,8 +725,9 @@ class ContinuityService : Service() {
                 return rejectOffer(id, "cannot create staging file")
             }
             incoming[id] = Incoming(id, name, size, digest.lowercase(), peer.fingerprint,
-                staging, destination)
-            AppState.note("incoming file approved: $name (${size} bytes)")
+                staging, destination, purpose = purpose, mime = mime)
+            AppState.note(if (isImage) "incoming clipboard image approved (${size} bytes)"
+                          else "incoming file approved: $name (${size} bytes)")
             return JSONObject().put("transfer_id", id).put("offset", 0).put("accept", true)
         }
     }
@@ -771,6 +840,26 @@ class ContinuityService : Service() {
         if (measured.first != transfer.size || !measured.second.equals(transfer.digest, true)) {
             return failTransfer(id, transfer, "size or checksum mismatch")
         }
+        if (transfer.purpose == "clipboard-image") {
+            val data = try {
+                transfer.staging.readBytes()
+            } catch (exc: java.io.IOException) {
+                return failTransfer(id, transfer, "cannot read the staged image")
+            }
+            when (val decision = ClipboardImagePolicy.inspect(data, transfer.mime)) {
+                is ImageDecision.Reject -> return failTransfer(id, transfer, decision.reason)
+                is ImageDecision.Accept -> {
+                    if (!setClipboardImage(transfer.staging, decision.image)) {
+                        return failTransfer(id, transfer, "could not place the image on the clipboard")
+                    }
+                    lastClipboardDigest = decision.image.digest
+                    transfer.staging.delete()
+                    AppState.note("clipboard image applied (${decision.image.width}x${decision.image.height})")
+                    return JSONObject().put("transfer_id", id).put("ok", true)
+                        .put("sha256", decision.image.digest).put("path", "").put("clipboard", true)
+                }
+            }
+        }
         val root = receiveDir.canonicalFile
         if (!TransferPolicy.isInside(root, transfer.staging)) {
             return failTransfer(id, transfer, "staging file escaped the receive directory")
@@ -807,6 +896,13 @@ class ContinuityService : Service() {
     fun pushClipboard() {
         val session = trustedSession() ?: run { note("no paired desktop"); return }
         scope.launch {
+            // A pending image is handled only when the user enabled the image clipboard. Text
+            // continues to work exactly as before when the setting is off or the clip is text.
+            val image = if (store.clipboardImages) readClipboardImage() else null
+            if (image != null) {
+                sendFileInSession(session, image.uri, "clipboard-image", image.mime)
+                return@launch
+            }
             val local = readClipboard()
             if (local == null) {
                 note("clipboard is empty or unavailable")
@@ -857,7 +953,10 @@ class ContinuityService : Service() {
         }
     }
 
-    private suspend fun sendFileInSession(session: ContinuitySession, uri: Uri) {
+    private suspend fun sendFileInSession(session: ContinuitySession, uri: Uri,
+                                          purpose: String = "file",
+                                          mimeOverride: String? = null,
+                                          requestId: String = "") {
         try {
         run {
             val resolver = contentResolver
@@ -874,6 +973,9 @@ class ContinuityService : Service() {
             // Stream to a private spool file while hashing: never load a whole file into memory.
             val spool = File.createTempFile("outgoing-", ".part", cacheDir)
             val digest = MessageDigest.getInstance("SHA-256")
+            val limit = if (purpose in setOf("clipboard-image", "camera-photo"))
+                ClipboardImagePolicy.MAX_IMAGE_BYTES.toLong()
+            else TransferPolicy.MAX_FILE_SIZE
             var total = 0L
             try {
                 val input = resolver.openInputStream(uri)
@@ -889,8 +991,10 @@ class ContinuityService : Service() {
                             val read = source.read(buffer)
                             if (read < 0) break
                             total += read
-                            if (total > TransferPolicy.MAX_FILE_SIZE) {
-                                note("file is larger than the 8 GiB limit")
+                            if (total > limit) {
+                                note(if (purpose in setOf("clipboard-image", "camera-photo"))
+                                    "image is larger than the 8 MiB limit"
+                                else "file is larger than the 8 GiB limit")
                                 return
                             }
                             digest.update(buffer, 0, read)
@@ -899,14 +1003,31 @@ class ContinuityService : Service() {
                     }
                 }
                 val sha = digest.digest().joinToString("") { "%02x".format(it) }
-                val safeName = TransferPolicy.safeName(name) ?: "shared-file"
+                val mime = mimeOverride ?: resolver.getType(uri) ?: "application/octet-stream"
+                lastSentTransferId = ""
+                lastSentSha = sha
+                lastSentOk = false
+                if (purpose in setOf("clipboard-image", "camera-photo")) {
+                    when (val decision = ClipboardImagePolicy.inspect(spool.readBytes(), mime)) {
+                        is ImageDecision.Reject -> {
+                            note(decision.reason)
+                            return
+                        }
+                        is ImageDecision.Accept -> Unit
+                    }
+                }
+                val safeName = when (purpose) {
+                    "clipboard-image" -> "clipboard.${ClipboardImagePolicy.extension(mime)}"
+                    "camera-photo" -> "capture-${requestId.take(8)}.jpg"
+                    else -> TransferPolicy.safeName(name) ?: "shared-file"
+                }
                 AppState.transfer.value = TransferProgress(safeName, 0L, total, true)
                 val accepted = session.request(
                     Protocol.Msg.FILE_OFFER,
                     JSONObject().put("transfer_id", java.util.UUID.randomUUID().toString())
                         .put("name", safeName).put("size", total)
-                        .put("sha256", sha)
-                        .put("mime", resolver.getType(uri) ?: "application/octet-stream")
+                        .put("sha256", sha).put("mime", mime).put("purpose", purpose)
+                        .put("request_id", requestId)
                 )?.optJSONObject("body")
                 if (accepted == null || !accepted.optBoolean("accept", false)) {
                     note("desktop declined the file")
@@ -914,6 +1035,7 @@ class ContinuityService : Service() {
                     return
                 }
                 val transferId = accepted.optString("transfer_id")
+                lastSentTransferId = transferId
                 var offset = accepted.optLong("offset", 0L)
                 if (offset < 0 || offset > total) {
                     note("desktop sent an invalid resume offset")
@@ -956,6 +1078,7 @@ class ContinuityService : Service() {
                     timeoutMs = 120_000
                 )?.optJSONObject("body")
                 val ok = result?.optBoolean("ok") == true
+                lastSentOk = ok
                 note(if (ok) "file sent" else "file transfer failed")
                 AppState.transfer.value = TransferProgress(safeName, total, total, false, !ok)
             } finally {
@@ -967,6 +1090,63 @@ class ContinuityService : Service() {
             // failure, never an unhandled coroutine exception.
             note("file send failed: ${exc.message ?: exc.javaClass.simpleName}")
             AppState.transfer.value = null
+        }
+    }
+
+    /** Called only after the visible capture activity returned a selected/captured image. */
+    fun completeCamera(requestId: String, uri: Uri) {
+        val request = cameraRequest
+        if (request == null || request.requestId != requestId) {
+            note("camera result does not match an active request")
+            return
+        }
+        cameraRequest = null
+        AppState.pendingCamera.value = null
+        val session = trustedSession()
+        if (session == null) {
+            note("camera result discarded: no paired desktop")
+            return
+        }
+        scope.launch {
+            val data = runCatching {
+                contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            }.getOrNull()
+            if (data == null || data.size > ClipboardImagePolicy.MAX_IMAGE_BYTES) {
+                note("camera result discarded: unreadable or too large")
+                sendCameraResult(session, requestId, false, "invalid capture")
+                return@launch
+            }
+            when (ClipboardImagePolicy.inspect(data, "image/jpeg")) {
+                is ImageDecision.Reject -> {
+                    note("camera result discarded: not a bounded JPEG")
+                    sendCameraResult(session, requestId, false, "invalid capture")
+                    return@launch
+                }
+                is ImageDecision.Accept -> Unit
+            }
+            sendFileInSession(session, uri, "camera-photo", "image/jpeg", requestId)
+            sendCameraResult(session, requestId, lastSentOk,
+                if (lastSentOk) "" else "transfer failed")
+            note(if (lastSentOk) "camera image sent to desktop"
+            else "camera image could not be sent")
+        }
+    }
+
+    fun cancelCamera(requestId: String) {
+        val request = cameraRequest ?: return
+        if (request.requestId != requestId) return
+        cameraRequest = null
+        AppState.pendingCamera.value = null
+        val session = trustedSession() ?: return
+        scope.launch { sendCameraResult(session, requestId, false, "cancelled on the phone") }
+    }
+
+    private suspend fun sendCameraResult(session: ContinuitySession, requestId: String,
+                                         ok: Boolean, reason: String) {
+        runCatching {
+            session.request(Protocol.Msg.CAMERA_RESULT, JSONObject()
+                .put("request_id", requestId).put("ok", ok).put("reason", reason)
+                .put("sha256", lastSentSha).put("transfer_id", lastSentTransferId))
         }
     }
 
@@ -990,15 +1170,24 @@ class ContinuityService : Service() {
      * playback/metadata change; disabled or privacy mode drops it before it leaves the device.
      */
     internal fun submitMediaState(state: JSONObject?) {
-        val snapshot = state ?: return
-        if (!store.mediaEnabled || store.privacyMode) return
         val session = trustedSession() ?: return
+        if (state == null || !store.mediaEnabled || store.privacyMode) {
+            // An ended/lost/disabled session must clear the desktop rather than leave the last
+            // title on screen forever. Send a clear once, never a stream of empty states.
+            if (mediaPublished) {
+                mediaPublished = false
+                scope.launch { runCatching { session.send(Protocol.Msg.MEDIA_CLEAR, JSONObject()) } }
+            }
+            return
+        }
+        mediaPublished = true
         scope.launch {
-            runCatching { session.send(Protocol.Msg.MEDIA_STATE, snapshot) }
+            runCatching { session.send(Protocol.Msg.MEDIA_STATE, state) }
         }
     }
 
     private data class LocalClipboard(val text: String, val sensitive: Boolean)
+    private data class LocalImage(val uri: Uri, val mime: String)
 
     /** Read only on an explicit user action; Android 15 blocks background clipboard reads. */
     private fun readClipboard(): LocalClipboard? = runCatching {
@@ -1010,6 +1199,45 @@ class ContinuityService : Service() {
             ?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false) ?: false
         LocalClipboard(text, flagged)
     }.getOrNull()
+
+    /**
+     * Foreground-only image clipboard read. The URI is the only content read; the MIME label is
+     * checked here and the bytes are validated again after they are streamed to a private spool.
+     */
+    private fun readClipboardImage(): LocalImage? = runCatching {
+        val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = manager.primaryClip ?: return@runCatching null
+        if (clip.itemCount == 0) return@runCatching null
+        val description = manager.primaryClipDescription ?: return@runCatching null
+        if (!description.hasMimeType("image/*")) return@runCatching null
+        val mime = description.getMimeType(0)
+        if (mime !in ClipboardImagePolicy.MIME_TYPES) return@runCatching null
+        val uri = clip.getItemAt(0).uri ?: return@runCatching null
+        LocalImage(uri, mime)
+    }.getOrNull()
+
+    /** Publish a verified private image through an app-owned content URI, never a raw file path. */
+    private fun setClipboardImage(source: File, image: ValidatedImage): Boolean {
+        return runCatching {
+            runBlocking(Dispatchers.Main.immediate) {
+                withTimeoutOrNull(2_000L) {
+                    clipboardImageDir.mkdirs()
+                    val target = File(clipboardImageDir,
+                        "clipboard-${System.currentTimeMillis()}.${ClipboardImagePolicy.extension(image.mime)}")
+                    source.copyTo(target, overwrite = false)
+                    val uri = FileProvider.getUriForFile(
+                        this@ContinuityService, "$packageName.files", target)
+                    val clip = ClipData.newUri(contentResolver, "Continuity image", uri)
+                    val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    manager.setPrimaryClip(clip)
+                    val previous = clipboardImageFile
+                    clipboardImageFile = target
+                    previous?.delete()
+                    true
+                } ?: false
+            }
+        }.getOrDefault(false)
+    }
 
     /**
      * Sets the clipboard and waits for the main-thread write to finish. The old version fired the
@@ -1136,11 +1364,14 @@ class ContinuityService : Service() {
         const val ACTION_SEND_FILES = "dev.continuity.app.SEND_FILES"
         const val ACTION_CANCEL_TRANSFERS = "dev.continuity.app.CANCEL_TRANSFERS"
         const val ACTION_STOP = "dev.continuity.app.STOP"
+        const val ACTION_CAMERA_REQUEST = "dev.continuity.app.CAMERA_REQUEST"
         const val ACTION_FILE_ACCEPT = "dev.continuity.app.FILE_ACCEPT"
         const val ACTION_FILE_REJECT = "dev.continuity.app.FILE_REJECT"
         const val APPROVAL_TIMEOUT_MS = 45_000L
         const val REJECTED_TTL_MS = 600_000L
         private val PASSWORD = "continuity".toCharArray()
+        private val UUID_PATTERN = Regex(
+            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")
 
         @Volatile
         var current: ContinuityService? = null

@@ -6,8 +6,11 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.continuity.app.core.AppState
+import dev.continuity.app.core.CameraCaptureRequest
 import dev.continuity.app.core.ContinuityService
 import dev.continuity.app.core.DesktopTarget
 import dev.continuity.app.core.MediaRelay
@@ -55,6 +59,7 @@ import dev.continuity.app.core.TransferProgress
 import dev.continuity.app.ui.Theme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
+import java.io.File
 
 class MainActivity : ComponentActivity() {
 
@@ -181,7 +186,32 @@ fun ContinuityScreen(store: Store) {
     val tabs = listOf("Connection", "Share", "Privacy", "Diagnostics")
     val pendingShares by AppState.pendingShares.collectAsStateWithLifecycle()
     val pendingPair by AppState.pendingPair.collectAsStateWithLifecycle()
+    val pendingCamera by AppState.pendingCamera.collectAsStateWithLifecycle()
     val transfer by AppState.transfer.collectAsStateWithLifecycle()
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraFile by remember { mutableStateOf<File?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) activity?.startFileSend(listOf(uri))
+        else AppState.note("photo selection cancelled")
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val request = pendingCamera
+        val uri = cameraUri
+        val file = cameraFile
+        if (request != null) {
+            if (ok && uri != null) {
+                ContinuityService.current?.completeCamera(request.requestId, uri)
+            } else {
+                file?.delete()
+                ContinuityService.current?.cancelCamera(request.requestId)
+            }
+        }
+        AppState.pendingCamera.value = null
+        cameraUri = null
+        cameraFile = null
+    }
 
     Scaffold(
         containerColor = Theme.base,
@@ -229,6 +259,24 @@ fun ContinuityScreen(store: Store) {
                     onCancel = { AppState.pendingShares.value = null },
                 )
             }
+            pendingCamera?.let { request ->
+                CameraRequestCard(
+                    request = request,
+                    onCapture = {
+                        val file = File(File(context.cacheDir, "camera").apply { mkdirs() },
+                            "${request.requestId}.jpg")
+                        val uri = FileProvider.getUriForFile(
+                            context, "${context.packageName}.files", file)
+                        cameraFile = file
+                        cameraUri = uri
+                        cameraLauncher.launch(uri)
+                    },
+                    onCancel = {
+                        AppState.pendingCamera.value = null
+                        ContinuityService.current?.cancelCamera(request.requestId)
+                    },
+                )
+            }
             pendingPair?.let { link ->
                 PairingLinkCard(
                     link = link,
@@ -253,6 +301,11 @@ fun ContinuityScreen(store: Store) {
                     onPushClipboard = {
                         activity?.startService(ContinuityService.ACTION_PUSH_CLIPBOARD)
                     },
+                    onPickPhoto = {
+                        photoPicker.launch(
+                            androidx.activity.result.PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
                     onCancelTransfer = {
                         activity?.startService(ContinuityService.ACTION_CANCEL_TRANSFERS)
                     },
@@ -260,6 +313,31 @@ fun ContinuityScreen(store: Store) {
                 2 -> PrivacyTab(store)
                 else -> DiagnosticsTab(status, log)
             }
+        }
+    }
+}
+
+@Composable
+private fun CameraRequestCard(request: CameraCaptureRequest, onCapture: () -> Unit,
+                              onCancel: () -> Unit) {
+    InfoCard("Camera request from your computer") {
+        Text(
+            if (request.mode == "scan")
+                "The desktop asked for a document scan. This build opens the system camera "
+                    + "for one page; automatic edge detection/cropping is not available."
+            else "The desktop asked for a photo. Nothing is captured until you tap below and "
+                + "confirm in the camera app.",
+            color = Theme.subtext,
+        )
+        Text(
+            "The image returns over the paired, encrypted session after you confirm; the "
+                + "desktop still chooses where to save it.",
+            color = Theme.subtext,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onCapture) { Text(if (request.mode == "scan") "Open camera" else "Take photo") }
+            Button(onClick = onCancel) { Text("Cancel") }
         }
     }
 }
@@ -399,16 +477,30 @@ private fun ConnectionTab(status: JSONObject, pairing: JSONObject?, store: Store
 
 @Composable
 private fun ShareTab(status: JSONObject, transfer: TransferProgress?,
-                     onPushClipboard: () -> Unit, onCancelTransfer: () -> Unit) {
+                     onPushClipboard: () -> Unit, onPickPhoto: () -> Unit,
+                     onCancelTransfer: () -> Unit) {
     val context = LocalContext.current
     InfoCard("Send from this phone") {
         Text(
             "Use the Android share sheet with any file — Continuity appears as a share target. "
                 + "Clipboard reads only ever happen when you press this button (Android 15 blocks "
-                + "background clipboard access).",
+                + "background clipboard access). When image clipboard is enabled, a copied "
+                + "PNG/JPEG/WebP is sent through the same verified transfer path.",
             color = Theme.subtext
         )
         Button(onClick = onPushClipboard) { Text("Push clipboard to desktop") }
+        Button(onClick = onPickPhoto) { Text("Send a photo (system picker)") }
+        Button(onClick = {
+            val tether = Intent("android.settings.TETHER_SETTINGS")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(tether) }.onFailure {
+                // OEMs that do not expose the tether screen still get a real, user-controlled
+                // network settings page; this app never toggles tethering itself.
+                context.startActivity(
+                    Intent(Settings.ACTION_WIRELESS_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }) { Text("Open hotspot / tethering settings") }
         Button(onClick = {
             context.startActivity(
                 Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -445,8 +537,10 @@ private fun ShareTab(status: JSONObject, transfer: TransferProgress?,
 @Composable
 private fun PrivacyTab(store: Store) {
     var clipboard by remember { mutableStateOf(store.clipboardEnabled) }
+    var clipboardImages by remember { mutableStateOf(store.clipboardImages) }
     var notifications by remember { mutableStateOf(store.notificationsEnabled) }
     var sensitive by remember { mutableStateOf(store.notificationsIncludeSensitive) }
+    var otpHandoff by remember { mutableStateOf(store.verificationCodeHandoff) }
     var media by remember { mutableStateOf(store.mediaEnabled) }
     var privacy by remember { mutableStateOf(store.privacyMode) }
 
@@ -454,11 +548,17 @@ private fun PrivacyTab(store: Store) {
         SwitchRow("Clipboard sync", clipboard) {
             clipboard = it; store.clipboardEnabled = it
         }
+        SwitchRow("Image clipboard (PNG/JPEG/WebP, 8 MiB)", clipboardImages) {
+            clipboardImages = it; store.clipboardImages = it
+        }
         SwitchRow("Mirror notifications", notifications) {
             notifications = it; store.notificationsEnabled = it
         }
         SwitchRow("Include sensitive notifications", sensitive) {
             sensitive = it; store.notificationsIncludeSensitive = it
+        }
+        SwitchRow("Verification-code handoff (code only)", otpHandoff) {
+            otpHandoff = it; store.verificationCodeHandoff = it
         }
         SwitchRow("Media controls (now playing)", media) {
             media = it; store.mediaEnabled = it

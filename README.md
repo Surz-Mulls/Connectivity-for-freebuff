@@ -17,7 +17,7 @@ the repository root). The research pack that the prompt references is preserved 
 
 | Component | Path | Status |
 |---|---|---|
-| Daemon (protocol, pairing, clipboard, files, notifications, media, activity shelf, diagnostics, DeX supervision, session D-Bus) | `daemon/` | implemented, 172 automated tests passing (protocol v2) |
+| Daemon (protocol, pairing, text/image clipboard, files, notifications, media, OTP handoff, activity shelf, diagnostics, DeX supervision, session D-Bus) | `daemon/` | implemented, 201 automated tests passing (protocol v2) |
 | Wire protocol specification v2 | `protocol/PROTOCOL.md` | normative |
 | Local IPC: Unix socket + loopback HTTP bridge, schema | `daemon/continuityd/ipc.py`, `docs/ipc-schema.md` | implemented + tested |
 | Session D-Bus (`io.continuity.Daemon`) | `daemon/continuityd/dbus_service.py`, `docs/dbus.md` | read-only JSON snapshot; started only with a session bus |
@@ -142,9 +142,11 @@ if one appears. It bundles CPython 3.12 and PySide6/Qt 6.
 * Media metadata/control and the local activity shelf are **implemented but unverified on a
   device**: the daemon validates/routes them and the Android app reads the real active
   `MediaSession`, but no phone was available here.
-* Folder sync, camera capture/scan, call/SMS bridging and second-screen output are specified in the
-  prompt but **not implemented in this build**; each returns an explicit error rather than a fake
-  control. See the matrix for the exact state and the reason.
+* Camera photo/scan handoff, OTP code handoff, the system photo picker and an image clipboard are
+  implemented and compile-tested; they still need the Mi 12 for live acceptance. Folder sync,
+  call/SMS bridging, second-screen output, webcam/mic, Quick Share and Universal Control remain
+  **not implemented or blocked** with explicit reasons in `docs/feature-matrix.md`; none is a fake
+  control.
 * KDE Connect's remote-input failure (`§0.4` of the prompt) could not be reproduced here; the
   evidence-collection procedure is in `docs/baseline-remote-input.md` and is marked blocked.
 

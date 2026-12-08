@@ -176,10 +176,14 @@ class DeviceManager:
         self.bus = EventBus()
         self.activity = ActivityStore(settings)
         self.emit = self._emit
-        self.capabilities = advertised_capabilities(settings)
         self.clipboard = ClipboardService(settings, self.emit)
+        # Image capability is negotiated only when the local clipboard can actually enumerate,
+        # read and write image MIME types. A setting alone is not a handler.
+        self.capabilities = advertised_capabilities(
+            settings, clipboard_images_supported=self.clipboard.backend.supports_images)
         self.notifications = NotificationService(settings, self.emit)
         self.transfers = TransferService(settings, self.emit, approver=self._approve_transfer)
+        self.transfers.image_sink = self.clipboard.accept_image_bytes
         self.dex = DexService(settings, self.emit)
         self.discovery = Discovery(identity, settings, self.emit,
                                    on_results=self.on_discovered_peers,
@@ -200,6 +204,8 @@ class DeviceManager:
         #: transfer_id -> (future, request payload); exposed as ``pending_transfers`` in the
         #: snapshot so the desktop UI can render the approval prompt (§ pending-transfer UI)
         self._pending_transfers: dict[str, tuple[asyncio.Future, dict]] = {}
+        #: camera request ids issued by this desktop, with their issue time (bounded below)
+        self._camera_requests: dict[str, float] = {}
         self.last_error = ""
         #: fire-and-forget tasks (session supervisors) are retained here so the event loop cannot
         #: garbage-collect them mid-flight; asyncio only keeps weak references to tasks
@@ -317,9 +323,9 @@ class DeviceManager:
             caps=sorted(peer.caps), state="connected" if connected else "unpaired",
             address=address, app_version=peer.device.get("app_version", ""),
             battery=existing.battery if existing else None,
-            # Keep the last reported media state across a reconnect; a stale display is cleared
-            # by the phone's next media.state or by disabling/pausing media.
-            media=existing.media if existing else None,
+            # Never retain a previous session's track data: a new connection starts with no
+            # media session until the phone explicitly reports one.
+            media=None,
         )
         self.devices[peer.fingerprint] = device
         self.sessions[peer.fingerprint] = session
@@ -332,6 +338,12 @@ class DeviceManager:
             if device:
                 device.state = "disconnected"
                 device.last_seen = now_iso()
+                # Media belongs to the phone's live session. Keeping the last title after a
+                # disconnect showed a stale track forever; clear it and emit the fresh state.
+                if device.media is not None:
+                    device.media = None
+                    self.emit("media.cleared", {"fingerprint": device.fingerprint,
+                                                "reason": "peer disconnected"})
                 self.sessions.pop(session.peer.fingerprint, None)
                 self.emit("device.disconnected", device.public())
             if session.failure:
@@ -625,6 +637,19 @@ class DeviceManager:
         if msg_type == Msg.FIND_PING:
             self.emit("find.ping", {"from": session.peer.name if session.peer else ""})
             return {"ok": True}
+        if msg_type == Msg.CAMERA_RESULT:
+            request_id = str(body.get("request_id", ""))
+            if request_id not in self._camera_requests:
+                raise SessionError("protocol.unsupported", "unknown or expired camera request")
+            self._camera_requests.pop(request_id, None)
+            self.emit("camera.result", {
+                "request_id": request_id, "ok": bool(body.get("ok")),
+                "reason": str(body.get("reason", ""))[:200],
+                "sha256": str(body.get("sha256", ""))[:64],
+                "transfer_id": str(body.get("transfer_id", ""))[:64],
+                "from": session.peer.name if session.peer else "",
+            })
+            return {"accepted": True}
         if msg_type == Msg.STATUS:
             self._update_status(session, body)
             return None
@@ -635,6 +660,11 @@ class DeviceManager:
             if not self.settings.media_enabled or not self.settings.feature_allowed("media"):
                 raise SessionError("privacy.blocked", "media status is disabled")
             self._update_media(session, body)
+            return None
+        if msg_type == Msg.MEDIA_CLEAR:
+            if not self.settings.media_enabled or not self.settings.feature_allowed("media"):
+                raise SessionError("privacy.blocked", "media status is disabled")
+            self._clear_media(session, reason=str(body.get("reason", "no active session")))
             return None
         if msg_type == Msg.MEDIA_COMMAND:
             # Transport commands flow desktop -> phone. The desktop exposes what the phone
@@ -680,6 +710,17 @@ class DeviceManager:
         device.media = normalize_media_state(body)
         self.emit("media.state", {"fingerprint": device.fingerprint, **device.media})
 
+    def _clear_media(self, session: Session, *, reason: str = "no active session") -> None:
+        """Explicitly clear metadata when Android has no session, access is lost, or media is off."""
+        if not session.peer:
+            return
+        device = self.devices.get(session.peer.fingerprint)
+        if not device:
+            return
+        device.media = None
+        self.emit("media.cleared", {"fingerprint": device.fingerprint,
+                                    "reason": reason[:120]})
+
     # ---------------------------------------------------------------- actions
     def session_for(self, fingerprint: str) -> Session:
         session = self.sessions.get(fingerprint)
@@ -690,9 +731,36 @@ class DeviceManager:
     async def push_clipboard(self, fingerprint: str) -> dict:
         return await self.clipboard.push_local(self.session_for(fingerprint))
 
+    async def push_clipboard_image(self, fingerprint: str) -> dict:
+        return await self.clipboard.push_local_image(self.session_for(fingerprint),
+                                                     self.transfers)
+
     async def send_file(self, fingerprint: str, path: str) -> dict:
         transfer = await self.transfers.send_file(self.session_for(fingerprint), Path(path))
         return transfer.public()
+
+    async def request_camera(self, fingerprint: str, mode: str = "photo") -> dict:
+        """Ask the phone to show its camera consent screen; never opens the lens here."""
+        if mode not in ("photo", "scan"):
+            raise ProtocolError("protocol.unsupported", "camera mode must be photo or scan")
+        if not self.settings.files_enabled or not self.settings.feature_allowed("files"):
+            raise SessionError("privacy.blocked", "camera handoff is disabled")
+        session = self.session_for(fingerprint)
+        request_id = str(uuid.uuid4())
+        # Expire old ids before adding a new one; a result must correlate with a request this
+        # authenticated desktop actually issued, not just a well-formed UUID from the phone.
+        cutoff = time.time() - 300
+        self._camera_requests = {k: v for k, v in self._camera_requests.items() if v >= cutoff}
+        self._camera_requests[request_id] = time.time()
+        reply = await session.request(Msg.CAMERA_REQUEST,
+                                      {"request_id": request_id, "mode": mode}, timeout=15)
+        body = reply.get("body") or {}
+        if not body.get("ok"):
+            raise SessionError("capability.denied", "the phone declined the camera request")
+        self.emit("camera.requested", {"request_id": request_id, "mode": mode,
+                                       "to": self.devices[fingerprint].name
+                                       if fingerprint in self.devices else ""})
+        return {"ok": True, "request_id": request_id, "mode": mode}
 
     async def send_handoff(self, fingerprint: str, url: str) -> dict:
         url = validate_url(url)
@@ -774,9 +842,16 @@ class DeviceManager:
 
     # ---------------------------------------------------------------- pairing helpers
     def pairing_payload(self) -> dict:
-        host = self.discovery._local_ip() if hasattr(self.discovery, "_local_ip") else "127.0.0.1"
-        uri = (f"continuity://pair?fpr={self.identity.fingerprint}&host={host}"
-               f"&port={self.port}&name={self.identity.name}")
+        # Pairing must not advertise loopback: a QR read on the phone would never reach this
+        # desktop. Prefer the first real interface address and URL-encode IPv6/zone/name values.
+        host = self.discovery._local_ip() if hasattr(self.discovery, "_local_ip") else ""
+        from urllib.parse import quote
+
+        query = f"fpr={quote(self.identity.fingerprint, safe='')}"
+        if host:
+            query += f"&host={quote(host, safe='')}"
+        uri = (f"continuity://pair?{query}&port={self.port}"
+               f"&name={quote(self.identity.name, safe='')}")
         result = {"uri": uri, "fingerprint": self.identity.fingerprint, "host": host,
                   "port": self.port, "name": self.identity.name, "qr_svg": None}
         try:

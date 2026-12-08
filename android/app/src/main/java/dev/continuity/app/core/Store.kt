@@ -17,6 +17,9 @@ object AppState {
     /** A validated `continuity://pair` link waiting for the user to start pairing. */
     val pendingPair = MutableStateFlow<PairingLink?>(null)
 
+    /** A desktop camera/scan request waiting for visible phone-side consent. */
+    val pendingCamera = MutableStateFlow<CameraCaptureRequest?>(null)
+
     /** Progress of the current outgoing file; null when idle. */
     val transfer = MutableStateFlow<TransferProgress?>(null)
 
@@ -32,6 +35,9 @@ object AppState {
 data class PendingShare(val uris: List<Uri>)
 
 data class PairingLink(val host: String, val port: Int, val fingerprint: String?)
+
+/** mode is `photo` or `scan`; scan is a one-page system-camera fallback in this build. */
+data class CameraCaptureRequest(val requestId: String, val mode: String)
 
 data class TransferProgress(
     val name: String,
@@ -203,6 +209,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("clipboard_allow_sensitive", false)
         set(value) = prefs.edit().putBoolean("clipboard_allow_sensitive", value).apply()
 
+    /** Opt-in image clipboard. Off by default; the capability is advertised only when true. */
+    var clipboardImages: Boolean
+        get() = prefs.getBoolean("clipboard_images", false)
+        set(value) = prefs.edit().putBoolean("clipboard_images", value).apply()
+
     var notificationsEnabled: Boolean
         get() = prefs.getBoolean("notifications_enabled", true)
         set(value) = prefs.edit().putBoolean("notifications_enabled", value).apply()
@@ -210,6 +221,14 @@ class Store(context: Context) {
     var notificationsIncludeSensitive: Boolean
         get() = prefs.getBoolean("notifications_include_sensitive", false)
         set(value) = prefs.edit().putBoolean("notifications_include_sensitive", value).apply()
+
+    /**
+     * Narrow verification-code handoff. Off by default; only a single extracted code is written to
+     * the sensitive clipboard path, never the notification title or body.
+     */
+    var verificationCodeHandoff: Boolean
+        get() = prefs.getBoolean("verification_code_handoff", false)
+        set(value) = prefs.edit().putBoolean("verification_code_handoff", value).apply()
 
     var filesEnabled: Boolean
         get() = prefs.getBoolean("files_enabled", true)

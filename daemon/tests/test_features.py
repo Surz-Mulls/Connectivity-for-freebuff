@@ -79,6 +79,33 @@ async def test_clipboard_rejects_digest_mismatch_and_sensitive(tmp_path):
     assert exc.value.code == "privacy.blocked"
 
 
+async def test_otp_handoff_is_opt_in_and_only_accepts_the_explicit_source(tmp_path):
+    settings = make_settings(tmp_path)
+    service = ClipboardService(settings, backend=ClipboardBackend(["true"], ["true"], "test"))
+    written: list[str] = []
+    service.write_local = lambda text: (written.append(text), True)[1]  # type: ignore[assignment]
+    digest = hashlib.sha256(b"482913").hexdigest()
+    from continuityd.session import SessionError
+
+    with pytest.raises(SessionError):
+        await service.on_set(object(), {"kind": "text", "data": "482913", "digest": digest,
+                                       "sensitive": True, "source": "otp"})
+    settings.verification_code_handoff = True
+    result = await service.on_set(object(), {"kind": "text", "data": "482913", "digest": digest,
+                                            "sensitive": True, "source": "otp"})
+    assert result["applied"] is True and written == ["482913"]
+    assert service.status["last_result"] == "applied"
+
+
+async def test_unknown_clipboard_source_is_rejected(tmp_path):
+    settings = make_settings(tmp_path, clipboard_allow_sensitive=True)
+    service = ClipboardService(settings, backend=ClipboardBackend(["true"], ["true"], "test"))
+    digest = hashlib.sha256(b"hello").hexdigest()
+    with pytest.raises(ProtocolError):
+        await service.on_set(object(), {"kind": "text", "data": "hello", "digest": digest,
+                                       "source": "shell"})
+
+
 async def test_transfer_rejects_oversized_offer(tmp_path):
     settings = make_settings(tmp_path)
     service = TransferService(settings)
