@@ -726,3 +726,12 @@ Not implemented / blocked (no fake UI): two-way folder sync (manifest/SAF/confli
 `sync.folders` not advertised), calls/SMS/contacts, second screen, webcam/mic, Universal Control,
 Bluetooth audio/Wi-Fi Direct/Quick Share, desktop NetworkManager hotspot adapter, and the full ML Kit
 document scanner. Each has a concrete route and reason in `docs/feature-matrix.md`.
+
+Module commits on `Grok` (no push, tag or release):
+
+- `a2ec5fe` — discovery and session D-Bus correctness.
+- `c40141e` — multi-session DeX supervision and child-process cleanup.
+- `6440ebb` — image clipboard, camera/photo handoff, photo picker, OTP, media clear and docs.
+
+The working tree was clean after these commits except for this status bookkeeping. `main`,
+`v0.1.0-test.7` and every prior release remain untouched.

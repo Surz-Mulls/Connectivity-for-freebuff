@@ -1,13 +1,13 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-08T03:50:00Z",
+  "updated": "2026-12-08T04:00:00Z",
   "project": "Connectivity for FreeBuff",
   "stage": "pre-release-published",
   "module": "Master-correction Phase 3: image clipboard, camera/photo handoff, OTP, media clear, DeX hardening, discovery/D-Bus correctness",
-  "state": "Branch Grok has an uncommitted integrated candidate on top of be9a0ca. Implemented this pass: opt-in image clipboard with strict PNG/JPEG/WebP validation and authenticated chunked transfer; desktop-triggered photo/basic scan consent and return transfer; Android system photo picker; verification-code handoff with a narrow classifier and daemon-side opt-in/auto-clear; explicit media.clear; multi-session DeX supervision with timeout kill/reap; IPv4/IPv6 local-interface discovery without an internet route; and D-Bus name-acquisition checking. Tests: 201 daemon tests and 57 Android JVM tests passed, Android assembleDebug passed. No phone, session bus, Qt or Hyprland runtime was available. Folder sync, calls/SMS/contacts, second screen, webcam/mic, Universal Control, Bluetooth/Wi-Fi Direct/Quick Share and desktop NetworkManager hotspot assistance remain not implemented or blocked with exact reasons. Nothing was pushed, committed or released in this pass yet.",
+  "state": "Branch Grok has three module commits on top of be9a0ca (a2ec5fe, c40141e, 6440ebb). Implemented this pass: opt-in image clipboard with strict PNG/JPEG/WebP validation and authenticated chunked transfer; desktop-triggered photo/basic scan consent and return transfer; Android system photo picker; verification-code handoff with a narrow classifier and daemon-side opt-in/auto-clear; explicit media.clear; multi-session DeX supervision with timeout kill/reap; IPv4/IPv6 local-interface discovery without an internet route; and D-Bus name-acquisition checking. Tests: 201 daemon tests and 57 Android JVM tests passed, Android assembleDebug passed. No phone, session bus, Qt or Hyprland runtime was available. Folder sync, calls/SMS/contacts, second screen, webcam/mic, Universal Control, Bluetooth/Wi-Fi Direct/Quick Share and desktop NetworkManager hotspot assistance remain not implemented or blocked with exact reasons. Nothing was pushed or released; no tag or release asset was created or changed.",
   "branch": "Grok",
-  "head_commit": "670a65f8e7fae3ff6b854a8be8b67232c7fb16ef",
-  "head_commit_role": "latest code commit; the tagged release commit aef19e6 contains the docs, release notes and this status record",
+  "head_commit": "6440ebb163e2e65b4dc8d637449223f720e60e45",
+  "head_commit_role": "latest module commit on Grok; docs/status follow-up commit may be newer",
   "post_test4_code_head": "511517f3f951db050b6387a7c87e1bb665544bb6",
   "tag": "v0.1.0-test.7",
   "tag_published": true,
@@ -61,7 +61,7 @@
   "corrections": "docs/RELEASE_CORRECTIONS.md",
   "user_validation": "docs/USER_VALIDATION.md",
   "tests": {
-    "python": "201 passed (.venv/bin/python -m pytest -q daemon/tests --disable-warnings) on the uncommitted candidate.",
+    "python": "201 passed (.venv/bin/python -m pytest -q daemon/tests --disable-warnings).",
     "android": "57 JVM tests, 0 failures, 0 skipped (:app:testDebugUnitTest); :app:assembleDebug BUILD SUCCESSFUL.",
     "theme": ".venv/bin/python scripts/generate-theme.py --check -> no drift.",
     "browser_extension": "scripts/tests/test_browser_extension_install.py -> pass: Chromium ID and Gecko ID manifests, Chromium allow-list unchanged, uninstall removes both.",
@@ -101,7 +101,8 @@
     "dex": "daemon/tests/test_dex.py 6 passed, including timeout child kill/reap and multi-session stop-one/stop-all against a hanging fake binary.",
     "media_clear": "daemon/tests/test_media.py: media.clear removes stale metadata and reconnect does not restore it.",
     "discovery": "test_discovery.py: loopback/no-route refusal, IPv4/IPv6-only, dual-stack, multiple interfaces and quoted IPv6 pairing.",
-    "dbus": "test_dbus.py: name conflict leaves available=false and no export."
+    "dbus": "test_dbus.py: name conflict leaves available=false and no export.",
+    "android_lint": ":app:lintDebug BUILD SUCCESSFUL; 0 errors, 14 warnings (lint-results-debug.txt)."
   },
   "published_assets": {
     "continuity-android-debug.apk": {
