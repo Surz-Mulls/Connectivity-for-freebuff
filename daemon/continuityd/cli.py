@@ -204,6 +204,19 @@ def cmd_ping(args) -> int:
     return _dispatch({"cmd": "find.ping", "fingerprint": args.fingerprint}, args.json)
 
 
+def cmd_comms(args) -> int:
+    if args.action == "dial":
+        command = {"cmd": "comms.dial", "fingerprint": args.fingerprint,
+                   "number": args.number}
+    elif args.action == "sms":
+        command = {"cmd": "comms.sms", "fingerprint": args.fingerprint,
+                   "number": args.number, "text": args.text}
+    else:
+        command = {"cmd": "comms.contacts", "fingerprint": args.fingerprint,
+                   "query": args.query}
+    return _dispatch(command, args.json)
+
+
 def cmd_media(args) -> int:
     return _dispatch({"cmd": "media.command", "fingerprint": args.fingerprint,
                       "command": args.action}, args.json)
@@ -221,6 +234,35 @@ def cmd_privacy(args) -> int:
         command["privacy_mode"] = bool(args.on)
     if args.clipboard:
         command["clipboard_direction"] = args.clipboard
+    return _dispatch(command, args.json)
+
+
+def cmd_audio(args) -> int:
+    if args.action == "route":
+        command = {"cmd": "audio.route", "sink": args.sink}
+    else:
+        command = {"cmd": "audio.status"}
+    return _dispatch(command, args.json)
+
+
+def cmd_dnd(args) -> int:
+    if args.action == "phone":
+        command = {"cmd": "dnd.phone", "fingerprint": args.fingerprint,
+                   "enabled": bool(args.on), "duration_s": args.duration}
+    elif args.action == "local":
+        command = {"cmd": "dnd.local", "enabled": bool(args.on)}
+    else:
+        command = {"cmd": "dnd.status"}
+    return _dispatch(command, args.json)
+
+
+def cmd_network(args) -> int:
+    if args.action == "activate":
+        command = {"cmd": "network.activate", "uuid": args.uuid}
+    elif args.action == "ui":
+        command = {"cmd": "network.ui"}
+    else:
+        command = {"cmd": "network.status"}
     return _dispatch(command, args.json)
 
 
@@ -370,6 +412,15 @@ def build_parser() -> argparse.ArgumentParser:
         item.add_argument("--json", action="store_true")
         item.set_defaults(func=func)
 
+    comms = sub.add_parser("comms", help="user-mediated dial, SMS and contact lookup")
+    comms.add_argument("action", choices=["dial", "sms", "contacts"])
+    comms.add_argument("fingerprint")
+    comms.add_argument("--number")
+    comms.add_argument("--text")
+    comms.add_argument("--query", default="")
+    comms.add_argument("--json", action="store_true")
+    comms.set_defaults(func=cmd_comms)
+
     media = sub.add_parser("media", help="send a media transport command to the phone")
     media.add_argument("fingerprint")
     media.add_argument("action", choices=["play", "pause", "play_pause", "next",
@@ -388,6 +439,28 @@ def build_parser() -> argparse.ArgumentParser:
     privacy.add_argument("--clipboard", choices=["off", "to_phone", "to_desktop", "both"])
     privacy.add_argument("--json", action="store_true")
     privacy.set_defaults(func=cmd_privacy)
+
+    audio = sub.add_parser("audio", help="Bluetooth output route (separate from phone mic)")
+    audio.add_argument("action", choices=["status", "route"])
+    audio.add_argument("--sink", help="sink name shown by `audio status`")
+    audio.add_argument("--json", action="store_true")
+    audio.set_defaults(func=cmd_audio)
+
+    dnd = sub.add_parser("dnd", help="local and phone Do Not Disturb coordination")
+    dnd.add_argument("action", choices=["status", "local", "phone"])
+    dnd.add_argument("--on", action="store_true")
+    dnd.add_argument("--off", action="store_true", help="explicitly turn DND off")
+    dnd.add_argument("--fingerprint")
+    dnd.add_argument("--duration", type=int, default=0,
+                     help="phone auto-restore seconds; 0 leaves it until changed")
+    dnd.add_argument("--json", action="store_true")
+    dnd.set_defaults(func=cmd_dnd)
+
+    network = sub.add_parser("network", help="NetworkManager profiles and USB-tether status")
+    network.add_argument("action", choices=["status", "activate", "ui"])
+    network.add_argument("--uuid", help="saved Wi-Fi profile UUID to activate explicitly")
+    network.add_argument("--json", action="store_true")
+    network.set_defaults(func=cmd_network)
 
     dex = sub.add_parser("dex", help="DeX workspace")
     dex.add_argument("action", choices=["probe", "start", "stop", "stop-all", "status"])

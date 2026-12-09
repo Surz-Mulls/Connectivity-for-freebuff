@@ -265,6 +265,8 @@ ApplicationWindow {
             TabButton { text: "Transfers" }
             TabButton { text: "Activity" }
             TabButton { text: "DeX Workspace" }
+            TabButton { text: "Phone" }
+            TabButton { text: "Network" }
             TabButton { text: "Privacy" }
             TabButton { text: "Diagnostics" }
         }
@@ -282,6 +284,10 @@ ApplicationWindow {
             ActivityPage { status: root.status; onCommand: root.command }
             // ---------------------------------------------------------------- DeX
             DexPage { status: root.status; onCommand: root.command }
+            // ---------------------------------------------------------------- Phone
+            PhonePage { status: root.status; onCommand: root.command }
+            // ---------------------------------------------------------------- Network
+            NetworkPage { status: root.status; onCommand: root.command }
             // ---------------------------------------------------------------- Privacy
             PrivacyPage { status: root.status; onCommand: root.command }
             // ---------------------------------------------------------------- Diagnostics

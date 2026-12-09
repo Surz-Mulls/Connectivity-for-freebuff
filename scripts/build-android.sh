@@ -21,14 +21,14 @@ printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
 mkdir -p dist artifacts/android artifacts/logs
 
 echo "== unit tests"
-(cd android && ./gradlew :app:testDebugUnitTest --no-daemon --console=plain)
+(cd android && bash ../scripts/gradle-retry.sh ../artifacts/logs/android-unit-tests.log ./gradlew :app:testDebugUnitTest --no-daemon --console=plain)
 
 echo "== lint (report only, non-fatal)"
-(cd android && ./gradlew :app:lintDebug --no-daemon --console=plain) || \
+(cd android && bash ../scripts/gradle-retry.sh ../artifacts/logs/android-lint.log ./gradlew :app:lintDebug --no-daemon --console=plain) || \
   echo "WARN: lint reported findings, see android/app/build/reports/lint-results-debug.html"
 
 echo "== assembleDebug"
-(cd android && ./gradlew :app:assembleDebug --no-daemon --console=plain)
+(cd android && bash ../scripts/gradle-retry.sh ../artifacts/logs/android-assemble.log ./gradlew :app:assembleDebug --no-daemon --console=plain)
 
 APK="$ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
 [ -s "$APK" ] || { echo "FATAL: missing $APK" >&2; exit 1; }

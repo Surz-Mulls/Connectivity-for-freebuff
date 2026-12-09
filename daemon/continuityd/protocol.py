@@ -56,6 +56,10 @@ class Msg:
     CAMERA_RESULT = "camera.result"
     DEX_PROBE = "dex.probe"
     DEX_SESSION = "dex.session"
+    PHONE_DIAL = "phone.dial"
+    PHONE_SMS = "phone.sms"
+    PHONE_CONTACTS = "phone.contacts"
+    DND_SET = "dnd.set"
     ERROR = "error"
     BYE = "bye"
 
@@ -91,6 +95,7 @@ CAPABILITIES = frozenset({
     "media.state", "media.control", "handoff.send", "handoff.open", "camera.capture",
     "find.ring", "find.ping", "status.battery", "sync.folders", "screen.mirror",
     "dex.session", "phone.contacts", "phone.dial", "sms.read", "sms.send",
+    "dnd.control", "dnd.state",
 })
 
 ERROR_CODES = frozenset({
@@ -127,6 +132,10 @@ REQUIRED_BODY: dict[str, tuple[str, ...]] = {
     Msg.CAMERA_REQUEST: ("request_id", "mode"),
     Msg.CAMERA_RESULT: ("request_id", "ok"),
     Msg.DEX_SESSION: ("action",),
+    Msg.PHONE_DIAL: ("number",),
+    Msg.PHONE_SMS: ("number", "text"),
+    Msg.PHONE_CONTACTS: ("query",),
+    Msg.DND_SET: ("enabled",),
     Msg.ERROR: ("code", "message"),
 }
 

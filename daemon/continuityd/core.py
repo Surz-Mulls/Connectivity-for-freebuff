@@ -18,11 +18,14 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .audio import BluetoothAudio
 from .clipboard import ClipboardService
+from .comms import CommsService
 from .dbus_service import DaemonDBus
 from .config import PAUSABLE_FEATURES, Settings, runtime_dir
 from .dex import DexError, DexService
 from .diagnostics import DiagnosticsRunner, export as export_report
+from .dnd import LocalDnd, RemoteDnd
 from .discovery import (
     DISCOVERY_ACTIVE_INTERVAL,
     DISCOVERY_IDLE_INTERVAL,
@@ -33,6 +36,7 @@ from .history import ActivityStore
 from .identity import Identity
 from .media import normalize_command as normalize_media_command
 from .media import normalize_state as normalize_media_state
+from .network import NetworkAssistant
 from .notifications import NotificationService
 from .protocol import Msg, ProtocolError, now_iso, sanitize_filename, validate_url
 from .session import Peer, Session, SessionError, advertised_capabilities, start_server
@@ -185,6 +189,13 @@ class DeviceManager:
         self.transfers = TransferService(settings, self.emit, approver=self._approve_transfer)
         self.transfers.image_sink = self.clipboard.accept_image_bytes
         self.dex = DexService(settings, self.emit)
+        self.comms = CommsService()
+        self.local_dnd = LocalDnd()
+        self.remote_dnd = RemoteDnd()
+        self.audio = BluetoothAudio()
+        # Local, metadata-only NetworkManager/USB-tether checks. No protocol capability is
+        # advertised for this: the phone side only opens its own OEM settings screen.
+        self.network = NetworkAssistant()
         self.discovery = Discovery(identity, settings, self.emit,
                                    on_results=self.on_discovered_peers,
                                    interval_for=self.discovery_interval)
@@ -243,6 +254,11 @@ class DeviceManager:
             log.warning("could not persist settings: %s", exc)
         await self.discovery.start(self.port)
         await self.dbus.start()
+        for refresh in (self.network.refresh, self.local_dnd.refresh, self.audio.refresh):
+            try:
+                await refresh()
+            except Exception as exc:  # noqa: BLE001 - optional desktop tools are not fatal
+                log.debug("startup probe failed: %s", exc)
         self.emit("daemon.started", {"port": self.port, "fingerprint": self.identity.fingerprint})
 
     async def stop(self) -> None:
@@ -775,6 +791,34 @@ class DeviceManager:
                                                             {"duration_s": duration})
         return reply["body"]
 
+    async def dial_phone(self, fingerprint: str, number: object) -> dict:
+        """Open the phone dialer with a validated number; this desktop never places a call."""
+        if not self.settings.feature_allowed("comms"):
+            raise SessionError("privacy.blocked", "call/SMS handoff is paused")
+        return await self.comms.dial(self.session_for(fingerprint), number)
+
+    async def compose_sms(self, fingerprint: str, number: object, text: object) -> dict:
+        """Open the phone SMS composer; the system app sends only after the user confirms."""
+        if not self.settings.feature_allowed("comms"):
+            raise SessionError("privacy.blocked", "call/SMS handoff is paused")
+        return await self.comms.compose_sms(self.session_for(fingerprint), number, text)
+
+    async def lookup_contacts(self, fingerprint: str, query: object) -> dict:
+        """Bounded, explicit contact lookup; the phone decides from its permission state."""
+        if not self.settings.feature_allowed("comms"):
+            raise SessionError("privacy.blocked", "contact lookup is paused")
+        return await self.comms.contacts(self.session_for(fingerprint), query)
+
+    async def set_phone_dnd(self, fingerprint: str, enabled: object,
+                            duration_s: object = 0) -> dict:
+        """Ask the phone to change its own DND state; the phone keeps the restore timer."""
+        if not isinstance(enabled, bool):
+            raise ProtocolError("protocol.json", "enabled must be a boolean")
+        duration = 0 if duration_s is None else duration_s
+        if isinstance(duration, bool) or not isinstance(duration, int):
+            raise ProtocolError("protocol.json", "duration_s must be an integer")
+        return await self.remote_dnd.set_phone(self.session_for(fingerprint), enabled, duration)
+
     async def media_command(self, fingerprint: str, command: object) -> dict:
         """Send one allowlisted transport command to a paired phone."""
         if not self.settings.media_enabled or not self.settings.feature_allowed("media"):
@@ -920,6 +964,9 @@ class DeviceManager:
             "activity": self.activity.snapshot(),
             "notifications": self.notifications.snapshot(),
             "dex": self.dex.status(),
+            "network": self.network.cached(),
+            "dnd": self.local_dnd.cached(),
+            "audio": self.audio.cached(),
             "metrics": dict(self.metrics),
             "pairing": {"pending": [
                 {"fingerprint": fingerprint,

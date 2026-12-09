@@ -30,6 +30,7 @@ CHECK_IDS = [
     "trust.store", "transport.tls", "ipc.socket", "discovery.available", "clipboard.backend",
     "notify.bridge", "dex.tools", "android.app", "quickshell.detect", "dolphin.detect",
     "security.listeners", "security.identity", "deps.scrcpy", "android.privileged",
+    "network.manager",
 ]
 
 
@@ -124,6 +125,7 @@ class DiagnosticsRunner:
             self._identity, self._trust, self._tls, self._ipc, self._discovery,
             self._clipboard, self._notify, self._dex, self._android,
             self._quickshell, self._dolphin, self._listeners, self._privileged,
+            self._network,
         ):
             try:
                 result = check()
@@ -270,6 +272,21 @@ class DiagnosticsRunner:
         return CheckResult("security.listeners", "Network listeners", "pass",
                            f"1 TLS listener on 0.0.0.0:{port} (LAN only, pin-required)",
                            "Keep the port closed on untrusted networks.")
+
+    def _network(self) -> CheckResult:
+        from .network import NetworkAssistant
+
+        nmcli = shutil.which("nmcli")
+        assistant = NetworkAssistant(which=shutil.which)
+        tether = assistant._tether_interfaces()
+        detail = (f"nmcli={'present' if nmcli else 'missing'}; "
+                  f"usb-network-functions={len(tether)}")
+        status = "pass" if nmcli else "warn"
+        remediation = "" if nmcli else (
+            "Install NetworkManager tools to list saved profiles; the native network UI still "
+            "works and this adapter never reads stored secrets.")
+        return CheckResult("network.manager", "NetworkManager / USB tether", status, detail,
+                           remediation)
 
     def _privileged(self) -> CheckResult:
         return CheckResult("android.privileged", "Optional privileged integrations",

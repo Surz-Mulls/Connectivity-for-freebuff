@@ -7,6 +7,10 @@ Item {
     property var status: ({})
     signal command(string name, var payload, var done)
     property var privacy: status.privacy || ({})
+    property var dnd: status.dnd || ({})
+    property var devices: status.devices || []
+    property string dndFingerprint: ""
+    property string dndResult: ""
 
     ColumnLayout {
         anchors.fill: parent
@@ -59,6 +63,78 @@ Item {
             font.pixelSize: Theme.fontcaption
             text: "Sensitive notifications on Android 15 are redacted unless you explicitly grant "
                   + "RECEIVE_SENSITIVE_NOTIFICATIONS. This app never runs that command for you."
+        }
+
+        Text {
+            text: "Do Not Disturb"
+            color: Theme.text
+            font.pixelSize: Theme.fontbody
+        }
+        CheckBox {
+            text: "Local desktop DND (dunst adapter)"
+            enabled: !!page.dnd.available
+            checked: page.dnd.available && !!page.dnd.active
+            onToggled: page.command("dnd.local", { enabled: checked }, function (result) {
+                page.dndResult = "Local DND is now " + (result.active ? "on" : "off") + "."
+            })
+        }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: page.dnd.available ? Theme.overlay0 : Theme.warn
+            font.pixelSize: Theme.fontcaption
+            text: page.dnd.available
+                ? "Backend: " + page.dnd.backend
+                : (page.dnd.manual_hint || "No supported local notification daemon detected.")
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: "Phone"; color: Theme.text }
+            ComboBox {
+                Layout.fillWidth: true
+                model: page.devices
+                textRole: "name"
+                onActivated: page.dndFingerprint =
+                    (page.devices[index] || {}).fingerprint || ""
+            }
+            Button {
+                text: "DND on 30 min"
+                enabled: page.dndFingerprint !== ""
+                onClicked: page.command("dnd.phone",
+                    { fingerprint: page.dndFingerprint, enabled: true, duration_s: 1800 },
+                    function (result) {
+                        page.dndResult = result.ok
+                            ? "The phone applied its own DND for 30 minutes."
+                            : "The phone refused the DND request."
+                    })
+            }
+            Button {
+                text: "DND off"
+                enabled: page.dndFingerprint !== ""
+                onClicked: page.command("dnd.phone",
+                    { fingerprint: page.dndFingerprint, enabled: false, duration_s: 0 },
+                    function (result) {
+                        page.dndResult = result.ok
+                            ? "The phone turned its DND off."
+                            : "The phone refused the DND request."
+                    })
+            }
+        }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Theme.overlay0
+            font.pixelSize: Theme.fontcaption
+            text: "The phone must allow remote DND and grant notification-policy access. The phone "
+                  + "owns the restore timer; the desktop cannot override it."
+        }
+        Text {
+            visible: page.dndResult !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Theme.subtext
+            font.pixelSize: Theme.fontcaption
+            text: page.dndResult
         }
         Item { Layout.fillHeight: true }
     }

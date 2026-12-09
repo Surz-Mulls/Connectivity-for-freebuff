@@ -38,12 +38,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # One cache implementation only: do not stack this with actions/cache or a committed
+          # GRADLE_USER_HOME cache. 'basic' keeps the cache keyed on the wrapper and build files.
+          cache-provider: basic
       - name: Unit tests (JVM)
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+        run: bash ../scripts/gradle-retry.sh ../artifacts/logs/android-unit-tests.log ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew :app:assembleDebug --no-daemon --console=plain
+        run: bash ../scripts/gradle-retry.sh ../artifacts/logs/android-assemble.log ./gradlew :app:assembleDebug --no-daemon --console=plain
       - name: Rename and checksum
         run: |
           mkdir -p dist
@@ -100,6 +105,8 @@ jobs:
           test -f integrations/dolphin/continuity-send.desktop
       - name: Browser extension installer test (no browser)
         run: python3 scripts/tests/test_browser_extension_install.py
+      - name: Gradle retry classifier fixture
+        run: bash scripts/tests/test_gradle_retry.sh
       - name: Release tooling syntax
         run: |
           python3 -m py_compile \

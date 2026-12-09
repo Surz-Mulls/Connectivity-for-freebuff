@@ -361,7 +361,8 @@ class ContinuitySession(
         .put("platform", "android")
         .put("app_version", "0.1.0")
         .put("proto", Protocol.VERSION)
-        .put("caps", JSONArray(Protocol.Caps.androidFor(store.clipboardImages)))
+        .put("caps", JSONArray(Protocol.Caps.androidFor(
+            store.clipboardImages, store.contactsGranted, store.dndControlAdvertised())))
 
     private fun nonce(): ByteArray = ByteArray(32).also { SecureRandom().nextBytes(it) }
 

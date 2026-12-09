@@ -1,10 +1,12 @@
 package dev.continuity.app.core
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.pm.PackageManager
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -19,6 +21,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.provider.ContactsContract
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import dev.continuity.app.MainActivity
@@ -81,6 +84,8 @@ class ContinuityService : Service() {
     @Volatile private var lastClipboardDigest = ""
     /** Whether the connected desktop currently holds a media snapshot from this phone. */
     @Volatile private var mediaPublished = false
+    private val dndHandler = Handler(Looper.getMainLooper())
+    private var dndRestore: Runnable? = null
     private val receiveDir by lazy { File(getExternalFilesDir(null), "received").apply { mkdirs() } }
     private val clipboardImageDir by lazy { File(cacheDir, "clipboard-images").apply { mkdirs() } }
     @Volatile private var clipboardImageFile: File? = null
@@ -169,6 +174,8 @@ class ContinuityService : Service() {
         fileDecision.values.forEach { it.deferred.complete(false) }
         fileDecision.clear()
         acceptJob?.cancel()
+        dndRestore?.let(dndHandler::removeCallbacks)
+        dndRestore = null
         runCatching { serverSocket?.close() }
         sessions.forEach { it.stop() }
         sessions.clear()
@@ -434,6 +441,94 @@ class ContinuityService : Service() {
                                else NotificationRelay.reply(
                     key, actionId, body.optString("reply_text", ""))
                     JSONObject().put("ok", done)
+                }
+            }
+            Protocol.Msg.PHONE_DIAL -> {
+                val number = CommsPolicy.normalizeNumber(body.optString("number"))
+                when {
+                    number == null -> {
+                        session.sendError("protocol.json", "invalid phone number")
+                        null
+                    }
+                    store.privacyMode -> {
+                        session.sendError("privacy.blocked", "call/SMS handoff is disabled")
+                        null
+                    }
+                    else -> {
+                        // ACTION_DIAL only pre-fills the system dialer; this app never requests
+                        // CALL_PHONE and never places a call itself.
+                        val intent = Intent(Intent.ACTION_DIAL,
+                            Uri.parse(CommsPolicy.telUri(number)))
+                        val delivered = deliverComms(intent, "Open dialer",
+                            "A paired computer asked to show a number in your dialer.")
+                        AppState.note("dialer handoff delivered: $delivered")
+                        JSONObject().put("ok", true).put("delivered", delivered)
+                    }
+                }
+            }
+            Protocol.Msg.PHONE_SMS -> {
+                val number = CommsPolicy.normalizeNumber(body.optString("number"))
+                val text = CommsPolicy.normalizeText(body.optString("text"))
+                when {
+                    number == null || text == null -> {
+                        session.sendError("protocol.json", "invalid SMS number or text")
+                        null
+                    }
+                    store.privacyMode -> {
+                        session.sendError("privacy.blocked", "call/SMS handoff is disabled")
+                        null
+                    }
+                    else -> {
+                        // Compose only. The user and the messaging app decide whether to send;
+                        // there is no SEND_SMS permission and no silent send path.
+                        val intent = Intent(Intent.ACTION_SENDTO,
+                            Uri.parse(CommsPolicy.smsUri(number)))
+                            .putExtra("sms_body", text)
+                        val delivered = deliverComms(intent, "Compose message",
+                            "A paired computer prepared a message. Tap to open your messaging app.")
+                        JSONObject().put("ok", true).put("delivered", delivered)
+                    }
+                }
+            }
+            Protocol.Msg.PHONE_CONTACTS -> {
+                val query = body.optString("query", "").trim()
+                when {
+                    query.length > 64 -> {
+                        session.sendError("protocol.json", "contact query is too long")
+                        null
+                    }
+                    checkSelfPermission(Manifest.permission.READ_CONTACTS) !=
+                        PackageManager.PERMISSION_GRANTED -> {
+                        session.sendError("capability.denied",
+                            "READ_CONTACTS is not granted on this phone")
+                        null
+                    }
+                    else -> JSONObject().put("results", lookupContacts(query)).put("ok", true)
+                }
+            }
+            Protocol.Msg.DND_SET -> {
+                val enabled = body.opt("enabled")
+                val duration = body.optInt("duration_s", 0)
+                when {
+                    enabled !is Boolean -> {
+                        session.sendError("protocol.json", "DND state must be a boolean")
+                        null
+                    }
+                    duration !in 0..86_400 -> {
+                        session.sendError("protocol.json", "invalid DND duration")
+                        null
+                    }
+                    !store.dndRemoteEnabled -> {
+                        session.sendError("capability.denied",
+                            "remote DND is disabled in the phone settings")
+                        null
+                    }
+                    !store.dndAccessGranted() -> {
+                        session.sendError("capability.denied",
+                            "notification policy access is not granted")
+                        null
+                    }
+                    else -> applyDnd(enabled, duration)
                 }
             }
             Protocol.Msg.MEDIA_COMMAND -> {
@@ -1271,6 +1366,57 @@ class ContinuityService : Service() {
             seconds.coerceIn(1, 30) * 1000L)
     }
 
+    /**
+     * Deliver a user-visible handoff. Android 10+ blocks a background activity start, so when the
+     * app is not visible this posts a notification whose PendingIntent opens the same intent after
+     * an explicit tap. Nothing is placed or sent from here.
+     */
+    private fun deliverComms(intent: Intent, title: String, message: String): String {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (AppState.activityVisible) {
+            val opened = runCatching { startActivity(intent) }.isSuccess
+            if (opened) return "opened"
+        }
+        val pending = PendingIntent.getActivity(this, 0, intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_phone_call)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .notify(COMMS_NOTIFICATION_ID, notification)
+        return "notification"
+    }
+
+    /** Bounded lookup: at most ten name/number pairs, no full address book leaves the phone. */
+    private fun lookupContacts(query: String): JSONArray {
+        val results = JSONArray()
+        val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                                 ContactsContract.CommonDataKinds.Phone.NUMBER)
+        val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
+        runCatching {
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                projection, selection, arrayOf("%${query}%"),
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
+            )?.use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                val numberIndex = cursor.getColumnIndexOrThrow(
+                    ContactsContract.CommonDataKinds.Phone.NUMBER)
+                while (cursor.moveToNext() && results.length() < 10) {
+                    val name = cursor.getString(nameIndex) ?: continue
+                    val number = CommsPolicy.normalizeNumber(cursor.getString(numberIndex)) ?: continue
+                    results.put(JSONObject().put("name", name.take(120)).put("number", number))
+                }
+            }
+        }
+        return results
+    }
+
     private fun openHandoffNotification(url: String, title: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pending = PendingIntent.getActivity(this, url.hashCode(), intent,
@@ -1284,6 +1430,33 @@ class ContinuityService : Service() {
             .build()
         (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
             .notify(url.hashCode(), notification)
+    }
+
+    /**
+     * Apply DND only through the platform policy API. The phone keeps the timer and restores the
+     * exact previous filter. A zero duration leaves the state until the user or desktop changes it.
+     */
+    private fun applyDnd(enabled: Boolean, durationSeconds: Int): JSONObject {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        dndRestore?.let(dndHandler::removeCallbacks)
+        dndRestore = null
+        val previous = manager.currentInterruptionFilter
+        val target = if (enabled) NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                     else NotificationManager.INTERRUPTION_FILTER_ALL
+        manager.setInterruptionFilter(target)
+        if (enabled && durationSeconds > 0) {
+            val restore = Runnable {
+                runCatching { manager.setInterruptionFilter(previous) }
+                dndRestore = null
+            }
+            dndRestore = restore
+            dndHandler.postDelayed(restore, durationSeconds * 1000L)
+        }
+        AppState.note(if (enabled) "phone DND enabled by paired desktop"
+                      else "phone DND disabled by paired desktop")
+        return JSONObject().put("ok", true).put("enabled", enabled)
+            .put("filter", target).put("previous", previous)
+            .put("restore_in_s", durationSeconds)
     }
 
     /** Measured, not asserted: the network type and foreground state come from the platform. */
@@ -1357,6 +1530,7 @@ class ContinuityService : Service() {
     companion object {
         const val CHANNEL_ID = "connection"
         const val NOTIFICATION_ID = 1001
+        const val COMMS_NOTIFICATION_ID = 1002
         const val ACTION_CONNECT = "dev.continuity.app.CONNECT"
         const val ACTION_PUSH_CLIPBOARD = "dev.continuity.app.PUSH_CLIPBOARD"
         const val ACTION_RING_DESKTOP = "dev.continuity.app.RING_DESKTOP"

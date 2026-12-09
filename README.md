@@ -142,11 +142,15 @@ if one appears. It bundles CPython 3.12 and PySide6/Qt 6.
 * Media metadata/control and the local activity shelf are **implemented but unverified on a
   device**: the daemon validates/routes them and the Android app reads the real active
   `MediaSession`, but no phone was available here.
-* Camera photo/scan handoff, OTP code handoff, the system photo picker and an image clipboard are
-  implemented and compile-tested; they still need the Mi 12 for live acceptance. Folder sync,
-  call/SMS bridging, second-screen output, webcam/mic, Quick Share and Universal Control remain
-  **not implemented or blocked** with explicit reasons in `docs/feature-matrix.md`; none is a fake
-  control.
+* Camera photo/scan handoff, OTP code handoff, the system photo picker, an image clipboard, the
+  phone dialer/SMS-composer handoff with bounded contact lookup, and remote phone DND are
+  implemented and compile-tested; they still need the Mi 12 for live acceptance. The desktop
+  NetworkManager/USB-tether assistant and the Bluetooth output-route adapter are tested against
+  fake CLIs here; live NetworkManager, USB tether and PipeWire/BlueZ remain unverified.
+* Folder sync, the recent-photo shelf, second-screen output, webcam/mic, Universal Control,
+  Wi-Fi Direct, Quick Share, drawing-tablet input, presenter mode, proximity and local notes
+  remain **not implemented or blocked** with explicit reasons in `docs/feature-matrix.md` and
+  `FEATURE_CAMPAIGN.md`; none is a fake control.
 * KDE Connect's remote-input failure (`§0.4` of the prompt) could not be reproduced here; the
   evidence-collection procedure is in `docs/baseline-remote-input.md` and is marked blocked.
 

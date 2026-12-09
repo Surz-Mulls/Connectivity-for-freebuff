@@ -273,6 +273,18 @@ class IPCServer:
     async def _cmd_find_ping(self, command: dict) -> dict:
         return await self.manager.ping_device(str(command.get("fingerprint", "")))
 
+    async def _cmd_comms_dial(self, command: dict) -> dict:
+        return await self.manager.dial_phone(str(command.get("fingerprint", "")),
+                                             command.get("number"))
+
+    async def _cmd_comms_sms(self, command: dict) -> dict:
+        return await self.manager.compose_sms(str(command.get("fingerprint", "")),
+                                              command.get("number"), command.get("text"))
+
+    async def _cmd_comms_contacts(self, command: dict) -> dict:
+        return await self.manager.lookup_contacts(str(command.get("fingerprint", "")),
+                                                  command.get("query", ""))
+
     async def _cmd_media_command(self, command: dict) -> dict:
         return await self.manager.media_command(str(command.get("fingerprint", "")),
                                                 command.get("command"))
@@ -310,6 +322,35 @@ class IPCServer:
         self.manager.settings.save()
         self.manager.bus.emit("settings.changed", self.manager.settings.public())
         return self.manager.settings.public()
+
+    async def _cmd_dnd_status(self, command: dict) -> dict:
+        return await self.manager.local_dnd.refresh()
+
+    async def _cmd_dnd_local(self, command: dict) -> dict:
+        enabled = command.get("enabled")
+        if not isinstance(enabled, bool):
+            raise ProtocolError("protocol.json", "enabled must be a boolean")
+        return await self.manager.local_dnd.set_local(enabled)
+
+    async def _cmd_dnd_phone(self, command: dict) -> dict:
+        return await self.manager.set_phone_dnd(
+            str(command.get("fingerprint", "")),
+            command.get("enabled"), command.get("duration_s", 0))
+
+    async def _cmd_audio_status(self, command: dict) -> dict:
+        return await self.manager.audio.refresh()
+
+    async def _cmd_audio_route(self, command: dict) -> dict:
+        return await self.manager.audio.set_default_sink(str(command.get("sink", "")))
+
+    async def _cmd_network_status(self, command: dict) -> dict:
+        return await self.manager.network.refresh()
+
+    async def _cmd_network_activate(self, command: dict) -> dict:
+        return await self.manager.network.activate(str(command.get("uuid", "")))
+
+    async def _cmd_network_ui(self, command: dict) -> dict:
+        return self.manager.network.open_ui_hint()
 
     async def _cmd_diagnostics_run(self, command: dict) -> dict:
         return self.manager.run_diagnostics()

@@ -77,6 +77,16 @@ XDG paths; `api_config` is the only safe way to hand the UI the daemon port/toke
 * `find.ring` → `{ok: true}`; `find.ping` → `{ok: true, rtt_ms}`.
 * `media.command` → `{ok: true, command}`; the command is restricted to `play`, `pause`,
   `play_pause`, `next`, `previous`, `stop` before anything is sent.
+* `comms.dial` / `comms.sms` → the phone's `{ok, delivered}`. `delivered: notification` means the
+  phone was not visible and posted a tap-to-open notification; it did not place a call or send.
+  `comms.contacts` → `{ok, results}` with at most ten name/number pairs.
+* `dnd.status` → `{backend, available, active, manual_hint}`. `dnd.local` changes only a detected
+  dunst daemon. `dnd.phone` → `{ok, enabled, filter, previous, restore_in_s}`; the phone owns the
+  timer.
+* `network.status` → `{manager, profiles, usb_tether, default_route}` with profile names/UUIDs only,
+  never stored Wi-Fi secrets. `network.activate` requires a listed saved Wi-Fi UUID.
+* `audio.status` → `{bluetooth, devices, sinks, default_sink}`; `audio.route` accepts only a listed
+  sink name. This is output audio, not a microphone.
 * `history.list` → activity rows; `history.clear` → `{cleared: n}`.
 * `privacy.set` → the privacy sub-object of the state document.
 * `dex.probe` → probe report incl. `capabilities` (booleans are conditioned on actual flags,

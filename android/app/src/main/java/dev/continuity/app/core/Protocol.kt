@@ -54,6 +54,10 @@ object Protocol {
         const val CAMERA_RESULT = "camera.result"
         const val DEX_PROBE = "dex.probe"
         const val DEX_SESSION = "dex.session"
+        const val PHONE_DIAL = "phone.dial"
+        const val PHONE_SMS = "phone.sms"
+        const val PHONE_CONTACTS = "phone.contacts"
+        const val DND_SET = "dnd.set"
         const val ERROR = "error"
         const val BYE = "bye"
     }
@@ -75,18 +79,31 @@ object Protocol {
         const val FIND_RING = "find.ring"
         const val FIND_PING = "find.ping"
         const val STATUS_BATTERY = "status.battery"
+        const val PHONE_DIAL = "phone.dial"
+        const val SMS_SEND = "sms.send"
+        const val PHONE_CONTACTS = "phone.contacts"
+        const val DND_CONTROL = "dnd.control"
 
         val androidDefault = listOf(
             CLIPBOARD_READ, CLIPBOARD_WRITE, FILES_SEND, FILES_RECEIVE,
             NOTIFICATIONS_MIRROR, NOTIFICATIONS_REPLY, NOTIFICATIONS_DISMISS,
             MEDIA_STATE, MEDIA_CONTROL,
             HANDOFF_OPEN, HANDOFF_SEND, FIND_RING, FIND_PING, STATUS_BATTERY,
-            CAMERA_CAPTURE
+            CAMERA_CAPTURE, PHONE_DIAL, SMS_SEND
         )
 
-        /** Only advertise image clipboard when the user enabled its real handler. */
-        fun androidFor(clipboardImages: Boolean): List<String> =
-            if (clipboardImages) androidDefault + CLIPBOARD_IMAGES else androidDefault
+        /**
+         * Only advertise a capability when its real handler exists and its permission state
+         * allows it. Dial and SMS-compose handlers are always present; contact lookup appears
+         * only after the user grants READ_CONTACTS.
+         */
+        fun androidFor(clipboardImages: Boolean, contactsGranted: Boolean = false,
+                       dndControl: Boolean = false): List<String> {
+            var base = if (clipboardImages) androidDefault + CLIPBOARD_IMAGES else androidDefault
+            if (contactsGranted) base = base + PHONE_CONTACTS
+            if (dndControl) base = base + DND_CONTROL
+            return base
+        }
     }
 
     fun make(type: String, body: JSONObject = JSONObject()): JSONObject =

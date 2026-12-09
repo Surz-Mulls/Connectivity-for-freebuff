@@ -1,5 +1,6 @@
 package dev.continuity.app
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -183,13 +184,22 @@ fun ContinuityScreen(store: Store) {
     val pairing by AppState.pairing.collectAsStateWithLifecycle()
     val log by AppState.log.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Connection", "Share", "Privacy", "Diagnostics")
+    val tabs = listOf("Connection", "Share", "Phone", "Privacy", "Diagnostics")
     val pendingShares by AppState.pendingShares.collectAsStateWithLifecycle()
     val pendingPair by AppState.pendingPair.collectAsStateWithLifecycle()
     val pendingCamera by AppState.pendingCamera.collectAsStateWithLifecycle()
     val transfer by AppState.transfer.collectAsStateWithLifecycle()
     var cameraUri by remember { mutableStateOf<Uri?>(null) }
     var cameraFile by remember { mutableStateOf<File?>(null) }
+    var contactsGranted by remember { mutableStateOf(store.contactsGranted) }
+    val contactsPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        store.refreshContactsPermission()
+        contactsGranted = store.contactsGranted
+        AppState.note(if (granted) "contacts permission granted; reconnect so the desktop can " +
+            "see phone.contacts" else "contacts permission denied")
+    }
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -310,10 +320,51 @@ fun ContinuityScreen(store: Store) {
                         activity?.startService(ContinuityService.ACTION_CANCEL_TRANSFERS)
                     },
                 )
-                2 -> PrivacyTab(store)
+                2 -> PhoneTab(contactsGranted) {
+                    contactsPermission.launch(Manifest.permission.READ_CONTACTS)
+                }
+                3 -> PrivacyTab(store, onOpenDndSettings = {
+                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                })
                 else -> DiagnosticsTab(status, log)
             }
         }
+    }
+}
+
+@Composable
+private fun PhoneTab(contactsGranted: Boolean, onRequestContacts: () -> Unit) {
+    InfoCard("Calls and messages from your computer") {
+        Text(
+            "A paired desktop can ask this phone to open the system dialer with a number, or "
+                + "the SMS composer with a short message. Nothing is called or sent silently: "
+                + "you confirm in the system app.",
+            color = Theme.subtext,
+        )
+        Text(
+            "No CALL_PHONE, SEND_SMS or default-dialer/SMS role is requested. The app never "
+                + "reads your call log or message database.",
+            color = Theme.subtext,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            if (contactsGranted)
+                "Contact lookup: granted. It returns at most ten name/number pairs for the "
+                    + "exact query you type on the computer."
+            else "Contact lookup: not granted. Dial and SMS handoff still work without it.",
+            color = if (contactsGranted) Theme.ok else Theme.warn,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onRequestContacts, enabled = !contactsGranted) {
+                Text(if (contactsGranted) "Contacts allowed" else "Allow contact lookup")
+            }
+        }
+        Text(
+            "After a grant or revoke, reconnect to the computer so the advertised "
+                + "phone.contacts capability matches the real permission state.",
+            color = Theme.subtext,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -535,8 +586,11 @@ private fun ShareTab(status: JSONObject, transfer: TransferProgress?,
 }
 
 @Composable
-private fun PrivacyTab(store: Store) {
+private fun PrivacyTab(store: Store, onOpenDndSettings: () -> Unit) {
     var clipboard by remember { mutableStateOf(store.clipboardEnabled) }
+    var dndRemote by remember { mutableStateOf(store.dndRemoteEnabled) }
+    var dndCheck by remember { mutableIntStateOf(0) }
+    val dndAccess = remember(dndCheck) { store.dndAccessGranted() }
     var clipboardImages by remember { mutableStateOf(store.clipboardImages) }
     var notifications by remember { mutableStateOf(store.notificationsEnabled) }
     var sensitive by remember { mutableStateOf(store.notificationsIncludeSensitive) }
@@ -568,6 +622,24 @@ private fun PrivacyTab(store: Store) {
         }
         SwitchRow("Privacy mode (pause everything)", privacy) {
             privacy = it; store.privacyMode = it
+        }
+        SwitchRow("Allow the computer to set phone Do Not Disturb", dndRemote) {
+            dndRemote = it
+            store.dndRemoteEnabled = it
+            if (it && !store.dndAccessGranted()) onOpenDndSettings()
+        }
+        Text(
+            if (dndAccess)
+                "Do Not Disturb policy access: granted. The phone applies the change and keeps "
+                    + "the restore timer; the desktop never holds the state."
+            else "Do Not Disturb policy access: not granted. Turn it on in the system settings "
+                + "below, then re-check. Dial/SMS handoff does not need it.",
+            color = if (dndAccess) Theme.ok else Theme.warn,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onOpenDndSettings) { Text("Open DND access settings") }
+            Button(onClick = { dndCheck++ }) { Text("Re-check access") }
         }
         Text(
             "Android 15 redacts sensitive notifications unless you explicitly grant the "

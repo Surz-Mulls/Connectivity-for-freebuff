@@ -165,7 +165,36 @@ On the paired Mi 12 with the daemon and QML client running:
    and that the code never appears in `continuityctl history --json`, logs or the activity shelf.
    Repeat with a non-OTP message and with the sensitive-notification app-op absent.
 
-## 9. What to send back
+## 9. Calls/SMS, network assistant, DND and Bluetooth audio (new pass)
+
+1. **Dial handoff:** with the phone locked and the app in the background, run
+   `continuityctl comms dial <fingerprint> --number "+15550100100"`. Expected: the phone posts a
+   notification "Open dialer"; tapping it opens the system dialer with the number. No call starts.
+   Repeat with the app visible: the dialer opens directly. Try `abc123`, a 20-digit number and a
+   number with a newline; each must be refused on the desktop before anything is sent.
+2. **SMS compose:** run `continuityctl comms sms <fingerprint> --number "+15550100100" --text "test"`.
+   Expected: the SMS composer opens with the number and text; the message is not sent until you
+   tap send in the app. Deny/cancel and confirm nothing was sent.
+3. **Contacts:** grant **Contacts** in the phone Phone tab, reconnect, then run
+   `continuityctl comms contacts <fingerprint> --query "Ada"`. Expected: at most ten name/number
+   pairs. Revoke the permission, reconnect, and confirm the request is refused with
+   `capability.denied` and `phone.contacts` is no longer advertised.
+4. **Hotspot/network:** on the phone open **Open hotspot / tethering settings**; confirm the OEM
+   screen appears (or Wireless settings). On the laptop enable a saved hotspot profile yourself,
+   then run `continuityctl network status --json`: expect names/UUIDs only and no password/PSK.
+   Run `continuityctl network activate --uuid <uuid>` and confirm NetworkManager connects. Attach
+   USB tethering and confirm the interface appears under `usb_tether` without guessing a name.
+5. **DND:** install/run dunst; `continuityctl dnd status` must report it, and
+   `continuityctl dnd local --on/--off` must change only dunst. On the phone enable **Allow the
+   computer to set phone Do Not Disturb**, grant policy access, reconnect, then run
+   `continuityctl dnd phone <fingerprint> --on --duration 60`. Expected: phone DND turns on, then
+   the previous filter returns after 60 s. Try with access denied: the request must be refused.
+6. **Bluetooth audio:** pair a headset, run `continuityctl audio status --json`, then
+   `continuityctl audio route --sink <listed bluez sink>`; the default output must move. Confirm
+   the adapter never pairs/trusts a device and that no microphone source appears. Failure of any
+   of these modules must not break pairing or file transfer.
+
+## 10. What to send back
 
 * `continuityctl status --json` before/after each journey.
 * `continuityctl diagnostics` output path or file.

@@ -1,6 +1,9 @@
 package dev.continuity.app.core
 
+import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
@@ -190,8 +193,37 @@ internal fun writeDesktopTarget(prefs: DesktopTargetPrefs, target: DesktopTarget
 }
 
 /** Settings + pinned fingerprints, stored in the app's private SharedPreferences. */
-class Store(context: Context) {
+class Store(private val context: Context) {
     private val prefs = context.getSharedPreferences("continuity", Context.MODE_PRIVATE)
+
+    /**
+     * Measured READ_CONTACTS state. It is advertised as `phone.contacts` only while true; after a
+     * grant or revoke the user reconnects (or the service restarts) so the next hello is truthful.
+     */
+    @Volatile
+    var contactsGranted: Boolean = context.checkSelfPermission(
+        Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        private set
+
+    fun refreshContactsPermission() {
+        contactsGranted = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    /**
+     * Remote phone DND is a separate opt-in and needs the platform policy-access grant. The
+     * capability is advertised only when both are true. It is read live, never cached as true.
+     */
+    var dndRemoteEnabled: Boolean
+        get() = prefs.getBoolean("dnd_remote_enabled", false)
+        set(value) = prefs.edit().putBoolean("dnd_remote_enabled", value).apply()
+
+    fun dndAccessGranted(): Boolean = runCatching {
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .isNotificationPolicyAccessGranted
+    }.getOrDefault(false)
+
+    fun dndControlAdvertised(): Boolean = dndRemoteEnabled && dndAccessGranted()
 
     var deviceName: String
         get() = prefs.getString("device_name", "") ?: ""

@@ -18,7 +18,7 @@ CHUNK_SIZE = 256 * 1024
 #: Feature keys a user may pause from the privacy surface. These are local policy keys, not
 #: capabilities: pausing one never changes what is advertised, it only stops the local side from
 #: acting on that kind of traffic.
-PAUSABLE_FEATURES = ("clipboard", "notifications", "files", "media")
+PAUSABLE_FEATURES = ("clipboard", "notifications", "files", "media", "comms")
 
 
 def _xdg(env: str, fallback: str) -> Path:

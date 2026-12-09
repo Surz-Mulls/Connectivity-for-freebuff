@@ -5,6 +5,29 @@ Newest entry on top. One entry per module. Status vocabulary: **implemented-and-
 
 ---
 
+## 2026-12-09 — v6 campaign pass: CI, network, comms, DND, Bluetooth audio
+
+Branch `Grok`, on top of `e49552c`. This pass started the ordered v6 campaign. It did **not** finish
+the whole queue: folder sync, the photo shelf, webcam/mic, second screen, Universal Control,
+Wi-Fi Direct, Quick Share, tablet/presenter, proximity and notes remain not implemented or blocked.
+The complete ledger is in [`FEATURE_CAMPAIGN.md`](FEATURE_CAMPAIGN.md); nothing was pushed or
+released while this entry was written.
+
+| Module | Status | Evidence |
+|---|---|---|
+| CI transient-failure correction | implemented-and-tested | `gradle/actions/setup-gradle@v6` with `cache-provider: basic` in both workflows; `scripts/gradle-retry.sh` retries only HTTP 429/5xx, connection reset/refused, DNS failure and socket timeouts, keeps every attempt log and never retries compile/test failures. JVM tests and APK assembly stay separate. `test_gradle_retry.sh` passes. |
+| NetworkManager / USB-tether assistant | implemented-and-tested (adapter) | `network.py` reads profile names/UUIDs only, activates a freshly listed saved Wi-Fi UUID via argv `nmcli`, detects USB RNDIS/ECM/NCM interfaces from sysfs driver metadata and reports default-route state. Android keeps the user-clicked OEM tethering settings action. `test_network.py` 7 cases. No NetworkManager/USB/phone here. |
+| Calls, contacts and SMS handoff | implemented-and-tested (daemon), implemented-unverified (Android) | `comms.py` validates 3–15 digits/one leading `+`, ≤1000-character text and ≤64-character query; separate `phone.dial`/`sms.send`/`phone.contacts` capabilities. Android opens `ACTION_DIAL` or `ACTION_SENDTO smsto:` with `sms_body`, never requests `CALL_PHONE`/`SEND_SMS`, and posts a tap-to-open notification when no background activity start is allowed. Contacts return ≤10 pairs and are advertised only while `READ_CONTACTS` is granted. `test_comms.py` 7 + `CommsPolicyTest` 3. |
+| Do Not Disturb coordination | implemented-and-tested (local adapter), implemented-unverified (phone) | Local DND uses only detected `dunstctl`; absent daemon → manual guidance, never a fake toggle. Phone DND requires user opt-in + notification-policy access, keeps the restore timer and restores the previous filter. `test_dnd.py` 5. |
+| Bluetooth output audio | implemented-and-tested (adapter) | `audio.py` lists paired/connected BlueZ devices and PipeWire/PulseAudio sinks and switches only to a listed sink via argv `pactl set-default-sink`. Output only; it never pairs, trusts or records, and is not a microphone. `test_audio.py` 4. No headset/PipeWire here. |
+| Desktop/Android UI | implemented-unverified | New `PhonePage.qml` and `NetworkPage.qml`, DND controls in `PrivacyPage.qml`, Android Phone tab and DND switches. QML was not executed (no Qt runtime); Android compiles and the JVM suite passes. |
+
+### Checks run for this pass
+
+Daemon suite **224 passed** (`.venv/bin/python -m pytest -q daemon/tests --disable-warnings`).
+Android `:app:testDebugUnitTest` **60 tests, 0 failures**; `CommsPolicyTest` 3 cases. No phone,
+emulator, session bus, Qt/Quickshell runtime, NetworkManager, PipeWire or BlueZ is available here.
+
 ## 2026-12-05 — Master-correction audit: privacy, pairing, sharing, D-Bus (published as v0.1.0-test.7)
 
 Branch `Grok`, on top of the published `v0.1.0-test.6` (`ee93803`) and the media/activity work.

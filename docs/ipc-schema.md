@@ -59,6 +59,13 @@ All responses are `Cache-Control: no-store`. Errors use the protocol error codes
 | `find.ring` | `fingerprint`, `duration_s` | `{ok}` |
 | `find.ping` | `fingerprint` | `{ok, rtt_ms}` |
 | `media.command` | `fingerprint`, `command` (`play|pause|play_pause|next|previous|stop`) | `{ok, command}` |
+| `comms.dial` | `fingerprint`, `number` | phone reply `{ok, delivered}`; opens the dialer, never calls |
+| `comms.sms` | `fingerprint`, `number`, `text` (≤1000) | phone reply `{ok, delivered}`; opens the composer |
+| `comms.contacts` | `fingerprint`, `query` (≤64) | `{ok, results:[{name, number}]}` (≤10, needs `READ_CONTACTS`) |
+| `dnd.status` / `dnd.local` | `enabled` (bool, local only) | adapter state `{backend, available, active, manual_hint}` |
+| `dnd.phone` | `fingerprint`, `enabled` (bool), `duration_s` (0–86400) | phone reply `{ok, enabled, filter, previous, restore_in_s}` |
+| `network.status` / `network.activate` / `network.ui` | `uuid?` for activate | saved-profile metadata / activation result / native-editor hint |
+| `audio.status` / `audio.route` | `sink?` for route | devices/sinks / `{ok, sink}`; output route only |
 | `history.list` | — | activity rows (metadata only, newest first) |
 | `history.clear` | — | `{cleared}` |
 | `privacy.set` | `privacy_mode?`, `clipboard_direction?`, `paused_features?` | privacy snapshot |

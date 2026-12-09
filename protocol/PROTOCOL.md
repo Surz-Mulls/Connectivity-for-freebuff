@@ -130,14 +130,17 @@ is answered with `capability.denied`; it is never silently ignored. Current sets
 | Side | Capabilities |
 |---|---|
 | daemon base | `clipboard.read`, `clipboard.write`, `files.send`, `files.receive`, `notifications.mirror`, `notifications.dismiss`, `notifications.reply`, `media.state`, `media.control`, `handoff.send`, `handoff.open`, `find.ring`, `find.ping`, `status.battery` |
-| Android base | same base plus `camera.capture`; `clipboard.images` is added only when the user enabled the real image handler |
+| Android base | same base plus `camera.capture`, `phone.dial`, `sms.send`; `clipboard.images` only when the real image handler is enabled; `phone.contacts` only while `READ_CONTACTS` is granted; `dnd.control` only while the user enabled remote DND **and** notification-policy access is granted |
 
-`sync.folders` and the communications capabilities (`phone.contacts`, `phone.dial`, `sms.read`,
-`sms.send`) are absent: no handler exists, so they are never advertised. `camera.capture` is the
-phone's implemented handoff boundary; `camera.request`/`camera.result` are correlated by a UUID the
-desktop issued and are not treated as a generic remote camera API. `media.state`/`media.control`
-are advertised only when the local media setting is enabled; `media.clear` explicitly removes a
-stale session.
+`sync.folders` and `sms.read` are absent: no handler exists, so they are never advertised.
+`phone.dial` means "open the system dialer with this number". `sms.send` means "open the SMS
+composer with this text" — the user and the messaging app decide whether to send; no `SEND_SMS`
+permission exists. `camera.capture` is the phone's implemented handoff boundary;
+`camera.request`/`camera.result` are correlated by a UUID the desktop issued and are not a generic
+remote camera API. `media.state`/`media.control` are advertised only when the local media setting
+is enabled; `media.clear` explicitly removes a stale session. Permissions are measured when the
+handshake is built: after a grant/revoke the next session tells the truth; no capability is
+upgraded in place.
 
 ## 7. Message bodies
 
@@ -157,6 +160,10 @@ stale session.
 | `media.clear` | `{reason?}`; clears stale metadata, never a track | none |
 | `camera.request` | `{request_id, mode}` where mode is `photo` or `scan` | `{ok, accepted, mode}`; raises visible phone consent only |
 | `camera.result` | `{request_id, ok, reason?, sha256?, transfer_id?}` | `{accepted}`; request id must match one issued by this desktop |
+| `phone.dial` | `{number}`; digits and one leading `+` only, 3–15 digits | `{ok, delivered: opened|notification}`; `ACTION_DIAL`, never `CALL_PHONE` |
+| `phone.sms` | `{number, text}`; text 1–1000 characters | `{ok, delivered}`; `ACTION_SENDTO smsto:`, never a silent send |
+| `phone.contacts` | `{query}` up to 64 characters | `{ok, results:[{name, number}]}` at most ten; requires `READ_CONTACTS` |
+| `dnd.set` | `{enabled, duration_s}`; duration 0–86400 | `{ok, enabled, filter, previous, restore_in_s}`; phone keeps the timer |
 | `trust.revoke` | `{fingerprint}` | `{revoked}` |
 | `ping` / `bye` | `{}` | `pong {ts}` / close |
 
