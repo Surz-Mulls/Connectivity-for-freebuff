@@ -30,13 +30,14 @@ NetworkManager, PipeWire/BlueZ, Docker or makepkg). Date: 2026-12-09.
 | Asset | Size (B) | SHA-256 |
 |---|---:|---|
 | `continuity-android-debug.apk` (debug signing) | 29,383,787 | `34250d236177e38010952ed4c9b282788825a8d20cc89dc7b39f79fe7d5b7d1b` |
-| `continuity-linux-x86_64.AppImage` | 137,927,160 | `da10f280cc22204ea2f47c275d629b7620465bab0845d0a03901645737121f2d` |
-| `continuity-linux-x86_64-portable.tar.zst` | 240,020 | see final `SHA256SUMS` |
-| `continuity-linux-x86_64.pkg.tar.zst` (manual layout) | 238,327 | see `SHA256SUMS` |
+| `continuity-linux-x86_64.AppImage` | 137,927,160 | `408dfbad186488af17b31c5ea5f51c773260e983fc051619f32eb93bfbee95dd` |
+| `continuity-linux-x86_64-portable.tar.zst` | 240,020 | `7aa813407fa71017ca4609cde862cfec72310504408a99c6f1ee6a56a2fc1beb` |
+| `continuity-linux-x86_64.pkg.tar.zst` (manual layout, not published) | 238,327 | local layout archive only; CI makepkg output is the published Arch asset |
 
-The exact final `SHA256SUMS` is generated from the final candidate files. Local artifact hashes
-may change if the AppImage is rebuilt after a documentation-only commit; the tree content of the
-application code is the module commit above.
+The final `SHA256SUMS` is generated from the candidate files. The binaries were rebuilt after the
+module commit; a later documentation-only commit does not change their application content. The
+BUILD-MANIFEST is regenerated for the final documentation HEAD. The genuine Arch package is built
+by CI on that same HEAD and its hash is added to the published SHA256SUMS.
 
 ## Not verified here
 

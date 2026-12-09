@@ -197,7 +197,8 @@ jobs:
         run: |
           mkdir -p dist/makepkg
           echo "candidate commit $(git rev-parse HEAD)"
-          docker run --rm -i -v "$PWD:/src" archlinux:latest bash -s <<'EOS'
+          # The candidate recipe must not inherit the historical 0.1.0.test6 pkgver.
+          docker run --rm -i -e CONTINUITY_PKGVER=0.1.0.test.8 -v "$PWD:/src" archlinux:latest bash -s <<'EOS'
           set -euo pipefail
           pacman -Syu --noconfirm --needed \
             base-devel git sudo python python-cryptography python-zeroconf \
