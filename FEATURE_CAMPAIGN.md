@@ -40,11 +40,15 @@ The remaining rows are listed with their real state.
 224 passed
 ```
 
-Android `:app:testDebugUnitTest` passed locally with 60 cases (see PROGRESS.md for the final count).
-`scripts/tests/test_gradle_retry.sh` passes.
+Android `:app:testDebugUnitTest` passed locally with 60 tests, 0 failures, 0 skipped.
+`scripts/tests/test_gradle_retry.sh` passes. `:app:lintDebug` is 0 errors/14 warnings and
+`:app:assembleDebug` is BUILD SUCCESSFUL; debug APK 29,383,787 B, SHA-256 `34250d23…`.
 
 ## Local commits
 
 Feature work is staged as one local commit because the shared daemon wiring files (`core.py`,
 `ipc.py`, `cli.py`) contain changes for several modules; splitting them would stage incomplete
-call graphs. The ledger records the single SHA and every module that it carries.
+call graphs. The module commit is `be18fdb436ba7b15d57f9e6c141226893a31fc6d`; it carries CI
+reliability, the network assistant, calls/contacts/SMS handoff, DND coordination and Bluetooth
+output audio. A following documentation/release-preparation commit records the final candidate,
+artifact hashes and any push/CI result. This ledger does not claim the full v6 queue is complete.
