@@ -1,402 +1,75 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-09T00:00:00Z",
+  "updated": "2026-12-10T09:30:00Z",
   "project": "Connectivity for FreeBuff",
-  "stage": "feature-campaign-in-progress",
-  "module": "v6 campaign pass: CI retry, NetworkManager/USB-tether assistant, calls/contacts/SMS handoff, DND coordination, Bluetooth output audio",
-  "state": "Branch Grok continues from e49552c. This pass added: a narrow Gradle transient-failure retry (HTTP 429/5xx, resets, DNS, timeouts) that never retries compile/test failures, plus gradle/actions/setup-gradle with a single basic cache provider; a metadata-only NetworkManager assistant that lists saved profile names/UUIDs (never secrets), activates one explicitly selected saved Wi-Fi UUID through argv nmcli, and detects USB tether interfaces from sysfs driver metadata; separate phone.dial, sms.send and phone.contacts capabilities that open ACTION_DIAL/ACTION_SENDTO and never request CALL_PHONE, SEND_SMS or a default role; local dunst and remote phone DND coordination with phone-owned restore; and a Bluetooth output-route adapter that switches only to a listed PipeWire/PulseAudio sink. Tests: 224 daemon tests passed; Android 60 JVM tests passed. No phone, session bus, Qt, NetworkManager, PipeWire/BlueZ or Hyprland runtime was available. The full v6 campaign is NOT complete: folder sync, the recent-photo shelf, webcam/mic, second screen, Universal Control, Wi-Fi Direct, Quick Share, drawing tablet, presenter, proximity and local notes remain not implemented or blocked with exact reasons in FEATURE_CAMPAIGN.md. The source commit is be18fdb; no push or release had happened at the time this status was written.",
+  "stage": "features",
+  "module": "Continuation pass: folder-sync engine, notes, remote input, webcam, photo shelf, peripheral probes",
+  "state": "running",
   "branch": "Grok",
-  "head_commit": "be18fdb436ba7b15d57f9e6c141226893a31fc6d",
-  "head_commit_role": "latest module commit on Grok; docs/status follow-up commit may be newer",
-  "post_test4_code_head": "511517f3f951db050b6387a7c87e1bb665544bb6",
-  "tag": "v0.1.0-test.7",
-  "tag_published": true,
-  "tag_target_commit": "aef19e6e379a7a133c99942436a3276b623eb937",
-  "release_published_at": "2026-12-05T08:20:08Z",
-  "release_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.7",
-  "release_prerelease": true,
-  "release_draft": false,
-  "release_asset_count": 5,
-  "main_modified": false,
-  "main_commit": "3ee3a9c3a71bb5127e3773a40432bfd0767b94ab",
-  "previous_releases_untouched": [
-    {
-      "tag": "v0.1.0-test.1",
-      "commit": "8b1313371caa4b358dc63f34c85fc6cd7c1b1d3b",
-      "asset_count": 7,
-      "note": "tag, release and assets unchanged; AppImage is defective and its notes carry a correction in the repo, not on GitHub"
-    },
-    {
-      "tag": "v0.1.0-test.2",
-      "commit": "8db808a7c70513f545f1eb8656579911ce4c59b1",
-      "asset_count": 7,
-      "note": "tag, release and assets unchanged; AppImage is defective and no old asset was replaced"
-    },
-    {
-      "tag": "v0.1.0-test.3",
-      "commit": "d9bad85b587f84a1c417815630561fbec2f8a901",
-      "asset_count": 9,
-      "note": "tag, release and assets unchanged by the test.4 and test.5 publishes"
-    },
-    {
-      "tag": "v0.1.0-test.4",
-      "commit": "b96fccfa6fe4d2419eb6673c38d7d67cd89bbe7d",
-      "asset_count": 9,
-      "note": "tag, release and assets unchanged by the test.5 publish"
-    },
-    {
-      "tag": "v0.1.0-test.5",
-      "commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
-      "asset_count": 9,
-      "note": "tag, release and assets unchanged by the test.6 publish"
-    },
-    {
-      "tag": "v0.1.0-test.6",
-      "commit": "ee938036b9ff7f16e8cfb539a53de48e6debf125",
-      "asset_count": 9,
-      "note": "tag, release and assets unchanged by the test.7 publish"
-    }
-  ],
-  "release_record": "PROGRESS.md",
-  "corrections": "docs/RELEASE_CORRECTIONS.md",
-  "user_validation": "docs/USER_VALIDATION.md",
+  "head_commit": "d5e4f25de16ac36bf637fb2665ea3dc673e5db31",
+  "head_commit_role": "latest feature commit; a status-only documentation commit follows",
+  "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
+  "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
+  "worktree": "feature changes committed locally; untracked build/recovery evidence remains",
+  "latest_release": {
+    "tag": "v0.1.0-test.8",
+    "release_id": 474644646,
+    "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.8",
+    "target": "89968179359ef497d42c1c32a3a4d191c559b49d",
+    "prerelease": true,
+    "assets": 9
+  },
+  "new_push_this_pass": false,
+  "new_release_this_pass": false,
+  "completion_gate_met": false,
   "tests": {
-    "python": "224 passed (.venv/bin/python -m pytest -q daemon/tests --disable-warnings).",
-    "android": "60 JVM tests, 0 failures, 0 skipped (:app:testDebugUnitTest); :app:lintDebug 0 errors/14 warnings; :app:assembleDebug BUILD SUCCESSFUL; debug APK 29383787 B sha256 34250d236177e38010952ed4c9b282788825a8d20cc89dc7b39f79fe7d5b7d1b.",
-    "campaign_gradle_retry": "scripts/tests/test_gradle_retry.sh: transient retry exactly 3 attempts, compile failure not retried and exit code preserved, exhausted series stays red. Both workflows use gradle/actions/setup-gradle@v6 with cache-provider: basic.",
-    "campaign_network": "test_network.py 7 cases: escaped nmcli parsing, metadata-only profile list, no --show-secrets, missing tool honesty, UUID/type revalidation before activation, exact argv through a real temporary executable, sysfs RNDIS/CDC detection without a fixed interface name.",
-    "campaign_comms": "test_comms.py 7 cases: number/text bounds, cap refusal with no request, exact phone.dial/phone.sms/phone.contacts payloads, pausable comms and privacy/auth gates. CommsPolicyTest 3 JVM cases.",
-    "campaign_dnd": "test_dnd.py 5 cases: honest absence, dunst is-paused/set-paused exact argv, unexpected output fallback, phone capability and duration bounds, IPC boolean rejection.",
-    "campaign_audio": "test_audio.py 4 cases: paired/connected metadata, sink matching, listed-sink-only route switching, pactl failure honesty.",
-    "theme": ".venv/bin/python scripts/generate-theme.py --check -> no drift.",
-    "browser_extension": "scripts/tests/test_browser_extension_install.py -> pass: Chromium ID and Gecko ID manifests, Chromium allow-list unchanged, uninstall removes both.",
-    "release_tooling": "scripts/tests/test_verify_release.py -> pass: duplicate asset names fail before download, duplicate SHA256SUMS entries fail, missing/extra/traversal/absolute names and manifest failures covered; main() exits 1 on the duplicate-sums fixture. tools/verify_release.py v0.1.0-test.3 still 0 FAIL/0 WARN.",
-    "appimage_scan": "scripts/tests/test_check_appimage_glibc.py -> 11 fail-closed cases pass; the real v0.1.0-test.4 AppImage (sha256 f8cbad51\u2026) scanned: 312 ELF files inspected, 0 failures, GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
-    "periodic_discovery": "daemon/tests/test_reconnect.py + test_periodic_discovery.py + test_discovery.py -> 18 passed; exhausted trusted peer re-arms exactly one bounded series, untrusted/revoked/unknown start none, stop cancels the single browse task.",
-    "reconnect_dead_host": "Simulated desktop run -> reconnect.gave_up {'attempts': 3, 'last_error': 'ConnectionError: host unreachable'}, state offline, exactly 3 attempts.",
-    "ci": "Run 45750925326 on b96fccf: python (99 passed), android, linux, arch-makepkg, appimage-images all success.",
-    "release_candidate": "Run 45751208542 on b96fccf: build and publish success. tools/verify_release.py --local on the downloaded assets: 0 FAIL, 0 WARN. Arch pkgver 0.1.0.test.4, verify-arch-install ok.",
-    "ci_after_post_test4_fixes": "Run 45935541196 on e20ea15: python, android, linux, arch-makepkg, appimage-images all success.",
-    "candidate_local_verifier": "Superseded by published_verifier_local for v0.1.0-test.5.",
-    "privacy_settings": "daemon/tests/test_privacy_and_settings.py -> 10 passed: paused clipboard/notifications/files reject traffic, unknown pause names rejected, sensitive clipboard auto-clears without wiping newer text, pushed digest suppresses the echo, expired notifications trimmed on post and snapshot, settings.set rejects wrong types/bounds/unimplemented keys, discovery restart closes the old Zeroconf.",
-    "android_after_audit": "33 JVM tests, 0 failures; :app:testDebugUnitTest BUILD SUCCESSFUL in 2m29s (NotificationRelay dismissal gating has no JVM test).",
-    "ci_after_audit": "Run 47063693444 on 11ab786: python, android, linux, arch-makepkg, appimage-images all success.",
-    "release_candidate_test5": "Run 47064151163 on 11ab786: build success, publish success (confirm=v0.1.0-test.5). The publish job's local verifier and the published-tag verifier both ran; tag and 9 assets created.",
-    "published_verifier_local": "Independent tools/verify_release.py v0.1.0-test.5 in this VM: 17 PASS, 1 FAIL. All content checks pass (SHA256SUMS, manifest commit, AppImage extract/ELF/host paths, APK signature, Arch metadata, portable layout, report hashes). The AppImage self-test cannot start here because libglib-2.0.so.0 is absent and sudo is blocked by no_new_privs; the same self-test passed in the CI publish job on the same bytes. Recorded as an environment limitation, not a pass.",
-    "published_scan_test5": "scripts/check-appimage-glibc.py on the published test.5 AppImage (sha256 b561192e\u2026): 312 inspected, 0 failed; GLIBC 2.34, GLIBCXX 3.4.29, CXXABI 1.3.13, no OPENSSL.",
-    "android15_insets": "MainActivity now calls enableEdgeToEdge() and pads the app bar with WindowInsets.statusBars; :app:testDebugUnitTest 33 tests/0 failures and :app:assembleDebug BUILD SUCCESSFUL. compileSdk/targetSdk stay 35 (Android 15). No device or emulator UI check was possible here.",
-    "endpoint_refresh": "140 passed (.venv/bin/python -m pytest daemon/tests -q); test_endpoint_refresh.py adds 22 cases: same address, new IPv4, new IPv6, new port, fingerprint mismatch, revoked, unknown, invalid endpoint (6 parametrized), concurrent advertisements -> one loop, real loopback TLS wrong-fingerprint rejection, dead candidate never reported connected and falls back, successful pinned connection records the new endpoint, parser rejects host names/whitespace/bad octets/unspecified/out-of-range ports.",
-    "android_after_endpoint_refresh": "33 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest) and :app:assembleDebug BUILD SUCCESSFUL in 1m34s; APK 29219163 B produced. No device UI check was possible here.",
-    "arch_recipe_release_tag": "packaging/PKGBUILD now pins pkgver 0.1.0.test6 / v0.1.0-test.6 with archive sha256 034bf42d76c9ebe605241f9e250db8e1f175ef122ce0b287e6b8557563adcaa8 (445536 B, measured from the tag URL on 2026-12-04; top-level directory Connectivity-for-freebuff-0.1.0-test.6). scripts/prepare-candidate-pkgbuild.sh still generates a tag-free candidate recipe. makepkg cannot run in this VM; the Arch package was built in CI.",
-    "ci_after_endpoint_refresh": "Run 47307507009 on ee93803 (the tag target): python, android, linux, arch-makepkg and appimage-images all success; each job inspected, no failed step.",
-    "release_candidate_test6": "Run 47308029505 on ee93803: build success (Python suite, Android JVM tests + APK, AppImage, portable, genuine makepkg in archlinux:latest with pacman -U install, assemble+verify) and publish success (local verifier on the exact bytes, tag refusal check, gh release create, published-tag verifier). 9 assets; tag -> ee93803.",
-    "published_verifier_local_test6": "Independent download of all 8 listed assets from the test.6 release: sha256sum -c SHA256SUMS OK for every file; BUILD-MANIFEST tag v0.1.0-test.6 commit ee93803. tools/verify_release.py --local --expect-commit ee93803: 16 PASS, 1 FAIL. The FAIL is the AppImage self-test, blocked here by missing libglib-2.0.so.0 and no_new_privs; the same check passed in the publish job before publishing. Recorded as an environment limitation, not a pass.",
-    "media_and_activity_python": "169 passed (.venv/bin/python -m pytest daemon/tests -q): test_media.py adds 10 functions (strict state validation incl. 9 malformed bodies, exact command allowlist, per-fingerprint attribution, paused-media denial, routed command with no request on rejection, disabled/absent session denial, capability truth) and test_activity.py adds 8 functions (disabled writes nothing, transfer upsert, clipboard length-only, handoff direction, retention + 200-row cap, restart persistence and durable clear, malformed file, IPC list/clear).",
-    "android_after_media_activity": "36 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest; MediaBridgeTest adds 3) and :app:assembleDebug BUILD SUCCESSFUL in 29s after the media.result reply mapping fix; APK 29390919 B produced. No device or emulator UI check was possible here.",
-    "master_correction_python": "172 passed (.venv/bin/python -m pytest daemon/tests -q): adds test_dbus.py (2 cases: no session bus is reported, stop is idempotent) and a clipboard write-exit test.",
-    "master_correction_android": "52 JVM tests, 0 failures/0 skipped (:app:testDebugUnitTest): adds ClipboardPolicyTest (7), TrustRecordsTest (5) and NotificationPolicyTest (4) on top of the previous 36. :app:assembleDebug BUILD SUCCESSFUL; debug APK 29487879 B, sha256 f85c87fb8e0de97d...",
-    "master_correction_lint": ":app:lintDebug BUILD SUCCESSFUL, 0 errors and 14 warnings (dependency/icon plus the intentional custom X509TrustManager used with pinned-fingerprint authentication).",
-    "master_correction_emulator": "BLOCKED: API 33 x86_64 AVD created, but /dev/kvm is absent and the emulator binary cannot load libX11.so.6. No boot, install or UI test was run.",
-    "master_correction_dbus": "test_dbus.py exercises the no-session-bus branch only; no dbus-daemon or gdbus is installed here, so the live io.continuity.Daemon round-trip is unverified.",
-    "master_correction_appimage": "Built from pinned CPython/PySide6: 137828856 B, sha256 7a98f3722cb1ff98b4ec667ca2bdabd22bd40d3598e1d8d4f4c788e7e875e1d5; extracted AppRun --self-test ok; 321 ELFs scanned, glibc 2.34/GLIBCXX 3.4.29/CXXABI 1.3.13, no OpenSSL.",
-    "master_correction_release": "GitHub release 470147282 published 2026-12-05T08:20:08Z from tag v0.1.0-test.7 (target aef19e6e379a7a133c99942436a3276b623eb937); 5 assets, all GitHub sha256 digests match the local files. No GitHub Actions run was made for this tag; release verification here is local.",
-    "android_image_clipboard": "ClipboardImagePolicyTest 3 passed: allowlisted MIME/dimensions, malformed/mismatch/svg rejection, oversize/pixel bomb.",
-    "android_otp": "OtpPolicyTest 2 passed: bounded extraction and exact source filter.",
-    "camera": "daemon/tests/test_camera.py 2 passed: authenticated/correlated request and mode/pause rejection.",
-    "dex": "daemon/tests/test_dex.py 6 passed, including timeout child kill/reap and multi-session stop-one/stop-all against a hanging fake binary.",
-    "media_clear": "daemon/tests/test_media.py: media.clear removes stale metadata and reconnect does not restore it.",
-    "discovery": "test_discovery.py: loopback/no-route refusal, IPv4/IPv6-only, dual-stack, multiple interfaces and quoted IPv6 pairing.",
-    "dbus": "test_dbus.py: name conflict leaves available=false and no export.",
-    "android_lint": ":app:lintDebug BUILD SUCCESSFUL; 0 errors, 14 warnings (lint-results-debug.txt)."
+    "python": "258 passed (.venv/bin/python -m pytest -q daemon/tests --disable-warnings)",
+    "android": "63 JVM tests, 0 failures, 0 skipped (:app:testDebugUnitTest)",
+    "android_lint": ":app:lintDebug 0 errors, 14 warnings",
+    "android_build": ":app:assembleDebug BUILD SUCCESSFUL",
+    "theme": "scripts/generate-theme.py --check: no drift",
+    "sync": "test_sync.py 10 cases: both directions, edits, rename, conflicts, deletion preview/refusal/recoverable trash, tombstones, symlink/traversal attacks, interrupted staging, integrity failure",
+    "notes": "test_notes.py 6 + NotesPolicyTest 3: CRUD, persistence, tombstones, equal-revision conflicts, offline merge, corrupt store",
+    "input": "test_input.py 8: pointer validation/exact argv, scroll/click/drag, text/key allowlists, stylus geometry, uinput permission gate, presenter allowlist, rate limit",
+    "peripherals": "test_peripherals.py 5: webcam probes, refusal paths, explicit start/stop cleanup, blocked probes",
+    "wiring": "test_advanced_features.py 5: notes.sync, privacy gates, remote input disabled default, photo capability/metadata validation, unknown probe refusal"
   },
-  "published_assets": {
-    "continuity-android-debug.apk": {
-      "size": 29487879,
-      "sha256": "f85c87fb8e0de97ddfd5e0d7ac3a1e3c72beb7653aced1afb6da37dac7af2719",
-      "signing": "debug"
-    },
-    "continuity-linux-x86_64.AppImage": {
-      "size": 137828856,
-      "sha256": "7a98f3722cb1ff98b4ec667ca2bdabd22bd40d3598e1d8d4f4c788e7e875e1d5",
-      "glibc_floor": "2.34"
-    },
-    "SHA256SUMS": {
-      "size": 392,
-      "sha256": "698bf5c891388e03b2777cc337d64ffbfb075744b6aafd410d5e940fe9df859d"
-    },
-    "RELEASE_NOTES_v0.1.0-test.7.md": {
-      "size": 3964,
-      "sha256": "5803b045228e63802914e118a815b18a979758a4785579b7eba04bad34133bf9"
-    },
-    "VALIDATION_REPORT_v0.1.0-test.7.md": {
-      "size": 1840,
-      "sha256": "31a62f35a69a1d46e0b97decbff0c22a50da9d7a1b6a279cd20356920c709b90"
-    }
-  },
-  "runs": {
-    "branch_ci": {
-      "run": 44881944727,
-      "commit": "4c3d97c210f0c9e8017d8b7a32742eac831ec70d",
-      "result": "success: python, android, linux, arch-makepkg, appimage-images",
-      "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/44881944727"
-    },
-    "release_candidate_dry_build": {
-      "run": 44882179185,
-      "commit": "4c3d97c210f0c9e8017d8b7a32742eac831ec70d",
-      "result": "build success; publish skipped; no tag/release created",
-      "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/44882179185"
-    },
-    "released_v0.1.0_test3": {
-      "run": 43841944574,
-      "commit": "d9bad85b587f84a1c417815630561fbec2f8a901",
-      "result": "published pre-release; verifier 0 FAIL/0 WARN",
-      "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/43841944574"
-    },
-    "released_v0.1.0_test4": {
-      "run": 45751208542,
-      "commit": "b96fccfa6fe4d2419eb6673c38d7d67cd89bbe7d",
-      "result": "published pre-release; local verifier 0 FAIL/0 WARN on downloaded assets",
-      "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/45751208542",
-      "ci": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/45750925326"
-    },
-    "released_v0_1_0_test5": {
-      "run": 47064151163,
-      "commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
-      "result": "published pre-release; 9 assets; publish job verified the exact bytes",
-      "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47064151163",
-      "ci": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47063693444"
-    },
-    "released_v0_1_0_test6": {
-      "run": 47308029505,
-      "commit": "ee938036b9ff7f16e8cfb539a53de48e6debf125",
-      "result": "published pre-release; 9 assets; build and publish jobs success on the tag target",
-      "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47308029505",
-      "ci": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47307507009"
-    }
-  },
-  "hardware": {
-    "B01_pair": "implemented-unverified",
-    "B02_reconnect_wifi": "implemented-unverified",
-    "B03_send_file": "implemented-unverified",
-    "B04_receive_file": "implemented-unverified",
-    "B05_clipboard_to_phone": "implemented-unverified",
-    "B06_clipboard_from_phone": "implemented-unverified",
-    "B07_notification_reply": "implemented-unverified",
-    "wifi_reconnect_sleep_wake": "implemented-unverified",
-    "notification_reply_and_dismissal": "implemented-unverified",
-    "quickshell_hyprland": "implemented-unverified",
-    "dolphin_hyprland": "implemented-unverified",
-    "appimage_launch_arch_path_with_spaces": "implemented-unverified on Arch; Ubuntu CI and local extract-and-run passed",
-    "kde_connect_remote_input_baseline": "blocked",
-    "dex_journeys": "implemented-unverified",
-    "dex_native_desktop_mode_android_15": "not-implemented",
-    "real_distrobox": "implemented-unverified",
-    "media_state_and_transport": "implemented-unverified (real MediaSession needs the phone)",
-    "activity_shelf": "implemented-and-tested (daemon); Qt page and Quickshell rendering unverified",
-    "calls_sms_contacts": "implemented-unverified (daemon validation tested; Android dialog/compose/notification and READ_CONTACTS path need the phone)",
-    "network_assistant": "implemented-and-tested (fake nmcli + real temporary executable); live NetworkManager/USB tether unverified",
-    "dnd_coordination": "local dunst adapter implemented-and-tested; phone DND implemented-unverified",
-    "bluetooth_output_audio": "implemented-and-tested (adapter); live BlueZ/PipeWire route unverified"
+  "feature_status": {
+    "foundation": "implemented-and-tested",
+    "clipboard_text": "implemented-and-tested",
+    "clipboard_image": "implemented-unverified",
+    "files": "implemented-and-tested",
+    "folder_sync": "partial: tested engine; SAF and binary protocol transport absent",
+    "photo_shelf": "implemented-unverified",
+    "webcam": "implemented-unverified",
+    "microphone": "blocked: no capture transport/virtual source; Bluetooth output is separate",
+    "second_screen": "blocked: no Android decode/transport; DeX mirror fallback exists",
+    "universal_control_touchpad": "implemented-unverified",
+    "pointer_crossing": "blocked: InputCapture/EIS unverified; touchpad fallback usable",
+    "dex": "implemented-unverified",
+    "wifi_direct": "partial: wpa_cli probe only; no group formation/Android P2P",
+    "quick_share": "blocked: no stable CLI contract; share-sheet fallback",
+    "stylus": "partial: mapping/uinput path; no permissioned device",
+    "presenter": "implemented-unverified",
+    "proximity": "partial: authenticated session/mDNS last-seen fallback; no BLE",
+    "notes": "implemented-and-tested (policy/store); real two-device journey unverified",
+    "document_scanner": "partial: one-page fallback; multi-page/edge/perspective/PDF absent",
+    "calls_sms_contacts": "partial: handoff implemented; call state/audio absent",
+    "dnd": "implemented-unverified",
+    "bluetooth_audio": "implemented-unverified",
+    "diagnostics": "implemented-and-tested",
+    "integrations": "partial: Qt Tools page authored; QML not executed"
   },
   "needs_user": [
-    "Run docs/USER_VALIDATION.md on the Mi 12 and Hyprland laptop; v0.1.0-test.7 is explicitly not device-tested.",
-    "Use only v0.1.0-test.3 or later. The test.1/test.2 AppImages are defective and their Arch assets are manual layout archives.",
-    "Firefox/Zen native-host registration is tested, but a real Firefox/Zen session is needed to confirm MV3 service-worker/event-page behavior.",
-    "Real Wi-Fi reconnection, IPv6 reconnect, the Android SharedPreferences migration and the notification listener dismissal gate need a device.",
-    "Real Distrobox/podman remains unverified here; a machine with those tools can run scripts/build-arch-distrobox.sh and verify-arch-install.sh.",
-    "The AppImage self-test could not run in this cloud VM (no libglib-2.0.so.0, no sudo); it passed in the release job on the same bytes. A desktop with a Qt/glib runtime should re-run tools/verify_release.py v0.1.0-test.6.",
-    "Debian/RPM packaging has no infrastructure in this repo; no packages were produced or claimed.",
-    "Verify media on the Mi 12: grant notification access, play something, confirm the desktop shows the real title/artist and that play/pause/next/previous work; then disable media and confirm no state is sent.",
-    "Run the Android share/clipboard/pairing flows on the Mi 12: share one and several files, cancel a transfer, receive a sensitive clipboard item with sharing off, re-pair with an empty fingerprint field, reboot and confirm reconnect, and try a continuity://pair link.",
-    "Run the daemon on a Hyprland session with dbus-daemon available and call io.continuity.Daemon.Snapshot through gdbus; this VM has no session bus.",
-    "Launch desktop/qml/DevicesPage.qml with Qt 6, send a file whose name contains spaces/Unicode, and confirm the daemon receives a local path rather than file:///."
+    "Run the Android APK on the Mi 12 and test pairing, photo grant, notes sync, touchpad and presenter.",
+    "Install v4l2loopback and authorize ADB to test the webcam path.",
+    "Test the full folder-sync design after the SAF/binary transport is implemented."
   ],
-  "release_gate_summary": {
-    "exact_commit_ci_green": true,
-    "release_candidate_build_manifest_commit_matches": true,
-    "verifier_no_fail_candidate": true,
-    "verifier_no_fail_published": true,
-    "arch_is_makepkg_and_installed": true,
-    "base_image_job_green": true,
-    "old_releases_untouched": true,
-    "main_untouched": true,
-    "new_pre_release": "v0.1.0-test.6",
-    "post_release_fixes_ci_green": true,
-    "post_release_fixes_release_candidate_dry_build": true,
-    "post_test4_fixes_ci_green": true,
-    "post_test4_fixes_candidate_prepared": true,
-    "post_audit_fixes_local_tests": true,
-    "post_audit_fixes_ci_green": true,
-    "post_audit_fixes_candidate_published": true,
-    "endpoint_refresh_tests": true,
-    "endpoint_refresh_ci_green": true,
-    "endpoint_refresh_candidate_published": true,
-    "endpoint_refresh_published_bytes_verified": true,
-    "media_activity_local_tests": true,
-    "media_activity_android_build": true,
-    "media_activity_published": false,
-    "master_correction_local_tests": true,
-    "master_correction_android_lint": true,
-    "master_correction_emulator": false,
-    "master_correction_published": true,
-    "master_correction_appimage": true,
-    "master_correction_ci_green": false,
-    "master_correction_release_assets_verified": true
-  },
-  "fixes": {
-    "fix1_android_reconnect": {
-      "commit": "e6d125d",
-      "status": "implemented-and-tested (JVM)",
-      "detail": "ReconnectPolicy.reserveAttempt reserves every scheduled retry; TCP failures stop at maxAttempts. 23 JVM tests at the time, 0 failures.",
-      "unverified": "Real Wi-Fi/sleep-wake reconnect; no phone."
-    },
-    "fix2_desktop_rearm": {
-      "commit": "acf45cb",
-      "status": "implemented-and-tested (unit)",
-      "detail": "Trusted peer with an opt-in mDNS fingerprint re-arms exactly one bounded loop; untrusted/revoked and inbound-only peers ignored. 8 reconnect tests pass; dead-host test asserts reconnect.gave_up with attempts=3.",
-      "unverified": "Live mDNS peer; no second host."
-    },
-    "fix3_structured_target": {
-      "commit": "5398956",
-      "status": "implemented-and-tested (parser/JVM)",
-      "detail": "lastDesktopHost/lastDesktopPort with one-time legacy migration; IPv6-safe parsing. 27 JVM tests, 0 failures.",
-      "unverified": "Store migration through an Android Context (no Robolectric); live IPv6 reconnect."
-    },
-    "fix4_firefox_native_messaging": {
-      "commit": "62ee975",
-      "status": "implemented-and-tested (installer)",
-      "detail": "Pinned Gecko ID; Firefox manifest uses allowed_extensions; Chromium manifests unchanged; uninstall removes both. Installer test and ShellCheck pass.",
-      "unverified": "Firefox/Zen browser runtime and MV3 event-page behavior."
-    },
-    "fix5_release_tooling": {
-      "commit": "6b9db5b",
-      "status": "implemented-and-tested",
-      "detail": "Single tag resolution, safe asset names, all reports scanned, four symbol families enforced. Real v0.1.0-test.3 verifier 0 FAIL/0 WARN. 99 Python tests pass.",
-      "unverified": "A fresh local AppImage rebuild was not run; CI built the dry candidate and reported glibc 2.34/GLIBCXX 3.4.29/CXXABI 1.3.13/no OPENSSL."
-    },
-    "fix6_periodic_discovery": {
-      "commit": "d7772da",
-      "status": "implemented-and-tested (unit)",
-      "detail": "One periodic Discovery task (30 s active / 120 s idle) starts with the advertisement and is cancelled on restart/stop; IPv6 addresses handled by length. 8 new tests; full daemon suite 107 passed.",
-      "unverified": "Live mDNS between two hosts; no second host here."
-    },
-    "fix7_scanner_fail_closed": {
-      "commit": "4f06979",
-      "status": "implemented-and-tested",
-      "detail": "Per-file InspectionError FAILs for missing readelf, timeout, non-zero exit, empty output with version sections and unparseable output; only clean files count. 11 cases; real test.4 AppImage 312 inspected/0 failed with all four families measured.",
-      "unverified": "None beyond the published image itself; no fresh local rebuild was needed for this scan."
-    },
-    "fix8_verifier_duplicates": {
-      "commit": "9c4a960",
-      "status": "implemented-and-tested",
-      "detail": "Duplicate asset names rejected before download; duplicate SHA256SUMS entries rejected on the second line. Extended tests cover missing/extra files, unsafe names, manifest JSON/commit and checksum mismatches.",
-      "unverified": "None; fixtures exercise the real code paths."
-    },
-    "fix9_target_validation": {
-      "commit": "b68d453",
-      "status": "implemented-and-tested (JVM)",
-      "detail": "Strict structural IPv6/host validation in fromParts; every reviewed malformed value rejected; host-only IPv6 only via fromParts. Migration behind a fakeable prefs surface, idempotent, legacy key removed, trust keys untouched. 33 JVM tests, 0 failures.",
-      "unverified": "SharedPreferences through a real Android Context (no Robolectric); live IPv6 reconnect."
-    },
-    "workflow_trigger": {
-      "commit": "4c3d97c",
-      "status": "implemented-and-tested",
-      "detail": "Release-candidate is dispatch-only again; dry build 44882179185 succeeded with publish skipped."
-    },
-    "fix10_paused_features": {
-      "commit": "511517f",
-      "status": "implemented-and-tested (daemon)",
-      "detail": "Settings.feature_allowed is consulted by clipboard send/receive, notification posts and file offers/sends; privacy.set validates names against clipboard/notifications/files and collapses duplicates.",
-      "unverified": "Desktop UI control for the pause list; Android has no pause surface."
-    },
-    "fix11_clipboard_auto_clear": {
-      "commit": "511517f",
-      "status": "implemented-and-tested (daemon)",
-      "detail": "clipboard_auto_clear_s now schedules a local clear for forwarded/received sensitive text, refuses to wipe newer content and is disabled at 0. push_local records the digest it sent so the phone echo is a duplicate.",
-      "unverified": "Real Wayland/X11 clipboard round-trip; only the backend-neutral policy is tested."
-    },
-    "fix12_settings_typed": {
-      "commit": "511517f",
-      "status": "implemented-and-tested",
-      "detail": "settings.set type-checks against the current field, enforces integer bounds (auto-clear 0-86400, retention 1-365), requires string lists, and refuses verification_code_handoff because the feature is not implemented.",
-      "unverified": "None; IPC command path is exercised directly."
-    },
-    "fix13_leaks": {
-      "commit": "511517f",
-      "status": "implemented-and-tested (unit)",
-      "detail": "Discovery.start closes the previous AsyncZeroconf before re-registering; DeviceManager.stop gathers cancelled reconnect tasks; NotificationService applies retention on post and snapshot; Android onNotificationRemoved honours the same mirroring/privacy gates as posts.",
-      "unverified": "Android dismissal gating needs a device/emulator with the listener connected."
-    },
-    "fix14_media_and_activity": {
-      "commit": "0b52fe3, 0c28310",
-      "status": "media implemented-unverified; activity shelf implemented-and-tested; capability/supervision/CLI fixes tested",
-      "detail": "media.py validates media.state and media.command (six-action allowlist), attributes state per pinned fingerprint and gates on media_enabled/feature pause; Android MediaRelay reads the real active MediaSession and executes TransportControls, reporting absence honestly. history.py persists metadata-only activity rows to a 0600 atomic JSON file with retention/cap/clear and no clipboard text or notification bodies. advertised_capabilities no longer claims sync.folders without a handler; outbound supervision tasks are retained and awaited; CLI transport failures return exit 2 as documented.",
-      "unverified": "Real phone MediaSession, notification-access grant, Qt Activity page and Quickshell panel rendering; no phone, Qt runtime or Hyprland here."
-    },
-    "fix15_master_correction": {
-      "commit": "337105b, 1eefda4, 8b8ffe4, 670a65f",
-      "status": "implemented-and-tested (daemon/JVM); implemented-unverified (device/D-Bus/QML)",
-      "detail": "ClipboardPolicy validates kind/type/1 MiB/digest/direction/sensitivity before writing and applies platform sensitive flags; SAS pins the authenticated fingerprint and endpoint only after auth, with per-endpoint pins and a boot receiver; ACTION_SEND/SEND_MULTIPLE confirm and send through the chunked service with progress/cancel; continuity://pair prefills but cannot bypass SAS; notifications redact private content and reject invalid reply IDs; daemon write_local checks the tool exit code; read-only io.continuity.Daemon D-Bus surface; Qt FileDialog URLs become local paths.",
-      "unverified": "No real Android device or emulator (/dev/kvm absent, libX11 missing); no session bus (dbus-daemon absent); no Qt/Quickshell runtime."
-    }
-  },
-  "published_candidate": {
-    "tag": "v0.1.0-test.5",
-    "published": true,
-    "commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20",
-    "run": 47064151163,
-    "run_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/47064151163",
-    "ci_run": 47063693444,
-    "publish_job": "build success, publish success (confirm=v0.1.0-test.5)",
-    "assets": {
-      "continuity-linux-x86_64.AppImage": {
-        "size": 136833528,
-        "sha256": "b561192e933f1dd56beec5aab03ad2975201efd46660f0a0b0839f45fb43a6ac"
-      },
-      "continuity-android-debug.apk": {
-        "size": 29219163,
-        "sha256": "dcf59b95478be315a5fd90ac860f27af0271d9932084d0cc769c095ccc522474",
-        "signing": "debug"
-      },
-      "continuity-0.1.0.test.5-1-x86_64.pkg.tar.zst": {
-        "size": 82150,
-        "sha256": "95429a57efe25f0bf9ddd7f0cde966572661db7a159cfcefdcb169a4656118e7",
-        "type": "makepkg"
-      },
-      "continuity-linux-x86_64-portable.tar.zst": {
-        "size": 161671,
-        "sha256": "8e3c7c89cd945c80c86d09bb610d219ee31c67077671840e3b9ddc220f54a35c"
-      },
-      "continuity.desktop": {
-        "size": 208,
-        "sha256": "c77eb75d8a3138a4730920fc2271c57b5821f075ce5929f1307fee4193480914"
-      },
-      "BUILD-MANIFEST.json": {
-        "size": 1747,
-        "sha256": "e448e0f0e4af8f6bc650c7aae09569ce9da7124752545676d115e66db7cbfec7",
-        "commit": "11ab78687a6f16b055a9fc012dc565ffdc978f20"
-      },
-      "SHA256SUMS": {
-        "size": 781,
-        "sha256": "81cd282e27917a4b933f64ab636b56500757d5dd048b284ab28685db9d665c92"
-      },
-      "RELEASE_NOTES_v0.1.0-test.5.md": {
-        "size": 3945,
-        "sha256": "9af2d9939721c5269ce6aa128e0e8e2d9253643394dddc34d164e912ae5e4f0c"
-      },
-      "VALIDATION_REPORT_v0.1.0-test.5.md": {
-        "size": 3431,
-        "sha256": "8c83971fa941c9ecd8f2e3152f73bd628b9ce163253e929cdffb966b15043e00"
-      }
-    },
-    "note": "Published from the exact commit the CI run 47063693444 passed on. The publish job ran tools/verify_release.py --local --expect-commit on the candidate bytes and the published-tag verifier as part of the release."
-  },
-  "feature_flags": {
-    "android_clipboard_policy": "implemented-and-tested (JVM), device unverified",
-    "android_pairing_pin": "implemented-and-tested (JVM), device unverified",
-    "android_share_sheet": "implemented-unverified (device/emulator unavailable)",
-    "android_notification_privacy": "implemented-and-tested (JVM), listener device unverified",
-    "session_dbus": "implemented-unverified (no session bus here)",
-    "qt_file_dialog_paths": "implemented-unverified (no Qt runtime)"
+  "notes": "The v6 product is not complete. No new push or release was made because the completion gate in the prompt is not met. test.8 and all earlier tags remain untouched.",
+  "references": {
+    "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
+    "campaign": "FEATURE_CAMPAIGN.md",
+    "progress": "PROGRESS.md",
+    "user_validation": "docs/USER_VALIDATION.md"
   }
 }
