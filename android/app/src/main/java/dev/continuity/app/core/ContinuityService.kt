@@ -63,6 +63,7 @@ import javax.net.ssl.X509TrustManager
 class ContinuityService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var store: Store
+    private lateinit var notes: NotesStore
     private lateinit var identity: Identity
     private var serverSocket: SSLServerSocket? = null
     private val sessions = Collections.synchronizedList(mutableListOf<ContinuitySession>())
@@ -94,6 +95,7 @@ class ContinuityService : Service() {
     override fun onCreate() {
         super.onCreate()
         store = (application as dev.continuity.app.ContinuityApp).store
+        notes = NotesStore(this)
         identity = Identity.loadOrCreate(this, store.deviceName)
         createChannel()
         startForeground(NOTIFICATION_ID, buildNotification("Starting…"))
@@ -504,6 +506,42 @@ class ContinuityService : Service() {
                         null
                     }
                     else -> JSONObject().put("results", lookupContacts(query)).put("ok", true)
+                }
+            }
+            Protocol.Msg.NOTES_SYNC -> {
+                when {
+                    store.privacyMode -> {
+                        session.sendError("privacy.blocked", "notes sync is paused")
+                        null
+                    }
+                    else -> {
+                        val merged = runCatching { notes.merge(body) }.getOrElse {
+                            session.sendError("protocol.json", "invalid notes payload")
+                            return null
+                        }
+                        AppState.note("notes synced: ${merged.applied} update(s), " +
+                            "${merged.conflicts} conflict(s)")
+                        notes.syncPayload()
+                    }
+                }
+            }
+            Protocol.Msg.PHOTO_LIST -> {
+                val limit = body.optInt("limit", 40)
+                when {
+                    !store.filesEnabled || store.privacyMode -> {
+                        session.sendError("privacy.blocked", "photo sharing is disabled")
+                        null
+                    }
+                    limit !in 1..PhotoShelf.MAX_ITEMS -> {
+                        session.sendError("protocol.json", "invalid photo limit")
+                        null
+                    }
+                    !PhotoShelf.permissionGranted(this) -> {
+                        session.sendError("capability.denied",
+                            "photo access is not granted; use the system picker")
+                        null
+                    }
+                    else -> PhotoShelf.payload(this, limit)
                 }
             }
             Protocol.Msg.DND_SET -> {
@@ -1242,6 +1280,70 @@ class ContinuityService : Service() {
             session.request(Protocol.Msg.CAMERA_RESULT, JSONObject()
                 .put("request_id", requestId).put("ok", ok).put("reason", reason)
                 .put("sha256", lastSentSha).put("transfer_id", lastSentTransferId))
+        }
+    }
+
+    /** Send a validated pointer event. The touchpad is opt-in in the phone privacy page. */
+    fun sendPointer(action: String, dx: Int = 0, dy: Int = 0) {
+        val session = trustedSession() ?: run { note("no paired desktop"); return }
+        if (!store.remoteInputEnabled) { note("remote input is off"); return }
+        if (session.peer?.caps?.contains(Protocol.Caps.INPUT_TOUCHPAD) != true) {
+            note("desktop did not advertise input.touchpad")
+            return
+        }
+        scope.launch {
+            runCatching {
+                session.send(Protocol.Msg.INPUT_POINTER,
+                    JSONObject().put("action", action).put("dx", dx).put("dy", dy))
+            }.onFailure { note("pointer event failed") }
+        }
+    }
+
+    fun sendKey(key: String) {
+        val session = trustedSession() ?: return
+        if (!store.remoteInputEnabled) return
+        scope.launch {
+            runCatching { session.send(Protocol.Msg.INPUT_KEY, JSONObject().put("key", key)) }
+                .onFailure { note("key event failed") }
+        }
+    }
+
+    fun sendText(text: String) {
+        val session = trustedSession() ?: return
+        if (!store.remoteInputEnabled || text.isBlank() || text.length > 2000) return
+        scope.launch {
+            runCatching { session.send(Protocol.Msg.INPUT_TEXT, JSONObject().put("text", text)) }
+                .onFailure { note("text input failed") }
+        }
+    }
+
+    fun sendPresenter(action: String) {
+        val session = trustedSession() ?: return
+        if (!store.remoteInputEnabled) return
+        if (session.peer?.caps?.contains(Protocol.Caps.PRESENTER_CONTROL) != true) {
+            note("desktop did not advertise presenter.control")
+            return
+        }
+        scope.launch {
+            runCatching {
+                session.send(Protocol.Msg.PRESENTER_COMMAND, JSONObject().put("action", action))
+            }.onFailure { note("presenter action failed") }
+        }
+    }
+
+    fun syncNotes() {
+        val session = trustedSession() ?: run { note("no paired desktop"); return }
+        if (!store.notesEnabled || store.privacyMode) { note("notes sync is off"); return }
+        scope.launch {
+            val reply = runCatching {
+                session.request(Protocol.Msg.NOTES_SYNC, notes.syncPayload())
+            }.getOrNull()
+            val body = reply?.optJSONObject("body")
+            if (body == null) { note("notes sync failed"); return@launch }
+            val merged = runCatching { notes.merge(body) }.getOrNull()
+            note("notes synced: ${merged?.applied ?: 0} update(s), " +
+                "${merged?.conflicts ?: 0} conflict(s)")
+            AppState.notesVersion.value++
         }
     }
 

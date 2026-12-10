@@ -11,7 +11,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- No storage/media permissions: files are shared into the app through SAF/content URIs. -->
+    <!-- Files still arrive through SAF/content URIs. The photo shelf asks only for scoped visual
+         media; Android 14+ may grant access to selected photos only. No broad storage access. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
 
     <application
         android:name=".ContinuityApp"

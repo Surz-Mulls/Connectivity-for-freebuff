@@ -60,6 +60,15 @@ class Msg:
     PHONE_SMS = "phone.sms"
     PHONE_CONTACTS = "phone.contacts"
     DND_SET = "dnd.set"
+    NOTES_SYNC = "notes.sync"
+    INPUT_POINTER = "input.pointer"
+    INPUT_TEXT = "input.text"
+    INPUT_KEY = "input.key"
+    INPUT_STYLUS = "input.stylus"
+    PRESENTER_COMMAND = "presenter.command"
+    PHOTO_LIST = "photos.list"
+    PHOTO_RESULT = "photos.result"
+    SYNC_APPLY = "sync.apply"
     ERROR = "error"
     BYE = "bye"
 
@@ -85,6 +94,8 @@ REQUIRED_CAPS: dict[str, str] = {
     Msg.STATUS: "status.battery",
     Msg.SYNC_MANIFEST: "sync.folders",
     Msg.SYNC_PLAN: "sync.folders",
+    Msg.SYNC_APPLY: "sync.folders",
+    Msg.NOTES_SYNC: "notes.sync",
     Msg.DEX_PROBE: "dex.session",
     Msg.DEX_SESSION: "dex.session",
 }
@@ -95,7 +106,8 @@ CAPABILITIES = frozenset({
     "media.state", "media.control", "handoff.send", "handoff.open", "camera.capture",
     "find.ring", "find.ping", "status.battery", "sync.folders", "screen.mirror",
     "dex.session", "phone.contacts", "phone.dial", "sms.read", "sms.send",
-    "dnd.control", "dnd.state",
+    "dnd.control", "dnd.state", "notes.sync", "input.touchpad", "input.stylus",
+    "presenter.control", "photos.shelf", "audio.input",
 })
 
 ERROR_CODES = frozenset({
@@ -136,6 +148,14 @@ REQUIRED_BODY: dict[str, tuple[str, ...]] = {
     Msg.PHONE_SMS: ("number", "text"),
     Msg.PHONE_CONTACTS: ("query",),
     Msg.DND_SET: ("enabled",),
+    Msg.NOTES_SYNC: ("records",),
+    Msg.INPUT_POINTER: ("action",),
+    Msg.INPUT_TEXT: ("text",),
+    Msg.INPUT_KEY: ("key",),
+    Msg.INPUT_STYLUS: ("x", "y"),
+    Msg.PRESENTER_COMMAND: ("action",),
+    Msg.PHOTO_LIST: ("limit",),
+    Msg.SYNC_APPLY: ("ops",),
     Msg.ERROR: ("code", "message"),
 }
 

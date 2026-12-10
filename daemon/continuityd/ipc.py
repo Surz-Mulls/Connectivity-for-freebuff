@@ -24,7 +24,8 @@ from pathlib import Path
 from typing import Any
 
 from .config import api_config_path, ipc_socket_path, runtime_dir
-from .protocol import ProtocolError
+from .notes import NotesError
+from .protocol import Msg, ProtocolError
 from .session import SessionError
 
 MAX_REQUEST = 64 * 1024
@@ -311,6 +312,7 @@ class IPCServer:
                    "notifications_retention_days", "verification_code_handoff",
                    "files_auto_accept", "media_enabled",
                    "history_enabled", "history_retention_days", "adb_enabled",
+                   "input_enabled", "notes_enabled", "sync_enabled",
                    "discovery_enabled", "log_level"}
         settings = command.get("settings")
         if not isinstance(settings, dict):
@@ -351,6 +353,59 @@ class IPCServer:
 
     async def _cmd_network_ui(self, command: dict) -> dict:
         return self.manager.network.open_ui_hint()
+
+    async def _cmd_notes_list(self, command: dict) -> list[dict]:
+        return self.manager.notes.list(include_deleted=bool(command.get("include_deleted")))
+
+    async def _cmd_notes_create(self, command: dict) -> dict:
+        try:
+            return self.manager.notes.create(command.get("title", ""), command.get("body", ""))
+        except NotesError as exc:
+            raise ProtocolError(exc.code, exc.message) from exc
+
+    async def _cmd_notes_update(self, command: dict) -> dict:
+        try:
+            return self.manager.notes.update(command.get("id"), title=command.get("title"),
+                                             body=command.get("body"), done=command.get("done"))
+        except NotesError as exc:
+            raise ProtocolError(exc.code, exc.message) from exc
+
+    async def _cmd_notes_delete(self, command: dict) -> dict:
+        try:
+            return self.manager.notes.delete(command.get("id"))
+        except NotesError as exc:
+            raise ProtocolError(exc.code, exc.message) from exc
+
+    async def _cmd_notes_clear(self, command: dict) -> dict:
+        return {"cleared": self.manager.notes.clear()}
+
+    async def _cmd_notes_sync(self, command: dict) -> dict:
+        fingerprint = str(command.get("fingerprint", ""))
+        session = self.manager.session_for(fingerprint)
+        reply = await session.request(Msg.NOTES_SYNC, self.manager.notes.sync_payload(),
+                                      timeout=20)
+        try:
+            merged = self.manager.notes.merge(reply.get("body") or {})
+        except NotesError as exc:
+            raise ProtocolError(exc.code, exc.message) from exc
+        self.manager.emit("notes.synced", merged)
+        return merged
+
+    async def _cmd_photos_list(self, command: dict) -> list[dict]:
+        return await self.manager.list_photos(str(command.get("fingerprint", "")),
+                                               command.get("limit", 40))
+
+    async def _cmd_webcam_status(self, command: dict) -> dict:
+        return await self.manager.webcam_status()
+
+    async def _cmd_webcam_start(self, command: dict) -> dict:
+        return await self.manager.webcam_start(command.get("device"))
+
+    async def _cmd_webcam_stop(self, command: dict) -> dict:
+        return await self.manager.webcam_stop()
+
+    async def _cmd_peripherals_probe(self, command: dict) -> dict:
+        return await self.manager.probe_peripheral(command.get("kind"))
 
     async def _cmd_diagnostics_run(self, command: dict) -> dict:
         return self.manager.run_diagnostics()

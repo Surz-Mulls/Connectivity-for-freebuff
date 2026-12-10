@@ -58,6 +58,14 @@ object Protocol {
         const val PHONE_SMS = "phone.sms"
         const val PHONE_CONTACTS = "phone.contacts"
         const val DND_SET = "dnd.set"
+        const val NOTES_SYNC = "notes.sync"
+        const val INPUT_POINTER = "input.pointer"
+        const val INPUT_TEXT = "input.text"
+        const val INPUT_KEY = "input.key"
+        const val INPUT_STYLUS = "input.stylus"
+        const val PRESENTER_COMMAND = "presenter.command"
+        const val PHOTO_LIST = "photos.list"
+        const val PHOTO_RESULT = "photos.result"
         const val ERROR = "error"
         const val BYE = "bye"
     }
@@ -83,13 +91,18 @@ object Protocol {
         const val SMS_SEND = "sms.send"
         const val PHONE_CONTACTS = "phone.contacts"
         const val DND_CONTROL = "dnd.control"
+        const val NOTES_SYNC = "notes.sync"
+        const val PHOTOS_SHELF = "photos.shelf"
+        const val INPUT_TOUCHPAD = "input.touchpad"
+        const val INPUT_STYLUS = "input.stylus"
+        const val PRESENTER_CONTROL = "presenter.control"
 
         val androidDefault = listOf(
             CLIPBOARD_READ, CLIPBOARD_WRITE, FILES_SEND, FILES_RECEIVE,
             NOTIFICATIONS_MIRROR, NOTIFICATIONS_REPLY, NOTIFICATIONS_DISMISS,
             MEDIA_STATE, MEDIA_CONTROL,
             HANDOFF_OPEN, HANDOFF_SEND, FIND_RING, FIND_PING, STATUS_BATTERY,
-            CAMERA_CAPTURE, PHONE_DIAL, SMS_SEND
+            CAMERA_CAPTURE, PHONE_DIAL, SMS_SEND, NOTES_SYNC, PHOTOS_SHELF
         )
 
         /**

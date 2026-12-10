@@ -2,23 +2,34 @@ package dev.continuity.app
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Size
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +47,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +55,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,13 +67,17 @@ import dev.continuity.app.core.CameraCaptureRequest
 import dev.continuity.app.core.ContinuityService
 import dev.continuity.app.core.DesktopTarget
 import dev.continuity.app.core.MediaRelay
+import dev.continuity.app.core.NotesStore
 import dev.continuity.app.core.NotificationRelay
+import dev.continuity.app.core.PhotoShelf
 import dev.continuity.app.core.PairingLink
 import dev.continuity.app.core.PendingShare
 import dev.continuity.app.core.Store
 import dev.continuity.app.core.TransferProgress
 import dev.continuity.app.ui.Theme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
@@ -184,7 +203,7 @@ fun ContinuityScreen(store: Store) {
     val pairing by AppState.pairing.collectAsStateWithLifecycle()
     val log by AppState.log.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Connection", "Share", "Phone", "Privacy", "Diagnostics")
+    val tabs = listOf("Connection", "Share", "Phone", "Photos", "Input", "Notes", "Privacy", "Diagnostics")
     val pendingShares by AppState.pendingShares.collectAsStateWithLifecycle()
     val pendingPair by AppState.pendingPair.collectAsStateWithLifecycle()
     val pendingCamera by AppState.pendingCamera.collectAsStateWithLifecycle()
@@ -323,7 +342,10 @@ fun ContinuityScreen(store: Store) {
                 2 -> PhoneTab(contactsGranted) {
                     contactsPermission.launch(Manifest.permission.READ_CONTACTS)
                 }
-                3 -> PrivacyTab(store, onOpenDndSettings = {
+                3 -> PhotosTab(status, activity)
+                4 -> InputTab(status, store, activity)
+                5 -> NotesTab(store)
+                6 -> PrivacyTab(store, onOpenDndSettings = {
                     context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                 })
                 else -> DiagnosticsTab(status, log)
@@ -648,6 +670,274 @@ private fun PrivacyTab(store: Store, onOpenDndSettings: () -> Unit) {
             color = Theme.subtext,
             style = MaterialTheme.typography.bodySmall
         )
+    }
+}
+
+@Composable
+private fun PhotosTab(status: JSONObject, activity: MainActivity?) {
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(PhotoShelf.permissionGranted(context)) }
+    var photos by remember { mutableStateOf<List<PhotoShelf.Photo>>(emptyList()) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val permissions = if (Build.VERSION.SDK_INT >= 34) arrayOf(
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+    ) else arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        granted = PhotoShelf.permissionGranted(context)
+        AppState.note(if (granted) "photo access granted: " +
+            (if (result[Manifest.permission.READ_MEDIA_IMAGES] == true) "library" else "selected")
+        else "photo access denied; system picker remains available")
+    }
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) activity?.startFileSend(listOf(uri)) }
+    LaunchedEffect(granted) {
+        if (granted) photos = withContext(Dispatchers.IO) { PhotoShelf.query(context, 40) }
+    }
+    InfoCard("Recent photos") {
+        Text(
+            "The shelf reads only scoped photo metadata, never the whole gallery automatically. "
+                + "Android 14+ may grant selected photos only. Nothing leaves the phone until "
+                + "you select it and press Send.",
+            color = Theme.subtext
+        )
+        Text(
+            if (granted) "${photos.size} recent photo(s) visible"
+            else "Photo access is not granted. The system picker still works.",
+            color = if (granted) Theme.ok else Theme.warn
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { permissionLauncher.launch(permissions) }, enabled = !granted) {
+                Text("Allow photo access")
+            }
+            Button(onClick = {
+                picker.launch(androidx.activity.result.PickVisualMediaRequest(
+                    ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }) { Text("System picker") }
+            Button(
+                enabled = selected.isNotEmpty(),
+                onClick = {
+                    val uris = photos.filter { it.id in selected }.map { it.uri }
+                    selected = emptySet()
+                    activity?.startFileSend(uris)
+                }
+            ) { Text("Send selected (${selected.size})") }
+        }
+        photos.forEach { photo ->
+            var bitmap by remember(photo.id) { mutableStateOf<Bitmap?>(null) }
+            LaunchedEffect(photo.id) {
+                bitmap = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.loadThumbnail(photo.uri, Size(96, 96), null)
+                    }.getOrNull()
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                bitmap?.let {
+                    Image(it.asImageBitmap(), contentDescription = photo.name,
+                        modifier = Modifier.size(64.dp), contentScale = ContentScale.Crop)
+                }
+                Column(Modifier.padding(start = 8.dp)) {
+                    Text(photo.name, color = Theme.text)
+                    Text("${photo.mime} · ${photo.size} bytes", color = Theme.subtext)
+                }
+                Button(onClick = {
+                    selected = if (photo.id in selected) selected - photo.id else selected + photo.id
+                }) { Text(if (photo.id in selected) "Selected" else "Select") }
+            }
+        }
+        if (granted && photos.isEmpty()) {
+            Text("No visible photos. Use the system picker for a one-off send.", color = Theme.subtext)
+        }
+    }
+    InfoCard("Desktop state") {
+        val desktop = status.optJSONObject("desktop")
+        Text(desktop?.optString("name") ?: "No desktop connected",
+            color = if (desktop != null) Theme.ok else Theme.subtext)
+    }
+}
+
+@Composable
+private fun InputTab(status: JSONObject, store: Store, activity: MainActivity?) {
+    var enabled by remember { mutableStateOf(store.remoteInputEnabled) }
+    var text by remember { mutableStateOf("") }
+    val desktop = status.optJSONObject("desktop")
+    val caps = desktop?.optJSONArray("caps")
+    fun hasCap(name: String): Boolean =
+        (0 until (caps?.length() ?: 0)).any { caps?.optString(it) == name }
+    val touchpad = hasCap("input.touchpad")
+    val presenter = hasCap("presenter.control")
+    InfoCard("Remote input") {
+        Text(
+            "This sends small pointer and keyboard events to the paired desktop. It is off by "
+                + "default. The desktop also needs ydotool/wtype (or a permissioned uinput "
+                + "device) and its own input switch enabled.",
+            color = Theme.subtext
+        )
+        SwitchRow("Allow remote input from this phone", enabled) {
+            enabled = it; store.remoteInputEnabled = it
+        }
+        Text(
+            when {
+                desktop == null -> "No paired desktop connected."
+                !touchpad -> "Desktop did not advertise input.touchpad."
+                !enabled -> "Remote input is off on this phone."
+                else -> "Touchpad ready."
+            },
+            color = if (desktop != null && touchpad && enabled) Theme.ok else Theme.warn
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(240.dp)
+                .background(Theme.surface1)
+                .pointerInput(enabled, touchpad) {
+                    detectTapGestures(
+                        onTap = {
+                            if (enabled && touchpad) ContinuityService.current?.sendPointer("click")
+                        },
+                        onDoubleTap = {
+                            if (enabled && touchpad) {
+                                ContinuityService.current?.sendPointer("double_click")
+                            }
+                        },
+                        onLongPress = {
+                            if (enabled && touchpad) {
+                                ContinuityService.current?.sendPointer("right_click")
+                            }
+                        },
+                    )
+                }
+                .pointerInput(enabled, touchpad) {
+                    detectDragGestures { change, drag ->
+                        change.consume()
+                        if (enabled && touchpad) {
+                            ContinuityService.current?.sendPointer(
+                                "move", drag.x.toInt(), drag.y.toInt())
+                        }
+                    }
+                }
+        ) {
+            Text("Touchpad: tap, double-tap, long-press, drag",
+                color = Theme.subtext, modifier = Modifier.padding(12.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = enabled && touchpad,
+                onClick = { ContinuityService.current?.sendPointer("scroll", dy = 120) }) {
+                Text("Scroll down")
+            }
+            Button(enabled = enabled && touchpad,
+                onClick = { ContinuityService.current?.sendPointer("scroll", dy = -120) }) {
+                Text("Scroll up")
+            }
+            Button(enabled = enabled && touchpad,
+                onClick = { ContinuityService.current?.sendPointer("right_click") }) {
+                Text("Right click")
+            }
+        }
+        OutlinedTextField(value = text, onValueChange = { text = it },
+            label = { Text("Type on desktop") }, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = enabled && touchpad && text.isNotBlank(), onClick = {
+                ContinuityService.current?.sendText(text)
+                text = ""
+            }) { Text("Send text") }
+            Button(enabled = enabled && touchpad,
+                onClick = { ContinuityService.current?.sendKey("Return") }) { Text("Enter") }
+            Button(enabled = enabled && touchpad,
+                onClick = { ContinuityService.current?.sendKey("BackSpace") }) {
+                Text("Backspace")
+            }
+        }
+    }
+    InfoCard("Presenter") {
+        Text(
+            if (presenter) "Allowlisted slide actions are available to the desktop."
+            else "Desktop did not advertise presenter.control; no slide keys will be sent.",
+            color = if (presenter) Theme.ok else Theme.warn
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = enabled && presenter,
+                onClick = { ContinuityService.current?.sendPresenter("previous") }) {
+                Text("Previous")
+            }
+            Button(enabled = enabled && presenter,
+                onClick = { ContinuityService.current?.sendPresenter("next") }) {
+                Text("Next")
+            }
+            Button(enabled = enabled && presenter,
+                onClick = { ContinuityService.current?.sendPresenter("start") }) {
+                Text("Start")
+            }
+        }
+        Text("Blank/unblank is not exposed because no supported presentation API is present.",
+            color = Theme.subtext, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun NotesTab(store: Store) {
+    val context = LocalContext.current
+    val notes = remember { NotesStore(context) }
+    val version by AppState.notesVersion.collectAsStateWithLifecycle()
+    var tick by remember { mutableIntStateOf(0) }
+    var title by remember { mutableStateOf("") }
+    var body by remember { mutableStateOf("") }
+    var enabled by remember { mutableStateOf(store.notesEnabled) }
+    val items = remember(version, tick) { notes.list() }
+    fun changed() { tick++; AppState.notesVersion.value++ }
+    InfoCard("Notes and to-dos") {
+        Text(
+            "Local-first: records stay on this phone and this paired desktop. There is no cloud "
+                + "store. Deletes leave a tombstone and equal-revision edits keep both copies.",
+            color = Theme.subtext
+        )
+        SwitchRow("Notes enabled", enabled) {
+            enabled = it; store.notesEnabled = it
+        }
+        OutlinedTextField(value = title, onValueChange = { title = it.take(200) },
+            label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = body, onValueChange = { body = it.take(20000) },
+            label = { Text("Note / task") }, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = enabled && (title.isNotBlank() || body.isNotBlank()), onClick = {
+                runCatching { notes.create(title, body) }
+                    .onSuccess { title = ""; body = ""; changed() }
+                    .onFailure { AppState.note(it.message ?: "could not create note") }
+            }) { Text("Add") }
+            Button(enabled = enabled, onClick = {
+                ContinuityService.current?.syncNotes()
+                changed()
+            }) { Text("Sync with desktop") }
+        }
+        if (items.isEmpty()) Text("No notes yet.", color = Theme.subtext)
+        items.forEach { note ->
+            val id = note.optString("id")
+            val done = note.optBoolean("done")
+            Card(colors = CardDefaults.cardColors(containerColor = Theme.surface1),
+                modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(note.optString("title", "Untitled"), color = Theme.text,
+                        fontWeight = FontWeight.SemiBold)
+                    if (note.optString("body").isNotBlank()) {
+                        Text(note.optString("body"), color = Theme.subtext)
+                    }
+                    Text(if (done) "Done" else "Open",
+                        color = if (done) Theme.ok else Theme.warn)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            runCatching { notes.update(id, done = !done); changed() }
+                        }) { Text(if (done) "Reopen" else "Complete") }
+                        Button(onClick = {
+                            runCatching { notes.delete(id); changed() }
+                        }) { Text("Delete") }
+                    }
+                }
+            }
+        }
     }
 }
 

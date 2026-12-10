@@ -5,6 +5,33 @@ Newest entry on top. One entry per module. Status vocabulary: **implemented-and-
 
 ---
 
+## 2026-12-10 — Continuation pass: sync engine, notes, input, webcam, photo shelf
+
+Branch `Grok`, base `8996817` (published test.8). This pass did **not** finish the whole v6 scope.
+It adds real, tested code for the largest absent pieces and authors the UI wiring, but folder-sync
+phone transport, microphone, second screen, Wi-Fi Direct group formation, BLE proximity, full
+scanner/call-state and real hardware validation remain. The full traceability matrix is now
+[`docs/FEATURE_COMPLETION_MATRIX.md`](docs/FEATURE_COMPLETION_MATRIX.md); the ordered ledger is
+[`FEATURE_CAMPAIGN.md`](FEATURE_CAMPAIGN.md).
+
+| Module | Status | Evidence |
+|---|---|---|
+| Folder-sync engine | partial | `sync.py`; `test_sync.py` 10 cases cover both directions, edits, rename propagation, keep-both conflicts, delete preview/refusal/recoverable trash, tombstones, symlink/traversal attacks, interrupted staging and integrity failure. Android SAF and binary transport absent. |
+| Local notes/todos | implemented-and-tested (policy) | `notes.py`, `NotesPolicy.kt`, `NotesStore.kt`; daemon 6 + Android 3 cases for CRUD, tombstones, equal-revision conflicts, offline merge and corrupt persistence. Real two-device sync not run. |
+| Remote input | implemented-unverified | `input.py` validates/rate-limits pointer, text, allowlisted keys and stylus; exact `ydotool`/`wtype` argv; permissioned uinput pen path. `test_input.py` 8. Pointer crossing remains blocked; touchpad fallback exists. Android Input tab sends events only when both sides enable it. |
+| Webcam | implemented-unverified | `peripherals.py` manages a real scrcpy camera-to-V4L2 child and probes scrcpy/ADB/v4l2loopback. `test_peripherals.py` 5. No module/phone here. |
+| Photo shelf | implemented-unverified | `PhotoShelf.kt` scoped MediaStore/partial access, bounded thumbnails, multi-select send; `photos.list` validation and Qt shelf. No device run. |
+| Peripheral probes | partial/blocked | Second screen, Quick Share, Wi-Fi Direct and microphone report exact missing interfaces; no fake success. |
+| UI | partial | Qt `ToolsPage.qml`; Android Photos/Input/Notes tabs. Android compiles; QML not executed. |
+
+### Checks run
+
+Daemon **258 passed**. Android **63 tests, 0 failures**; lint **0 errors/14 warnings**;
+`assembleDebug` **BUILD SUCCESSFUL**. Theme drift check and `git diff --check` pass. No phone,
+Qt/Quickshell, Hyprland, PipeWire, BlueZ or v4l2loopback is available here.
+
+No new push or release was made: the completion gate is not met.
+
 ## 2026-12-09 — v6 campaign pass: CI, network, comms, DND, Bluetooth audio
 
 Branch `Grok`, on top of `e49552c`. This pass started the ordered v6 campaign. It did **not** finish

@@ -267,6 +267,7 @@ ApplicationWindow {
             TabButton { text: "DeX Workspace" }
             TabButton { text: "Phone" }
             TabButton { text: "Network" }
+            TabButton { text: "Tools" }
             TabButton { text: "Privacy" }
             TabButton { text: "Diagnostics" }
         }
@@ -288,6 +289,8 @@ ApplicationWindow {
             PhonePage { status: root.status; onCommand: root.command }
             // ---------------------------------------------------------------- Network
             NetworkPage { status: root.status; onCommand: root.command }
+            // ---------------------------------------------------------------- Tools
+            ToolsPage { status: root.status; onCommand: root.command }
             // ---------------------------------------------------------------- Privacy
             PrivacyPage { status: root.status; onCommand: root.command }
             // ---------------------------------------------------------------- Diagnostics

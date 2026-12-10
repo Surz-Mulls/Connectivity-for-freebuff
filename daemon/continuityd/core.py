@@ -22,7 +22,7 @@ from .audio import BluetoothAudio
 from .clipboard import ClipboardService
 from .comms import CommsService
 from .dbus_service import DaemonDBus
-from .config import PAUSABLE_FEATURES, Settings, runtime_dir
+from .config import PAUSABLE_FEATURES, Settings, data_dir, runtime_dir
 from .dex import DexError, DexService
 from .diagnostics import DiagnosticsRunner, export as export_report
 from .dnd import LocalDnd, RemoteDnd
@@ -34,10 +34,13 @@ from .discovery import (
 )
 from .history import ActivityStore
 from .identity import Identity
+from .input import InputController, InputError
 from .media import normalize_command as normalize_media_command
 from .media import normalize_state as normalize_media_state
 from .network import NetworkAssistant
+from .notes import NotesError, NotesStore
 from .notifications import NotificationService
+from .peripherals import PeripheralError, ProbeService, WebcamService, validate_photo_items
 from .protocol import Msg, ProtocolError, now_iso, sanitize_filename, validate_url
 from .session import Peer, Session, SessionError, advertised_capabilities, start_server
 from .transfers import TransferService
@@ -193,6 +196,10 @@ class DeviceManager:
         self.local_dnd = LocalDnd()
         self.remote_dnd = RemoteDnd()
         self.audio = BluetoothAudio()
+        self.notes = NotesStore(data_dir() / "notes.json", origin="desktop")
+        self.input = InputController()
+        self.webcam = WebcamService()
+        self.peripherals = ProbeService()
         # Local, metadata-only NetworkManager/USB-tether checks. No protocol capability is
         # advertised for this: the phone side only opens its own OEM settings screen.
         self.network = NetworkAssistant()
@@ -692,10 +699,44 @@ class DeviceManager:
                                "privacy is local-only; a peer cannot change this device's policy")
         if msg_type == Msg.DEX_PROBE:
             return await self.dex.probe()
-        if msg_type == Msg.SYNC_MANIFEST or msg_type == Msg.SYNC_PLAN:
+        if msg_type == Msg.NOTES_SYNC:
+            self._require_feature("notes", self.settings.notes_enabled)
+            try:
+                result = self.notes.merge({"records": body.get("records", [])})
+            except NotesError as exc:
+                raise SessionError(exc.code, exc.message) from exc
+            self.emit("notes.changed", result)
+            return self.notes.sync_payload()
+        if msg_type in (Msg.INPUT_POINTER, Msg.INPUT_TEXT, Msg.INPUT_KEY,
+                        Msg.INPUT_STYLUS, Msg.PRESENTER_COMMAND):
+            self._require_feature("input", self.settings.input_enabled)
+            try:
+                if msg_type == Msg.INPUT_POINTER:
+                    result = await self.input.pointer(body)
+                elif msg_type == Msg.INPUT_TEXT:
+                    result = await self.input.text(body.get("text"))
+                elif msg_type == Msg.INPUT_KEY:
+                    result = await self.input.key(body.get("key"))
+                elif msg_type == Msg.INPUT_STYLUS:
+                    result = self.input.stylus(body)
+                else:
+                    result = await self.input.presenter(body.get("action"))
+            except InputError as exc:
+                raise SessionError(exc.code, exc.message) from exc
+            self.emit("input.applied", {"kind": msg_type, "from": session.peer.name
+                                        if session.peer else ""})
+            return result
+        if msg_type in (Msg.SYNC_MANIFEST, Msg.SYNC_PLAN, Msg.SYNC_APPLY):
             raise SessionError("capability.denied",
-                               "folder sync is not implemented in this build")
+                               "folder sync has no configured root on this desktop")
+        if msg_type == Msg.PHOTO_LIST:
+            raise SessionError("capability.denied",
+                               "the desktop hosts no photo shelf of its own")
         raise SessionError("protocol.unsupported", f"no handler for {msg_type}")
+
+    def _require_feature(self, pause_name: str, enabled: bool) -> None:
+        if not enabled or not self.settings.feature_allowed(pause_name):
+            raise SessionError("privacy.blocked", f"{pause_name} is disabled or paused")
 
     async def _on_blob(self, session: Session, header: dict, data: bytes) -> None:
         if header.get("type") != Msg.FILE_CHUNK:
@@ -808,6 +849,38 @@ class DeviceManager:
         if not self.settings.feature_allowed("comms"):
             raise SessionError("privacy.blocked", "contact lookup is paused")
         return await self.comms.contacts(self.session_for(fingerprint), query)
+
+    async def list_photos(self, fingerprint: str, limit: object = 40) -> list[dict]:
+        """Ask the phone for a bounded, scoped photo-shelf page. No path is trusted."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
+            raise ProtocolError("protocol.json", "photo limit must be 1..50")
+        if not self.settings.files_enabled or not self.settings.feature_allowed("files"):
+            raise SessionError("privacy.blocked", "photo sharing is disabled")
+        session = self.session_for(fingerprint)
+        if "photos.shelf" not in (session.peer.caps if session.peer else set()):
+            raise SessionError("capability.denied", "the phone does not advertise photos.shelf")
+        reply = await session.request(Msg.PHOTO_LIST, {"limit": limit}, timeout=15)
+        items = validate_photo_items(reply.get("body") or {}, limit)
+        self.emit("photos.listed", {"count": len(items), "fingerprint": fingerprint})
+        return items
+
+    async def webcam_status(self) -> dict:
+        return await self.webcam.status()
+
+    async def webcam_start(self, device: object) -> dict:
+        try:
+            return await self.webcam.start(device)
+        except PeripheralError as exc:
+            raise ProtocolError(exc.code, exc.message) from exc
+
+    async def webcam_stop(self) -> dict:
+        return await self.webcam.stop()
+
+    async def probe_peripheral(self, kind: object) -> dict:
+        if kind not in ("second_screen", "quick_share", "wifi_direct", "microphone"):
+            raise ProtocolError("protocol.unsupported", "unknown peripheral probe")
+        method = getattr(self.peripherals, str(kind))
+        return await method()
 
     async def set_phone_dnd(self, fingerprint: str, enabled: object,
                             duration_s: object = 0) -> dict:
@@ -928,6 +1001,9 @@ class DeviceManager:
             "history_retention_days": self.settings.history_retention_days,
             "adb_enabled": self.settings.adb_enabled,
             "shizuku_enabled": self.settings.shizuku_enabled,
+            "input_enabled": self.settings.input_enabled,
+            "notes_enabled": self.settings.notes_enabled,
+            "sync_enabled": self.settings.sync_enabled,
         }
         return {
             "schema": "continuity.state/1",
@@ -967,6 +1043,15 @@ class DeviceManager:
             "network": self.network.cached(),
             "dnd": self.local_dnd.cached(),
             "audio": self.audio.cached(),
+            "notes": {"enabled": self.settings.notes_enabled,
+                      "items": self.notes.list()[:100]},
+            "input": {"enabled": self.settings.input_enabled,
+                      "ydotool": bool(self.input.tools.which("ydotool")),
+                      "wtype": bool(self.input.tools.which("wtype")),
+                      "tablet": self.input.tablet.status(),
+                      "last": self.input.last},
+            "webcam": self.webcam.cached(),
+            "peripherals": self.peripherals.cached(),
             "metrics": dict(self.metrics),
             "pairing": {"pending": [
                 {"fingerprint": fingerprint,

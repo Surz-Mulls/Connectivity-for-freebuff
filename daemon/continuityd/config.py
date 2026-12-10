@@ -18,7 +18,8 @@ CHUNK_SIZE = 256 * 1024
 #: Feature keys a user may pause from the privacy surface. These are local policy keys, not
 #: capabilities: pausing one never changes what is advertised, it only stops the local side from
 #: acting on that kind of traffic.
-PAUSABLE_FEATURES = ("clipboard", "notifications", "files", "media", "comms")
+PAUSABLE_FEATURES = ("clipboard", "notifications", "files", "media", "comms", "input",
+                     "notes", "sync")
 
 
 def _xdg(env: str, fallback: str) -> Path:
@@ -105,6 +106,11 @@ class Settings:
     # privileged integrations stay off until the user explicitly enables them
     adb_enabled: bool = False
     shizuku_enabled: bool = False
+    # Remote pointer/keyboard is opt-in and needs a local ydotool/wtype or a permissioned
+    # /dev/uinput device. Notes are local-only and enabled by default.
+    input_enabled: bool = False
+    notes_enabled: bool = True
+    sync_enabled: bool = False
     log_level: str = "info"
 
     def __post_init__(self) -> None:

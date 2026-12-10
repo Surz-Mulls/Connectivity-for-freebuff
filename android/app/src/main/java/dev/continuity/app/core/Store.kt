@@ -26,6 +26,9 @@ object AppState {
     /** Progress of the current outgoing file; null when idle. */
     val transfer = MutableStateFlow<TransferProgress?>(null)
 
+    /** Bumped after a notes create/edit/delete/sync so the UI re-reads the local store. */
+    val notesVersion = MutableStateFlow(0)
+
     /** Measured foreground state, set by [MainActivity]/onResume and onPause — never assumed. */
     @Volatile
     var activityVisible: Boolean = false
@@ -283,6 +286,16 @@ class Store(private val context: Context) {
     var privacyMode: Boolean
         get() = prefs.getBoolean("privacy_mode", false)
         set(value) = prefs.edit().putBoolean("privacy_mode", value).apply()
+
+    /** Remote pointer/keyboard is opt-in; the desktop must also advertise its backend. */
+    var remoteInputEnabled: Boolean
+        get() = prefs.getBoolean("remote_input_enabled", false)
+        set(value) = prefs.edit().putBoolean("remote_input_enabled", value).apply()
+
+    /** Local-first notes. Enabled by default; sync still needs a paired desktop. */
+    var notesEnabled: Boolean
+        get() = prefs.getBoolean("notes_enabled", true)
+        set(value) = prefs.edit().putBoolean("notes_enabled", value).apply()
 
     var expectedFingerprintValue: String?
         get() = prefs.getString("expected_fingerprint", null)

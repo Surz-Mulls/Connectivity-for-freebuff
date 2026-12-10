@@ -497,6 +497,7 @@ def _reply_type(msg_type: str) -> str:
         Msg.STATUS_REQUEST: Msg.STATUS,
         Msg.MEDIA_COMMAND: Msg.MEDIA_RESULT,
         Msg.DEX_PROBE: Msg.DEX_SESSION,
+        Msg.PHOTO_LIST: Msg.PHOTO_RESULT,
         Msg.PAIR_CONFIRM: Msg.PAIR_CONFIRM,
     }
     return mapping.get(msg_type, msg_type)
@@ -568,6 +569,12 @@ def advertised_capabilities(settings: Settings, *,
     # capability the daemon cannot serve is exactly what the protocol forbids.
     if settings.adb_enabled:
         caps.append("dex.session")
+    if settings.input_enabled:
+        caps += ["input.touchpad", "input.stylus", "presenter.control"]
+    if settings.notes_enabled:
+        caps.append("notes.sync")
+    if settings.sync_enabled:
+        caps.append("sync.folders")
     return sorted(set(caps))
 
 

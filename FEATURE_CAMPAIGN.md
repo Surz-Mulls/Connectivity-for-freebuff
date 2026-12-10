@@ -1,54 +1,50 @@
 # v6 feature campaign ledger
 
-Branch: `Grok`. This ledger is the ordered queue from the v6 contract. It is deliberately honest:
-a row is only `implemented-and-tested` when an automated check ran here; hardware-only acceptance
-stays `implemented-unverified` with the exact manual step; absent work stays `not-implemented`.
+Branch `Grok. This is the ordered queue from the v6 contract. Statuses are limited to the five
+meanings in `docs/FEATURE_COMPLETION_MATRIX.md`. A row never becomes complete because a control,
+capability name or mock exists.
 
-Current campaign commit(s) are recorded at the bottom after the local commit. Nothing in this file
-claims that the complete v6 queue is finished. The full queue was **not** completed in this pass.
-The remaining rows are listed with their real state.
+**The complete v6 product is still not finished.** This pass added real notes, remote-input,
+webcam, photo-shelf and peripheral-probe code plus a tested folder-sync engine. The remaining gaps
+are listed below and are not hidden.
 
 | # | Feature | Status | Evidence / precise limitation |
 |---|---|---|---|
-| 0 | Foundation, regression integrity and CI reliability | implemented-and-tested | Existing core suites pass (224 daemon tests). CI now uses `gradle/actions/setup-gradle@v6` with `cache-provider: basic` and `scripts/gradle-retry.sh`, which retries only HTTP 429/5xx, connection reset/refused, DNS failure and socket timeout, preserves every attempt's log, and never retries compile/test failures. Fixture `scripts/tests/test_gradle_retry.sh` passes. Android unit tests and APK assembly stay separate steps. No real phone/emulator or session bus is present here. |
-| 1 | Image clipboard, both directions | implemented-unverified | Landed in the previous pass (`6440ebb`): strict PNG/JPEG/WebP sniffing, 8 MiB/40 MP/16,384 px bounds, digest, opt-in capability, FileProvider URI. No Wayland clipboard or phone in this environment. |
-| 2 | Two-way folder sync (SAF roots, manifests, planner, apply loop) | **not-implemented** | No sync roots, manifest planner, tombstones, conflict copies or transfer-backed apply loop exists. `sync.folders` is not advertised and every sync request is refused. The campaign did not finish this module. |
-| 3 | Desktop-triggered photo and document scanner | implemented-unverified (photo; one-page scan) | `camera.request`/`camera.result` correlation, visible phone consent, JPEG return over chunked transfer. ML Kit multi-page scan/crop is absent and labelled as such. |
-| 4 | Recent-photo shelf and multi-select | **not-implemented** (system picker only) | AndroidX Photo Picker is the selected-content route. No MediaStore shelf, partial visual-media access or thumbnails exist. |
-| 5 | Hotspot, USB tether and network-recovery assistant | implemented-and-tested (daemon adapter), implemented-unverified (live) | `daemon/continuityd/network.py` lists saved NetworkManager profile names/UUIDs (never secrets), activates only a freshly listed saved Wi-Fi UUID through argv `nmcli`, detects USB RNDIS/NCM/ECM interfaces from sysfs driver metadata (no fixed interface name), reports default-route presence and guidance. Android keeps the user-clicked OEM hotspot/tethering settings button; it never toggles tethering. 7 daemon cases. No NetworkManager/USB tether/phone is present here. |
-| 6 | Calls, contacts and SMS continuity (separate capabilities) | implemented-and-tested (daemon validation), implemented-unverified (Android) | Separate `phone.dial`, `sms.send`, `phone.contacts` capabilities. The desktop validates the number/text and only asks the phone to open `ACTION_DIAL` or `ACTION_SENDTO`; no `CALL_PHONE`/`SEND_SMS`/role is requested. A background phone posts a tap-to-open notification instead of an illegal background activity start. Contacts require `READ_CONTACTS`, are capped at ten name/number pairs and are advertised only while granted. Call-state awareness and SMS notification-reply remain under notifications; no call log or SMS database is read. Daemon `test_comms.py` (7), Android `CommsPolicyTest` (3). No phone. |
-| 7 | OTP / verification-code handoff | implemented-unverified | `6440ebb`: off by default, narrow code-only classifier, source allowlist, sensitive clipboard and daemon auto-clear. Needs a real notification/app-op run. |
-| 8 | Phone as webcam | **not-implemented** | Needs scrcpy camera forwarding and v4l2loopback/PipeWire setup. Not built. |
-| 9 | Phone as microphone | **not-implemented** | No virtual source or input route. Bluetooth output routing (row 13) is not a microphone. |
-| 10 | Second screen / Sidecar | **not-implemented** | Needs Hyprland headless output plus encoded video transport and Android decode. Not built. |
-| 11 | Universal Control / phone-as-touchpad | **blocked** (pointer crossing); fallback **not-implemented** | InputCapture/EIS availability is unverified and the phone input channel is absent. No fallback touchpad was built. |
-| 12 | DeX workspace: truthful multi-app windows | implemented-unverified | `c40141e`: UUID-keyed sessions, process-group kill/reap, timeout cleanup, per-session stop, QML cards. Actual multi-window support on the Mi 12 is not tested. |
-| 13 | Bluetooth output-audio handoff | implemented-and-tested (adapter), implemented-unverified (live) | `daemon/continuityd/audio.py` reads paired/connected BlueZ devices and PipeWire/PulseAudio sinks, switches only to a freshly listed sink through argv `pactl set-default-sink`, never pairs/trusts/records. 4 daemon cases. No headset/PipeWire here. Phone-as-mic stays separate and absent. |
-| 14 | Wi-Fi Direct transport | **not-implemented** | No Android `WifiP2pManager` or Linux P2P path. USB tether/LAN remain the transports. |
-| 15 | Quick Share interoperability | **not-implemented** | No RQuickShare adapter, license review or bidirectional handoff. |
-| 16 | Drawing tablet / stylus | **not-implemented** | No uinput tablet or calibration UI. |
-| 17 | Presenter remote | **not-implemented** | No allowlisted presentation adapter or event schema. |
-| 18 | Do Not Disturb coordination | implemented-and-tested (local daemon + phone handler contract), implemented-unverified (Android) | Local desktop DND detects `dunstctl`, reads `is-paused`, and changes only through `set-paused true|false`. The phone exposes `dnd.control` only after both a user opt-in and notification-policy access; it applies `INTERRUPTION_FILTER_PRIORITY`/`ALL`, keeps the restore timer and restores the previous filter. `test_dnd.py` (5) and `dnd.set` protocol validation. No dunst/phone here. |
-| 19 | Proximity and presence | **not-implemented** | No BLE presence, identifiers or auto-lock. |
-| 20 | Shared local notes and to-dos | **not-implemented** | No record store or conflict UI. |
-| 21 | Final cross-feature integration and target UX | **partial** | New Qt pages (`PhonePage.qml`, `NetworkPage.qml`) and Android Phone/DND controls are authored; Qt/Compose were not run. Android compiles and JVM tests pass. The complete integration pass and live UI review did not happen. |
+| 0 | Foundation, regression integrity, CI reliability | implemented-and-tested | 258 daemon tests pass. Gradle retry fixture and Android build checks pass. No phone/session bus/Qt runtime here. |
+| 1 | Image clipboard | implemented-unverified | Previous implementation and tests. No Wayland or phone run. |
+| 2 | Two-way folder sync | **partial** | `sync.py` is a real content-addressed engine: validated manifests, additions/edits/renames, hash-based comparison, atomic staging, recoverable trash, tombstones, keep-both conflicts, deletion preview gate, traversal/symlink defence. `test_sync.py` covers both directions, edits, renames, conflicts, deletion refusal/authorization, symlink escape, interrupted staging and integrity failure. **Missing:** Android SAF root workflow and the binary manifest/pull/push transport. No phone folder grant exists. |
+| 3 | Camera / document scan | **partial** | Existing photo path and one-page scan fallback. Multi-page capture, edge detection, perspective correction, page ordering and PDF export are absent. |
+| 4 | Recent-photo shelf | implemented-unverified | Android `PhotoShelf.kt` uses scoped MediaStore, partial visual-media permission, bounded thumbnails and multi-select send through the existing verified transfer. `photos.list` metadata is validated by the desktop. No device grant/thumbnail run. |
+| 5 | Network/tether assistant | implemented-and-tested (adapter) | `test_network.py` 7 cases. No live NetworkManager. |
+| 6 | Calls/contacts/SMS | **partial** | Dial/SMS compose/contacts are implemented; incoming/ongoing call state and call audio are not. `test_comms.py` 7, `CommsPolicyTest` 3. |
+| 7 | OTP handoff | implemented-unverified | Previous implementation. No sensitive-notification run. |
+| 8 | Phone as webcam | implemented-unverified | `peripherals.py` manages a real `scrcpy --video-source=camera --v4l2-sink=…` child with explicit start/stop, version/ADB/v4l2loopback probes and cleanup. `test_peripherals.py` covers refusal and teardown. No v4l2loopback or phone here. |
+| 9 | Phone microphone | **blocked** | Exact blocker: no capture transport and no virtual-source endpoint. `ProbeService.microphone()` reports the absence and is explicitly not Bluetooth output. Fallback: Bluetooth output routing only. |
+| 10 | Second screen / extended desktop | **blocked** | Exact blocker: no authenticated Android video-decode/transport endpoint; a recorded Hyprland headless output alone is not an extended display. `ProbeService.second_screen()` probes `hyprctl`/`wf-recorder` and reports `blocked`. Fallback: managed scrcpy DeX/mirror session. |
+| 11 | Universal Control / touchpad | **partial** | Touchpad/keyboard/stylus/presenter backend `input.py` with strict event validation, rate limit, ydotool/wtype argv and a permissioned uinput tablet. Android touchpad UI sends real events. Pointer crossing is **blocked** by unverified InputCapture/EIS; touchpad fallback is implemented. `test_input.py` 8 cases. |
+| 12 | DeX workspace | implemented-unverified | Sessions, capability probing and fake ADB/scrcpy tests. Real Mi 12 multi-window unverified. |
+| 13 | Bluetooth output audio | implemented-unverified | `test_audio.py` 4. No headset. |
+| 14 | Wi-Fi Direct | **partial** | `ProbeService.wifi_direct()` can start `wpa_cli p2p_find`; no group formation, address negotiation, Android P2P UI or authenticated transport reuse. LAN/USB remains the fallback. |
+| 15 | Quick Share interoperability | **blocked** | No stable non-interactive RQuickShare send contract was found; Continuity does not wrap the GUI blindly or redistribute it. Android share-sheet fallback remains. |
+| 16 | Drawing tablet / stylus | **partial** | Calibrated coordinate mapping, pressure/tilt/eraser fields and a real uinput pen path when `/dev/uinput` is already writable. No permissioned device or stylus hardware here. |
+| 17 | Presenter remote | implemented-unverified | Allowlisted previous/next/first/last/start/exit actions through wtype; blank/unblank is explicitly unsupported. Android presenter buttons check the desktop capability. `test_input.py`. |
+| 18 | DND coordination | implemented-unverified | Local dunst adapter and phone DND; no live run. |
+| 19 | Proximity/presence | **partial** | BLE identifiers/advertising are not implemented. Authenticated session and mDNS last-seen remain the fallback; automatic unlock is absent. |
+| 20 | Shared local notes/to-dos | implemented-and-tested (policy/store) | Daemon `notes.py` and Android `NotesPolicy.kt`/`NotesStore.kt`: local-only CRUD, versions, tombstones, keep-both conflict copies, offline merge and corrupted-store recovery. `test_notes.py` 6, `NotesPolicyTest` 3. Real two-device sync journey unverified. |
+| 21 | Integration/UI | **partial** | New Qt `ToolsPage.qml` for webcam, probes, notes and photo shelf; Android Photos/Input/Notes tabs. Android compiles, JVM tests and lint pass. QML was not executed (no Qt runtime). Folder-sync UI is absent. |
 
-## Campaign checks
+## Checks run this pass
 
 ```
 .venv/bin/python -m pytest -q daemon/tests --disable-warnings
-224 passed
+258 passed
 ```
 
-Android `:app:testDebugUnitTest` passed locally with 60 tests, 0 failures, 0 skipped.
-`scripts/tests/test_gradle_retry.sh` passes. `:app:lintDebug` is 0 errors/14 warnings and
-`:app:assembleDebug` is BUILD SUCCESSFUL; debug APK 29,383,787 B, SHA-256 `34250d23…`.
+Android `:app:testDebugUnitTest` → 63 tests, 0 failures, 0 skipped. `:app:lintDebug` → 0 errors,
+14 warnings. `:app:assembleDebug` → BUILD SUCCESSFUL.
 
-## Local commits
+## Not finished, therefore not released
 
-Feature work is staged as one local commit because the shared daemon wiring files (`core.py`,
-`ipc.py`, `cli.py`) contain changes for several modules; splitting them would stage incomplete
-call graphs. The module commit is `be18fdb436ba7b15d57f9e6c141226893a31fc6d`; it carries CI
-reliability, the network assistant, calls/contacts/SMS handoff, DND coordination and Bluetooth
-output audio. A following documentation/release-preparation commit records the final candidate,
-artifact hashes and any push/CI result. This ledger does not claim the full v6 queue is complete.
+The completion gate in the prompt is not met. Folder-sync phone transport, the full scanner,
+call state/audio, microphone, second screen, Wi-Fi Direct group formation, BLE proximity and real
+device/session validation remain. No new branch push or release was made for this local pass.
