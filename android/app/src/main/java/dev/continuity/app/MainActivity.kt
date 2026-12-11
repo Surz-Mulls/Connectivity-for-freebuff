@@ -40,6 +40,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
@@ -52,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +63,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.continuity.app.core.AppState
 import dev.continuity.app.core.CameraCaptureRequest
@@ -72,11 +75,15 @@ import dev.continuity.app.core.NotificationRelay
 import dev.continuity.app.core.PhotoShelf
 import dev.continuity.app.core.PairingLink
 import dev.continuity.app.core.PendingShare
+import dev.continuity.app.core.ScanPolicy
+import dev.continuity.app.core.ScanStore
 import dev.continuity.app.core.Store
+import dev.continuity.app.core.SyncState
 import dev.continuity.app.core.TransferProgress
 import dev.continuity.app.ui.Theme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -203,11 +210,13 @@ fun ContinuityScreen(store: Store) {
     val pairing by AppState.pairing.collectAsStateWithLifecycle()
     val log by AppState.log.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Connection", "Share", "Phone", "Photos", "Input", "Notes", "Privacy", "Diagnostics")
+    val tabs = listOf("Connection", "Share", "Phone", "Photos", "Sync", "Input",
+        "Notes", "Privacy", "Diagnostics")
     val pendingShares by AppState.pendingShares.collectAsStateWithLifecycle()
     val pendingPair by AppState.pendingPair.collectAsStateWithLifecycle()
     val pendingCamera by AppState.pendingCamera.collectAsStateWithLifecycle()
     val transfer by AppState.transfer.collectAsStateWithLifecycle()
+    val syncState by AppState.syncState.collectAsStateWithLifecycle()
     var cameraUri by remember { mutableStateOf<Uri?>(null) }
     var cameraFile by remember { mutableStateOf<File?>(null) }
     var contactsGranted by remember { mutableStateOf(store.contactsGranted) }
@@ -224,6 +233,47 @@ fun ContinuityScreen(store: Store) {
     ) { uri ->
         if (uri != null) activity?.startFileSend(listOf(uri))
         else AppState.note("photo selection cancelled")
+    }
+    var scanPages by remember { mutableStateOf<List<File>>(emptyList()) }
+    var scanFile by remember { mutableStateOf<File?>(null) }
+    val scanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val file = scanFile
+        scanFile = null
+        if (ok && file != null) {
+            val next = ScanPolicy.add(
+                scanPages.map { ScanPolicy.Page(it.absolutePath, it.lastModified()) },
+                ScanPolicy.Page(file.absolutePath, System.currentTimeMillis()),
+            )
+            if (next == null) {
+                file.delete()
+                AppState.note("scan page limit reached (${ScanPolicy.MAX_PAGES})")
+            } else {
+                scanPages = next.map { File(it.path) }
+            }
+        } else {
+            file?.delete()
+        }
+    }
+    val treePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri == null) {
+            AppState.note("folder selection cancelled")
+        } else {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            val persisted = runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, flags)
+            }.isSuccess
+            if (!persisted) {
+                AppState.note("the folder grant could not be persisted")
+            } else {
+                store.syncRootUri = uri.toString()
+                store.syncRootName = DocumentFile.fromTreeUri(context, uri)?.name
+                    ?: "selected folder"
+                AppState.note("sync folder selected: ${store.syncRootName}")
+            }
+        }
     }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val request = pendingCamera
@@ -257,7 +307,8 @@ fun ContinuityScreen(store: Store) {
                     color = Theme.subtext,
                     modifier = Modifier.padding(start = 20.dp, bottom = 12.dp)
                 )
-                TabRow(selectedTabIndex = tab, containerColor = Theme.mantle) {
+                ScrollableTabRow(selectedTabIndex = tab, containerColor = Theme.mantle,
+                    edgePadding = 8.dp) {
                     tabs.forEachIndexed { index, title ->
                         Tab(
                             selected = tab == index,
@@ -342,10 +393,41 @@ fun ContinuityScreen(store: Store) {
                 2 -> PhoneTab(contactsGranted) {
                     contactsPermission.launch(Manifest.permission.READ_CONTACTS)
                 }
-                3 -> PhotosTab(status, activity)
-                4 -> InputTab(status, store, activity)
-                5 -> NotesTab(store)
-                6 -> PrivacyTab(store, onOpenDndSettings = {
+                3 -> PhotosTab(
+                    status = status,
+                    activity = activity,
+                    scanPages = scanPages,
+                    onAddPage = {
+                        val file = ScanStore.newPageFile(context)
+                        scanFile = file
+                        scanLauncher.launch(FileProvider.getUriForFile(
+                            context, "${context.packageName}.files", file))
+                    },
+                    onMovePage = { from, to ->
+                        scanPages = ScanPolicy.move(
+                            scanPages.map { ScanPolicy.Page(it.absolutePath, it.lastModified()) },
+                            from, to,
+                        ).map { File(it.path) }
+                    },
+                    onRemovePage = { index ->
+                        scanPages.getOrNull(index)?.delete()
+                        scanPages = scanPages.filterIndexed { i, _ -> i != index }
+                    },
+                    onClearPages = {
+                        scanPages.forEach { it.delete() }
+                        scanPages = emptyList()
+                    },
+                )
+                4 -> SyncTab(
+                    status = status,
+                    store = store,
+                    syncState = syncState,
+                    onChooseFolder = { treePicker.launch(null) },
+                    onSyncNow = { activity?.startService(ContinuityService.ACTION_SYNC_NOW) },
+                )
+                5 -> InputTab(status, store, activity)
+                6 -> NotesTab(store)
+                7 -> PrivacyTab(store, onOpenDndSettings = {
                     context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                 })
                 else -> DiagnosticsTab(status, log)
@@ -674,7 +756,15 @@ private fun PrivacyTab(store: Store, onOpenDndSettings: () -> Unit) {
 }
 
 @Composable
-private fun PhotosTab(status: JSONObject, activity: MainActivity?) {
+private fun PhotosTab(
+    status: JSONObject,
+    activity: MainActivity?,
+    scanPages: List<File>,
+    onAddPage: () -> Unit,
+    onMovePage: (Int, Int) -> Unit,
+    onRemovePage: (Int) -> Unit,
+    onClearPages: () -> Unit,
+) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(PhotoShelf.permissionGranted(context)) }
     var photos by remember { mutableStateOf<List<PhotoShelf.Photo>>(emptyList()) }
@@ -753,10 +843,162 @@ private fun PhotosTab(status: JSONObject, activity: MainActivity?) {
             Text("No visible photos. Use the system picker for a one-off send.", color = Theme.subtext)
         }
     }
+    ScanCard(
+        pages = scanPages,
+        activity = activity,
+        onAddPage = onAddPage,
+        onMovePage = onMovePage,
+        onRemovePage = onRemovePage,
+        onClearPages = onClearPages,
+    )
     InfoCard("Desktop state") {
         val desktop = status.optJSONObject("desktop")
         Text(desktop?.optString("name") ?: "No desktop connected",
             color = if (desktop != null) Theme.ok else Theme.subtext)
+    }
+}
+
+@Composable
+private fun ScanCard(
+    pages: List<File>,
+    activity: MainActivity?,
+    onAddPage: () -> Unit,
+    onMovePage: (Int, Int) -> Unit,
+    onRemovePage: (Int) -> Unit,
+    onClearPages: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    fun savePdf(alsoSend: Boolean) {
+        if (pages.isEmpty() || busy) return
+        busy = true
+        scope.launch {
+            val uri = withContext(Dispatchers.IO) {
+                ScanStore.writePdf(context, pages, ScanPolicy.pdfName(System.currentTimeMillis()))
+            }
+            busy = false
+            if (uri == null) {
+                AppState.note("PDF export failed")
+            } else {
+                AppState.note("scan saved to Downloads (${pages.size} page(s))")
+                if (alsoSend) activity?.startFileSend(listOf(uri))
+            }
+        }
+    }
+    InfoCard("Scan pages into a PDF") {
+        Text(
+            "Capture one page at a time with the system camera. Order and remove pages here, "
+                + "then save one PDF to Downloads or send it to the paired computer. "
+                + "Edge detection and perspective correction are not applied in this build.",
+            color = Theme.subtext,
+        )
+        Text(
+            if (pages.isEmpty()) "No pages yet"
+            else "${pages.size} page(s), in this order",
+            color = if (pages.isEmpty()) Theme.subtext else Theme.ok,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onAddPage, enabled = pages.size < ScanPolicy.MAX_PAGES) {
+                Text(if (pages.isEmpty()) "Add page" else "Add page (${pages.size + 1})")
+            }
+            Button(onClick = { savePdf(false) }, enabled = pages.isNotEmpty() && !busy) {
+                Text(if (busy) "Working..." else "Save PDF")
+            }
+            Button(onClick = { savePdf(true) }, enabled = pages.isNotEmpty() && !busy) {
+                Text("Send PDF")
+            }
+            Button(onClick = onClearPages, enabled = pages.isNotEmpty() && !busy) {
+                Text("Clear")
+            }
+        }
+        pages.forEachIndexed { index, file ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Page ${index + 1}", color = Theme.text)
+                    Text("${file.name} - ${file.length()} bytes", color = Theme.subtext,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Button(onClick = { onMovePage(index, index - 1) }, enabled = index > 0) {
+                    Text("Up")
+                }
+                Button(
+                    onClick = { onMovePage(index, index + 1) },
+                    enabled = index < pages.lastIndex,
+                ) { Text("Down") }
+                Button(onClick = { onRemovePage(index) }) { Text("Remove") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncTab(
+    status: JSONObject,
+    store: Store,
+    syncState: SyncState,
+    onChooseFolder: () -> Unit,
+    onSyncNow: () -> Unit,
+) {
+    var enabled by remember { mutableStateOf(store.syncEnabled) }
+    val desktop = status.optJSONObject("desktop")
+    val caps = desktop?.optJSONArray("caps")
+    val desktopSupports = (0 until (caps?.length() ?: 0)).any {
+        caps?.optString(it) == "sync.folders"
+    }
+    InfoCard("Folder sync") {
+        Text(
+            "Pick one phone folder. The paired computer plans every change and shows you a "
+                + "preview before anything moves. Both directions are supported. The computer "
+                + "keeps its own deletions in a recoverable trash; a deletion this app applies "
+                + "to the selected folder is permanent.",
+            color = Theme.subtext,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = enabled, onCheckedChange = {
+                enabled = it
+                store.syncEnabled = it
+                AppState.note(if (it) "folder sync enabled; reconnect so the computer sees it"
+                else "folder sync disabled")
+            })
+            Text(
+                if (enabled) "Folder sync is on" else "Folder sync is off",
+                color = if (enabled) Theme.ok else Theme.subtext,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        Text(
+            if (store.syncRootUri.isEmpty()) "No phone folder selected"
+            else "Folder: ${store.syncRootName.ifEmpty { "selected" }}",
+            color = if (store.syncRootUri.isEmpty()) Theme.warn else Theme.text,
+        )
+        Text(
+            when {
+                desktop == null -> "No computer connected"
+                desktopSupports -> "Connected computer: folder sync is available"
+                else -> "The computer has no approved sync folder yet"
+            },
+            color = if (desktopSupports) Theme.ok else Theme.warn,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            if (syncState.running) "Sync running" else "Last result: ${syncState.summary}",
+            color = if (syncState.running) Theme.accent else Theme.subtext,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onChooseFolder) { Text("Choose folder") }
+            Button(
+                onClick = onSyncNow,
+                enabled = enabled && store.syncRootUri.isNotEmpty() &&
+                    desktopSupports && !syncState.running,
+            ) { Text(if (syncState.running) "Syncing..." else "Sync now") }
+        }
+        Text(
+            "Limits: 3,000 files per folder, 2 GiB per file, 64 KiB chunks. A folder "
+                + "over a limit fails clearly instead of being partly synced.",
+            color = Theme.subtext,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 

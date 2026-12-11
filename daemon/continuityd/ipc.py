@@ -322,6 +322,8 @@ class IPCServer:
                 raise ProtocolError("protocol.unsupported", f"setting {key!r} is not settable")
             setattr(self.manager.settings, key, _validated_setting(self.manager.settings, key, value))
         self.manager.settings.save()
+        if "sync_enabled" in settings:
+            self.manager.refresh_capabilities()
         self.manager.bus.emit("settings.changed", self.manager.settings.public())
         return self.manager.settings.public()
 
@@ -406,6 +408,36 @@ class IPCServer:
 
     async def _cmd_peripherals_probe(self, command: dict) -> dict:
         return await self.manager.probe_peripheral(command.get("kind"))
+
+    async def _cmd_sync_status(self, command: dict) -> dict:
+        return self.manager.sync.status()
+
+    async def _cmd_sync_set_root(self, command: dict) -> dict:
+        path = Path(str(command.get("path", ""))).expanduser()
+        if not path.is_dir():
+            raise ProtocolError("protocol.json", "sync root must be an existing directory")
+        status = self.manager.sync.configure(path)
+        self.manager.refresh_capabilities()
+        return status
+
+    async def _cmd_sync_clear_root(self, command: dict) -> dict:
+        status = self.manager.sync.clear()
+        self.manager.refresh_capabilities()
+        return status
+
+    async def _cmd_sync_forget_peer(self, command: dict) -> dict:
+        return self.manager.sync.forget_peer(str(command.get("fingerprint", "")))
+
+    async def _cmd_sync_approve(self, command: dict) -> dict:
+        approved = command.get("approved")
+        if not isinstance(approved, bool):
+            raise ProtocolError("protocol.json", "approved must be a boolean")
+        resolved = self.manager.resolve_sync(
+            str(command.get("run_id", "")), approved,
+            bool(command.get("allow_deletions", False)))
+        if not resolved:
+            raise ProtocolError("protocol.unsupported", "no pending sync plan")
+        return {"resolved": True}
 
     async def _cmd_diagnostics_run(self, command: dict) -> dict:
         return self.manager.run_diagnostics()

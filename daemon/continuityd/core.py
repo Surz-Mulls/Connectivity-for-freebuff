@@ -43,6 +43,8 @@ from .notifications import NotificationService
 from .peripherals import PeripheralError, ProbeService, WebcamService, validate_photo_items
 from .protocol import Msg, ProtocolError, now_iso, sanitize_filename, validate_url
 from .session import Peer, Session, SessionError, advertised_capabilities, start_server
+from .sync import SyncError
+from .sync_transport import SyncService
 from .transfers import TransferService
 from .trust import TrustStore
 
@@ -187,7 +189,8 @@ class DeviceManager:
         # Image capability is negotiated only when the local clipboard can actually enumerate,
         # read and write image MIME types. A setting alone is not a handler.
         self.capabilities = advertised_capabilities(
-            settings, clipboard_images_supported=self.clipboard.backend.supports_images)
+            settings, clipboard_images_supported=self.clipboard.backend.supports_images,
+            sync_root_configured=bool(self.settings.sync_root))
         self.notifications = NotificationService(settings, self.emit)
         self.transfers = TransferService(settings, self.emit, approver=self._approve_transfer)
         self.transfers.image_sink = self.clipboard.accept_image_bytes
@@ -197,6 +200,8 @@ class DeviceManager:
         self.remote_dnd = RemoteDnd()
         self.audio = BluetoothAudio()
         self.notes = NotesStore(data_dir() / "notes.json", origin="desktop")
+        self.sync = SyncService(settings, data_dir() / "sync-state.json", self.emit,
+                                approver=self._approve_sync)
         self.input = InputController()
         self.webcam = WebcamService()
         self.peripherals = ProbeService()
@@ -222,6 +227,8 @@ class DeviceManager:
         #: transfer_id -> (future, request payload); exposed as ``pending_transfers`` in the
         #: snapshot so the desktop UI can render the approval prompt (§ pending-transfer UI)
         self._pending_transfers: dict[str, tuple[asyncio.Future, dict]] = {}
+        #: run_id -> (future, preview); the desktop UI approves a sync plan before any byte moves
+        self._pending_syncs: dict[str, tuple[asyncio.Future, dict]] = {}
         #: camera request ids issued by this desktop, with their issue time (bounded below)
         self._camera_requests: dict[str, float] = {}
         self.last_error = ""
@@ -246,6 +253,15 @@ class DeviceManager:
         dbus = getattr(self, "dbus", None)
         if dbus is not None:
             dbus.notify()
+
+    def refresh_capabilities(self) -> list[str]:
+        """Recompute what this desktop advertises after a local backend or root changes."""
+        self.capabilities = advertised_capabilities(
+            self.settings,
+            clipboard_images_supported=self.clipboard.backend.supports_images,
+            sync_root_configured=bool(self.settings.sync_root),
+        )
+        return self.capabilities
 
     # ---------------------------------------------------------------- lifecycle
     async def start(self) -> None:
@@ -627,6 +643,29 @@ class DeviceManager:
         finally:
             self._pending_transfers.pop(str(info["transfer_id"]), None)
 
+    async def _approve_sync(self, preview: dict) -> dict:
+        """Ask the desktop UI to approve one plan, including whether deletions are allowed."""
+        run_id = str(preview.get("run_id", ""))
+        future: asyncio.Future = asyncio.get_running_loop().create_future()
+        self._pending_syncs[run_id] = (future, dict(preview))
+        self.emit("sync.preview", preview)
+        try:
+            return await asyncio.wait_for(future, 60)
+        except (asyncio.TimeoutError, TimeoutError):
+            return {"approved": False, "reason": "approval timed out"}
+        finally:
+            self._pending_syncs.pop(run_id, None)
+
+    def resolve_sync(self, run_id: str, approved: bool,
+                     allow_deletions: bool = False) -> bool:
+        entry = self._pending_syncs.get(str(run_id))
+        future = entry[0] if isinstance(entry, tuple) else None
+        if future is None or future.done():
+            return False
+        future.set_result({"approved": bool(approved),
+                           "allow_deletions": bool(approved and allow_deletions)})
+        return True
+
     def resolve_transfer(self, transfer_id: str, accept: bool) -> bool:
         entry = self._pending_transfers.get(transfer_id)
         future = entry[0] if isinstance(entry, tuple) else entry
@@ -726,9 +765,20 @@ class DeviceManager:
             self.emit("input.applied", {"kind": msg_type, "from": session.peer.name
                                         if session.peer else ""})
             return result
-        if msg_type in (Msg.SYNC_MANIFEST, Msg.SYNC_PLAN, Msg.SYNC_APPLY):
+        if msg_type in (Msg.SYNC_MANIFEST, Msg.SYNC_READ, Msg.SYNC_PUT_DONE, Msg.SYNC_APPLY):
+            try:
+                if msg_type == Msg.SYNC_MANIFEST:
+                    return await self.sync.on_manifest(session, body)
+                if msg_type == Msg.SYNC_READ:
+                    return await self.sync.on_read(session, body)
+                if msg_type == Msg.SYNC_PUT_DONE:
+                    return await self.sync.on_put_done(session, body)
+                return self.sync.on_result(session, body)
+            except SyncError as exc:
+                raise SessionError(exc.code, exc.message) from exc
+        if msg_type == Msg.SYNC_PLAN:
             raise SessionError("capability.denied",
-                               "folder sync has no configured root on this desktop")
+                               "the desktop plans folder sync; a phone cannot send a plan")
         if msg_type == Msg.PHOTO_LIST:
             raise SessionError("capability.denied",
                                "the desktop hosts no photo shelf of its own")
@@ -739,9 +789,17 @@ class DeviceManager:
             raise SessionError("privacy.blocked", f"{pause_name} is disabled or paused")
 
     async def _on_blob(self, session: Session, header: dict, data: bytes) -> None:
-        if header.get("type") != Msg.FILE_CHUNK:
-            raise ProtocolError("protocol.unsupported", "unexpected binary frame")
-        await self.transfers.on_chunk(session, header, data)
+        frame_type = header.get("type")
+        if frame_type == Msg.FILE_CHUNK:
+            await self.transfers.on_chunk(session, header, data)
+            return
+        if frame_type == Msg.SYNC_CHUNK:
+            try:
+                await self.sync.on_chunk(session, header, data)
+            except SyncError as exc:
+                raise SessionError(exc.code, exc.message) from exc
+            return
+        raise ProtocolError("protocol.unsupported", "unexpected binary frame")
 
     def _update_status(self, session: Session, body: dict) -> None:
         if not session.peer:
@@ -1045,6 +1103,17 @@ class DeviceManager:
             "audio": self.audio.cached(),
             "notes": {"enabled": self.settings.notes_enabled,
                       "items": self.notes.list()[:100]},
+            "sync": self.sync.status(),
+            "pending_sync": [
+                {"run_id": run_id, "expires_in_s": 60,
+                 "peer": entry[1].get("peer", ""),
+                 "changes": entry[1].get("changes", 0),
+                 "deletions": entry[1].get("deletions", []),
+                 "requires_deletion_authorization":
+                     entry[1].get("requires_deletion_authorization", False)}
+                for run_id, entry in list(self._pending_syncs.items())
+                if isinstance(entry, tuple) and not entry[0].done()
+            ],
             "input": {"enabled": self.settings.input_enabled,
                       "ydotool": bool(self.input.tools.which("ydotool")),
                       "wtype": bool(self.input.tools.which("wtype")),

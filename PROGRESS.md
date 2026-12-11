@@ -5,6 +5,26 @@ Newest entry on top. One entry per module. Status vocabulary: **implemented-and-
 
 ---
 
+## 2026-12-11 — Folder-sync transport, SAF folder workflow, multi-page scan (candidate v0.1.0-test.9)
+
+Branch `Grok`, on top of `7f45d58`. This pass finished the two items the previous pass left open:
+the phone side of folder sync (SAF root, manifest, chunked pull/push) and multi-page document
+scanning with PDF export. The completion matrix records what is still unverified.
+
+| Module | Status | Evidence |
+|---|---|---|
+| Folder sync transport | implemented-unverified | `sync_transport.py` turns one engine plan into `phone_write` / `desktop_write` / `phone_delete` / `phone_rename`, coordinates `sync.manifest` -> preview -> `sync.read` / `sync.chunk` + `sync.put.done` -> `sync.apply`, verifies every file against the approved SHA-256, keeps the baseline only from converged content, and expires runs with their staging files. `test_sync_transport.py` 16 cases: two-way bytes, no-op baseline, deletion refusal and authorization, recoverable trash/tombstone, traversal, source change, digest mismatch, out-of-order chunk, conflicts, run ownership, binding mismatch, disabled/unconfigured refusal. |
+| Android SAF sync | implemented-unverified | `SyncPolicy.kt` mirrors path/limit validation and parses a plan strictly; `SyncStore.kt` scans, imports, exports, moves and deletes only inside the persisted tree grant; `ContinuityService.syncNow()` drives the run and reports counts only; Sync tab chooses a folder (`ACTION_OPEN_DOCUMENT_TREE` + persisted permission) and runs a pass. JVM `SyncPolicyTest` 9 cases. |
+| Multi-page scanner | partial | `ScanPolicy.kt` page add/remove/reorder, bounds, PDF naming/placement; `ScanStore.kt` bounded decode and A4 PDF to MediaStore Downloads; Scan card captures visible pages, reorders, removes, saves or sends one PDF. `ScanPolicyTest` 7 cases. Edge detection, perspective correction and crop/cleanup remain absent. |
+| Desktop wiring | implemented-and-tested | `sync.*` messages and capability gate; IPC `sync.status/set-root/clear-root/forget-peer/approve`; sync preview in the snapshot. `sync.folders` is advertised only when enabled and a real root is configured. |
+
+### Checks run
+
+Daemon **274 passed**. Android **75 JVM tests, 0 failures**; `:app:lintDebug` **0 errors, 14 warnings**;
+`:app:assembleDebug` **BUILD SUCCESSFUL**. Theme drift check and `git diff --check` pass. No SAF
+grant, phone, emulator, Qt runtime or camera is available here, so real folder-grant/offline sync
+and real multi-page capture stay unverified.
+
 ## 2026-12-10 — Continuation pass: sync engine, notes, input, webcam, photo shelf
 
 Branch `Grok`, base `8996817` (published test.8). This pass did **not** finish the whole v6 scope.

@@ -549,7 +549,8 @@ async def connect(host: str, port: int) -> tuple[asyncio.StreamReader, asyncio.S
 
 
 def advertised_capabilities(settings: Settings, *,
-                            clipboard_images_supported: bool = False) -> list[str]:
+                            clipboard_images_supported: bool = False,
+                            sync_root_configured: bool = False) -> list[str]:
     # Only capabilities that actually have a handler and a usable local backend are advertised:
     # claiming image clipboard support from a setting alone is exactly the false negotiation the
     # product contract forbids. Callers that do not know the backend omit the argument and get
@@ -565,15 +566,15 @@ def advertised_capabilities(settings: Settings, *,
         caps += ["notifications.mirror", "notifications.dismiss", "notifications.reply"]
     if settings.media_enabled:
         caps += ["media.state", "media.control"]
-    # Folder sync has no engine or handler and is deliberately not advertised: claiming a
-    # capability the daemon cannot serve is exactly what the protocol forbids.
+    # Folder sync is advertised only when the engine, the handlers and an approved root exist.
+    # A setting alone is not a usable endpoint.
     if settings.adb_enabled:
         caps.append("dex.session")
     if settings.input_enabled:
         caps += ["input.touchpad", "input.stylus", "presenter.control"]
     if settings.notes_enabled:
         caps.append("notes.sync")
-    if settings.sync_enabled:
+    if settings.sync_enabled and sync_root_configured:
         caps.append("sync.folders")
     return sorted(set(caps))
 

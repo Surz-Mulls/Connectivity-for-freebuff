@@ -66,6 +66,12 @@ object Protocol {
         const val PRESENTER_COMMAND = "presenter.command"
         const val PHOTO_LIST = "photos.list"
         const val PHOTO_RESULT = "photos.result"
+        const val SYNC_MANIFEST = "sync.manifest"
+        const val SYNC_PLAN = "sync.plan"
+        const val SYNC_APPLY = "sync.apply"
+        const val SYNC_READ = "sync.read"
+        const val SYNC_CHUNK = "sync.chunk"
+        const val SYNC_PUT_DONE = "sync.put.done"
         const val ERROR = "error"
         const val BYE = "bye"
     }
@@ -93,6 +99,7 @@ object Protocol {
         const val DND_CONTROL = "dnd.control"
         const val NOTES_SYNC = "notes.sync"
         const val PHOTOS_SHELF = "photos.shelf"
+        const val SYNC_FOLDERS = "sync.folders"
         const val INPUT_TOUCHPAD = "input.touchpad"
         const val INPUT_STYLUS = "input.stylus"
         const val PRESENTER_CONTROL = "presenter.control"
@@ -111,10 +118,12 @@ object Protocol {
          * only after the user grants READ_CONTACTS.
          */
         fun androidFor(clipboardImages: Boolean, contactsGranted: Boolean = false,
-                       dndControl: Boolean = false): List<String> {
+                       dndControl: Boolean = false,
+                       syncFolder: Boolean = false): List<String> {
             var base = if (clipboardImages) androidDefault + CLIPBOARD_IMAGES else androidDefault
             if (contactsGranted) base = base + PHONE_CONTACTS
             if (dndControl) base = base + DND_CONTROL
+            if (syncFolder) base = base + SYNC_FOLDERS
             return base
         }
     }

@@ -23,6 +23,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.OpenableColumns
+import android.util.Base64
 import androidx.core.content.FileProvider
 import dev.continuity.app.MainActivity
 import kotlinx.coroutines.CompletableDeferred
@@ -150,6 +151,7 @@ class ContinuityService : Service() {
                     ?.let { sendFiles(it) }
             }
             ACTION_CANCEL_TRANSFERS -> cancelTransfers = true
+            ACTION_SYNC_NOW -> syncNow()
             ACTION_STOP -> {
                 stopSelf()
                 return START_NOT_STICKY
@@ -1347,6 +1349,220 @@ class ContinuityService : Service() {
         }
     }
 
+    // ------------------------------------------------------------------ folder sync
+
+    @Volatile
+    private var syncRunning = false
+
+    /**
+     * Ask the paired desktop to plan one sync pass for the selected SAF folder.
+     *
+     * The desktop decides every op and authorizes deletions; this side only performs the ops it
+     * receives and reports what actually succeeded. No path is ever derived from a raw filesystem
+     * location: the persisted tree grant is the only way in.
+     */
+    fun syncNow() {
+        val session = trustedSession() ?: run { note("no paired desktop"); return }
+        if (!store.syncEnabled || store.privacyMode) { note("folder sync is off"); return }
+        val tree = store.syncRootUri
+        if (tree.isEmpty()) { note("choose a phone folder for sync first"); return }
+        if (session.peer?.caps?.contains(Protocol.Caps.SYNC_FOLDERS) != true) {
+            note("the desktop did not advertise sync.folders; set its sync folder first")
+            return
+        }
+        if (syncRunning) { note("a folder sync is already running"); return }
+        syncRunning = true
+        AppState.syncState.value = SyncState(true, "scanning the phone folder")
+        scope.launch {
+            try {
+                val summary = runSync(session, tree)
+                AppState.syncState.value = SyncState(false, summary)
+                note("folder sync: $summary")
+            } catch (exc: Exception) {
+                AppState.syncState.value = SyncState(false, "failed")
+                note("folder sync failed: ${exc.message ?: exc.javaClass.simpleName}")
+            } finally {
+                syncRunning = false
+            }
+        }
+    }
+
+    private suspend fun runSync(session: ContinuitySession, tree: String): String {
+        val saf = SyncStore(this, Uri.parse(tree))
+        val rootId = SyncPolicy.rootId(tree)
+        val manifest = withContext(Dispatchers.IO) { saf.scan(rootId) }
+            ?: throw IllegalStateException("the folder could not be read or exceeds a limit")
+        val reply = session.request(
+            Protocol.Msg.SYNC_MANIFEST, JSONObject(manifest.toString()), 120_000
+        ) ?: throw IllegalStateException("the desktop did not answer")
+        val body = reply.optJSONObject("body")
+            ?: throw IllegalStateException("the desktop sent no plan")
+        if (!body.optBoolean("approved", false)) {
+            return "declined on the desktop: " + body.optString("reason", "no reason")
+        }
+        if (body.optBoolean("no_changes", false)) return "everything is already in sync"
+        val runId = body.optString("run_id")
+        if (!UUID_PATTERN.matches(runId)) throw IllegalStateException("invalid run id")
+        val ops = SyncPolicy.parseOps(body.optJSONArray("phone_ops"))
+            ?: throw IllegalStateException("the desktop sent an invalid plan")
+
+        val entries = mutableMapOf<String, SyncPolicy.Entry>()
+        manifest.optJSONArray("entries")?.let { array ->
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val rel = item.optString("rel")
+                entries[rel] = SyncPolicy.Entry(
+                    rel, item.optLong("size"), item.optString("sha256"), item.optLong("mtime_ns")
+                )
+            }
+        }
+        val applied = JSONArray()
+        val failed = JSONArray()
+        val appliedOps = ArrayList<SyncPolicy.SyncOp>()
+        val cache = File(cacheDir, "sync").apply { mkdirs() }
+        var downloaded = 0
+        var uploaded = 0
+        var deleted = 0
+        var renamed = 0
+        val ordered = ops.sortedBy {
+            when (it.op) {
+                "phone_rename" -> 0
+                "phone_write" -> 1
+                "desktop_write" -> 2
+                else -> 3
+            }
+        }
+        for (op in ordered) {
+            val error = applySyncOp(session, saf, runId, op, cache)
+            val record = JSONObject().put("op", op.op)
+                .put("rel", if (op.op == "phone_rename") op.from else op.rel)
+            if (error == null) {
+                applied.put(record)
+                appliedOps += op
+                when (op.op) {
+                    "phone_write" -> downloaded++
+                    "desktop_write" -> uploaded++
+                    "phone_delete" -> deleted++
+                    "phone_rename" -> renamed++
+                }
+            } else {
+                failed.put(record.put("message", error.take(200)))
+            }
+        }
+        SyncPolicy.applyApplied(entries, appliedOps)
+        val final = SyncPolicy.manifest(rootId, saf.folderLabel(), entries.values.toList())
+        val result = session.request(
+            Protocol.Msg.SYNC_APPLY,
+            JSONObject().put("run_id", runId).put("applied", applied)
+                .put("failed", failed)
+                .put("manifest", final ?: JSONObject()),
+            120_000
+        )
+        if (result?.optJSONObject("body")?.optBoolean("ok") != true) {
+            throw IllegalStateException("the desktop did not record the result")
+        }
+        cache.listFiles()?.forEach { it.delete() }
+        return "$downloaded downloaded, $uploaded sent, $renamed renamed, " +
+            "$deleted removed, ${failed.length()} failed"
+    }
+
+    private suspend fun applySyncOp(session: ContinuitySession, saf: SyncStore,
+                                    runId: String, op: SyncPolicy.SyncOp,
+                                    cache: File): String? = when (op.op) {
+        "phone_rename" -> if (withContext(Dispatchers.IO) { saf.move(op.from, op.rel) }) null
+                          else "rename failed"
+        "phone_delete" -> if (withContext(Dispatchers.IO) { saf.delete(op.rel) }) null
+                          else "delete failed"
+        "phone_write" -> downloadToSaf(session, saf, runId, op, cache)
+        "desktop_write" -> uploadFromSaf(session, saf, runId, op, cache)
+        else -> "unknown op"
+    }
+
+    private suspend fun downloadToSaf(session: ContinuitySession, saf: SyncStore, runId: String,
+                                      op: SyncPolicy.SyncOp, cache: File): String? {
+        val temp = File.createTempFile("down-", ".part", cache)
+        return try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var offset = 0L
+            temp.outputStream().use { output ->
+                while (offset < op.size) {
+                    val length = SyncPolicy.chunkFor(op.size - offset)
+                    val reply = session.request(Protocol.Msg.SYNC_READ, JSONObject()
+                        .put("run_id", runId).put("rel", op.rel)
+                        .put("offset", offset).put("length", length), 60_000)
+                        ?: return "read failed at $offset"
+                    val encoded = reply.optJSONObject("body")?.optString("data") ?: ""
+                    if (encoded.isEmpty()) return "empty chunk at $offset"
+                    val data = runCatching {
+                        Base64.decode(encoded, Base64.NO_WRAP)
+                    }.getOrNull() ?: return "invalid chunk encoding"
+                    if (data.isEmpty() || data.size > length) return "invalid chunk size"
+                    if (offset + data.size > op.size) return "chunk exceeds the plan"
+                    output.write(data)
+                    digest.update(data)
+                    offset += data.size
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (actual != op.sha256) return "checksum mismatch"
+            if (!withContext(Dispatchers.IO) { saf.importFile(op.rel, temp, op.replace) }) {
+                return "write failed"
+            }
+            null
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private suspend fun uploadFromSaf(session: ContinuitySession, saf: SyncStore, runId: String,
+                                      op: SyncPolicy.SyncOp, cache: File): String? {
+        val temp = File.createTempFile("up-", ".part", cache)
+        return try {
+            if (!withContext(Dispatchers.IO) { saf.exportFile(op.rel, temp) }) {
+                return "read failed"
+            }
+            if (temp.length() != op.size) return "file size changed"
+            val digest = MessageDigest.getInstance("SHA-256")
+            temp.inputStream().use { input ->
+                val buffer = ByteArray(SyncPolicy.CHUNK)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    digest.update(buffer, 0, read)
+                }
+            }
+            if (digest.digest().joinToString("") { "%02x".format(it) } != op.sha256) {
+                return "content changed"
+            }
+            temp.inputStream().use { input ->
+                var offset = 0L
+                while (offset < op.size) {
+                    val want = SyncPolicy.chunkFor(op.size - offset)
+                    val chunk = ByteArray(want)
+                    var read = 0
+                    while (read < want) {
+                        val count = input.read(chunk, read, want - read)
+                        if (count < 0) break
+                        read += count
+                    }
+                    if (read <= 0) return "short read at $offset"
+                    session.sendBlob(JSONObject()
+                        .put("type", Protocol.Msg.SYNC_CHUNK)
+                        .put("run_id", runId).put("rel", op.rel).put("offset", offset),
+                        if (read == want) chunk else chunk.copyOf(read))
+                    offset += read
+                }
+            }
+            val reply = session.request(Protocol.Msg.SYNC_PUT_DONE, JSONObject()
+                .put("run_id", runId).put("rel", op.rel)
+                .put("size", op.size).put("sha256", op.sha256), 120_000)
+            if (reply?.optJSONObject("body")?.optBoolean("ok") == true) null
+            else "the desktop rejected the upload"
+        } finally {
+            temp.delete()
+        }
+    }
+
     fun ringDesktop() {
         val session = trustedSession() ?: return
         scope.launch {
@@ -1638,6 +1854,7 @@ class ContinuityService : Service() {
         const val ACTION_RING_DESKTOP = "dev.continuity.app.RING_DESKTOP"
         const val ACTION_SEND_FILE = "dev.continuity.app.SEND_FILE"
         const val ACTION_SEND_FILES = "dev.continuity.app.SEND_FILES"
+        const val ACTION_SYNC_NOW = "dev.continuity.app.SYNC_NOW"
         const val ACTION_CANCEL_TRANSFERS = "dev.continuity.app.CANCEL_TRANSFERS"
         const val ACTION_STOP = "dev.continuity.app.STOP"
         const val ACTION_CAMERA_REQUEST = "dev.continuity.app.CAMERA_REQUEST"

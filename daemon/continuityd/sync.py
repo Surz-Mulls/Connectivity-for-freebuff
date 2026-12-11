@@ -207,6 +207,11 @@ def load_base(path: str | Path) -> dict | None:
 def _map(manifest: dict | None) -> dict[str, dict]:
     if manifest is None:
         return {}
+    entries = manifest.get("entries")
+    if isinstance(entries, dict):
+        # ``load_base`` returns the validated map form; accept it here as well as the wire list.
+        manifest = {"root_id": manifest.get("root_id"),
+                    "entries": list(entries.values())}
     validated = validate_manifest(manifest)
     return validated["entries"]
 

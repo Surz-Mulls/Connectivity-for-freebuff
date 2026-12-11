@@ -52,6 +52,9 @@ class Msg:
     SYNC_MANIFEST = "sync.manifest"
     SYNC_PLAN = "sync.plan"
     SYNC_RESULT = "sync.result"
+    SYNC_READ = "sync.read"
+    SYNC_CHUNK = "sync.chunk"
+    SYNC_PUT_DONE = "sync.put.done"
     CAMERA_REQUEST = "camera.request"
     CAMERA_RESULT = "camera.result"
     DEX_PROBE = "dex.probe"
@@ -95,6 +98,9 @@ REQUIRED_CAPS: dict[str, str] = {
     Msg.SYNC_MANIFEST: "sync.folders",
     Msg.SYNC_PLAN: "sync.folders",
     Msg.SYNC_APPLY: "sync.folders",
+    Msg.SYNC_READ: "sync.folders",
+    Msg.SYNC_PUT_DONE: "sync.folders",
+    Msg.SYNC_CHUNK: "sync.folders",
     Msg.NOTES_SYNC: "notes.sync",
     Msg.DEX_PROBE: "dex.session",
     Msg.DEX_SESSION: "dex.session",
@@ -141,6 +147,8 @@ REQUIRED_BODY: dict[str, tuple[str, ...]] = {
     Msg.SYNC_MANIFEST: ("folder", "entries"),
     Msg.SYNC_PLAN: ("folder", "ops"),
     Msg.SYNC_RESULT: ("folder",),
+    Msg.SYNC_READ: ("run_id", "rel", "offset", "length"),
+    Msg.SYNC_PUT_DONE: ("run_id", "rel", "size", "sha256"),
     Msg.CAMERA_REQUEST: ("request_id", "mode"),
     Msg.CAMERA_RESULT: ("request_id", "ok"),
     Msg.DEX_SESSION: ("action",),
@@ -155,7 +163,7 @@ REQUIRED_BODY: dict[str, tuple[str, ...]] = {
     Msg.INPUT_STYLUS: ("x", "y"),
     Msg.PRESENTER_COMMAND: ("action",),
     Msg.PHOTO_LIST: ("limit",),
-    Msg.SYNC_APPLY: ("ops",),
+    Msg.SYNC_APPLY: ("run_id",),
     Msg.ERROR: ("code", "message"),
 }
 

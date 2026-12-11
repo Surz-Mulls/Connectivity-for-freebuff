@@ -111,6 +111,10 @@ class Settings:
     input_enabled: bool = False
     notes_enabled: bool = True
     sync_enabled: bool = False
+    #: one explicitly selected desktop folder; empty means folder sync is not configured
+    sync_root: str = ""
+    #: stable logical id for that folder, so a phone binding cannot silently move to another tree
+    sync_root_id: str = ""
     log_level: str = "info"
 
     def __post_init__(self) -> None:

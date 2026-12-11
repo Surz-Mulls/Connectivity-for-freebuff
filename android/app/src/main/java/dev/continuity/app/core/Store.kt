@@ -29,6 +29,9 @@ object AppState {
     /** Bumped after a notes create/edit/delete/sync so the UI re-reads the local store. */
     val notesVersion = MutableStateFlow(0)
 
+    /** Last folder-sync state; the summary contains counts only, never file names. */
+    val syncState = MutableStateFlow(SyncState(false, "not run"))
+
     /** Measured foreground state, set by [MainActivity]/onResume and onPause — never assumed. */
     @Volatile
     var activityVisible: Boolean = false
@@ -44,6 +47,8 @@ data class PairingLink(val host: String, val port: Int, val fingerprint: String?
 
 /** mode is `photo` or `scan`; scan is a one-page system-camera fallback in this build. */
 data class CameraCaptureRequest(val requestId: String, val mode: String)
+
+data class SyncState(val running: Boolean, val summary: String)
 
 data class TransferProgress(
     val name: String,
@@ -296,6 +301,22 @@ class Store(private val context: Context) {
     var notesEnabled: Boolean
         get() = prefs.getBoolean("notes_enabled", true)
         set(value) = prefs.edit().putBoolean("notes_enabled", value).apply()
+
+    /**
+     * Folder sync is a separate opt-in and needs a user-selected SAF tree. The capability is
+     * advertised only while both are true; a stale toggle without a live grant is not a handler.
+     */
+    var syncEnabled: Boolean
+        get() = prefs.getBoolean("sync_enabled", false)
+        set(value) = prefs.edit().putBoolean("sync_enabled", value).apply()
+
+    var syncRootUri: String
+        get() = prefs.getString("sync_root_uri", "") ?: ""
+        set(value) = prefs.edit().putString("sync_root_uri", value.take(2048)).apply()
+
+    var syncRootName: String
+        get() = prefs.getString("sync_root_name", "") ?: ""
+        set(value) = prefs.edit().putString("sync_root_name", value.take(120)).apply()
 
     var expectedFingerprintValue: String?
         get() = prefs.getString("expected_fingerprint", null)

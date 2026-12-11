@@ -10,10 +10,10 @@ are listed below and are not hidden.
 
 | # | Feature | Status | Evidence / precise limitation |
 |---|---|---|---|
-| 0 | Foundation, regression integrity, CI reliability | implemented-and-tested | 258 daemon tests pass. Gradle retry fixture and Android build checks pass. No phone/session bus/Qt runtime here. |
+| 0 | Foundation, regression integrity, CI reliability | implemented-and-tested | 274 daemon tests pass, 75 Android JVM tests, lint 0 errors. Gradle retry fixture and Android build checks pass. No phone/session bus/Qt runtime here. |
 | 1 | Image clipboard | implemented-unverified | Previous implementation and tests. No Wayland or phone run. |
-| 2 | Two-way folder sync | **partial** | `sync.py` is a real content-addressed engine: validated manifests, additions/edits/renames, hash-based comparison, atomic staging, recoverable trash, tombstones, keep-both conflicts, deletion preview gate, traversal/symlink defence. `test_sync.py` covers both directions, edits, renames, conflicts, deletion refusal/authorization, symlink escape, interrupted staging and integrity failure. **Missing:** Android SAF root workflow and the binary manifest/pull/push transport. No phone folder grant exists. |
-| 3 | Camera / document scan | **partial** | Existing photo path and one-page scan fallback. Multi-page capture, edge detection, perspective correction, page ordering and PDF export are absent. |
+| 2 | Two-way folder sync | implemented-unverified | Engine plus transport: `sync.py` and `sync_transport.py` plan, preview, chunk and verify both directions; Android `SyncPolicy`/`SyncStore` use a persisted SAF tree; `test_sync.py` 10 + `test_sync_transport.py` 16 + `SyncPolicyTest` 9. **Limits:** 3,000 entries, 2 GiB per file, 64 KiB chunks, no watcher, phone-side delete permanent after approval. No real SAF grant or offline cycle was run. |
+| 3 | Camera / document scan | **partial** | Multi-page capture, reorder/remove, bounded decode, A4 PDF to Downloads and send-as-file are implemented (`ScanPolicy`, `ScanStore`, 7 tests). Edge detection, perspective correction and crop/cleanup are absent; no device capture was run. |
 | 4 | Recent-photo shelf | implemented-unverified | Android `PhotoShelf.kt` uses scoped MediaStore, partial visual-media permission, bounded thumbnails and multi-select send through the existing verified transfer. `photos.list` metadata is validated by the desktop. No device grant/thumbnail run. |
 | 5 | Network/tether assistant | implemented-and-tested (adapter) | `test_network.py` 7 cases. No live NetworkManager. |
 | 6 | Calls/contacts/SMS | **partial** | Dial/SMS compose/contacts are implemented; incoming/ongoing call state and call audio are not. `test_comms.py` 7, `CommsPolicyTest` 3. |
