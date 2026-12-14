@@ -62,8 +62,15 @@ async def _ipc_request(command: dict, timeout: float = 60.0) -> dict:
 
 async def _daemon_main(settings: Settings, identity: Identity, trust: TrustStore,
                        ipc: IPCServer, manager: DeviceManager) -> None:
-    await manager.start()
-    info = await ipc.start()
+    # Acquire before opening TCP so an AppImage can reuse the existing daemon's IPC endpoints.
+    ipc.acquire_single_instance_lock()
+    try:
+        await manager.start()
+        info = await ipc.start()
+    except BaseException:
+        await ipc.stop()
+        await manager.stop()
+        raise
     logging.getLogger("continuityd").info(
         "listening on 0.0.0.0:%s · fingerprint %s · ipc %s · http 127.0.0.1:%s",
         manager.port, identity.fingerprint, info["socket"], ipc.http_port)
@@ -100,6 +107,12 @@ def cmd_run(args: argparse.Namespace) -> int:
         asyncio.run(_daemon_main(settings, identity, trust, ipc, manager))
     except KeyboardInterrupt:
         pass
+    except RuntimeError as exc:
+        if "another Continuity daemon is already running" not in str(exc):
+            raise
+        logging.getLogger("continuityd").info(
+            "Continuity is already running; using the existing daemon."
+        )
     return 0
 
 

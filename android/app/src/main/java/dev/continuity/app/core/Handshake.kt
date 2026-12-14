@@ -39,6 +39,26 @@ object Handshake {
         return out.toByteArray()
     }
 
+    /**
+     * Ensure both peers agree on trust before a session is treated as paired.
+     * Untrusted peers must provide SAS data; trusted peers must not reopen pairing.
+     */
+    fun requireMatchingTrustState(
+        localTrusted: Boolean,
+        remoteTrusted: Boolean,
+        remoteSasPresent: Boolean,
+    ) {
+        if (localTrusted != remoteTrusted) {
+            throw SecurityException("trust state disagrees with local store")
+        }
+        if (localTrusted && remoteSasPresent) {
+            throw SecurityException("unexpected pairing data for a trusted peer")
+        }
+        if (!localTrusted && !remoteSasPresent) {
+            throw SecurityException("missing pairing data for an untrusted peer")
+        }
+    }
+
     private fun field(value: ByteArray): ByteArray {
         require(value.size <= 0xFFFF) { "handshake field too large" }
         return byteArrayOf((value.size ushr 8).toByte(), value.size.toByte()) + value

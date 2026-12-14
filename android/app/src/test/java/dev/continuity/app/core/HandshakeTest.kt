@@ -55,5 +55,31 @@ class HandshakeTest {
         assertEquals("client", String(left, labelLength + 2, firstFieldLength))
     }
 
+    @Test
+    fun `matching trust states require appropriate SAS presence`() {
+        Handshake.requireMatchingTrustState(true, true, false)
+        Handshake.requireMatchingTrustState(false, false, true)
+    }
+
+    @Test
+    fun `trust store disagreement is rejected`() {
+        org.junit.Assert.assertThrows(SecurityException::class.java) {
+            Handshake.requireMatchingTrustState(true, false, false)
+        }
+        org.junit.Assert.assertThrows(SecurityException::class.java) {
+            Handshake.requireMatchingTrustState(false, true, true)
+        }
+    }
+
+    @Test
+    fun `missing or unexpected SAS data is rejected`() {
+        org.junit.Assert.assertThrows(SecurityException::class.java) {
+            Handshake.requireMatchingTrustState(false, false, false)
+        }
+        org.junit.Assert.assertThrows(SecurityException::class.java) {
+            Handshake.requireMatchingTrustState(true, true, true)
+        }
+    }
+
     private fun toHex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
 }
