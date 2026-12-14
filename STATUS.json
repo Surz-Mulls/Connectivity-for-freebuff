@@ -1,13 +1,13 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-14T10:30:57.837Z",
+  "updated": "2026-12-14T10:39:13.805Z",
   "project": "Connectivity for FreeBuff",
   "stage": "feature-validation",
-  "module": "ChatGPT branch: optional Shizuku clipboard fallback and verified test.10 release pipeline",
+  "module": "ChatGPT: Shizuku clipboard, Android background reliability and test.10 release validation",
   "state": "running",
   "branch": "ChatGPT",
-  "head_commit": "4d9b7266fd306c0dd31c6f0080a93dfbd2007112",
-  "head_commit_role": "base commit for this documentation/status update",
+  "head_commit": "cd8160077361b6b0f72e2df6b6f09a1ffb1143b8",
+  "head_commit_role": "base commit for this feature/docs update",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "feature changes committed locally; untracked build/recovery evidence remains",
@@ -41,7 +41,8 @@
     "chatgpt_ci": "configured for ChatGPT; run result pending",
     "shizuku_policy": "8 JVM tests added for clipboard result validation and Android 13-15 Binder argument shapes; CI execution pending",
     "shizuku_hardware": "not run; requires Mi 12/HyperOS with Shizuku started and access granted",
-    "qml_smoke": "added to CI and release verifier; execution pending"
+    "qml_smoke": "added to CI and release verifier; execution pending",
+    "background_reliability": "UI compile and manual device journey pending; no OEM power policy automated"
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -68,14 +69,16 @@
     "bluetooth_audio": "implemented-unverified",
     "diagnostics": "implemented-and-tested",
     "integrations": "partial: Qt Tools page authored; QML not executed",
-    "shizuku_clipboard": "implemented-unverified; opt-in one-shot text read; no watcher/polling; ADB shell UID 2000 only"
+    "shizuku_clipboard": "implemented-unverified; opt-in one-shot text read; no watcher/polling; ADB shell UID 2000 only",
+    "background_reliability": "implemented-unverified; reports Android power allowlist and provides user settings shortcut; HyperOS autostart/no-restrictions remain manual"
   },
   "needs_user": [
     "Install Shizuku on the Mi 12 and start it with Wireless debugging; approve Continuity and run the explicit Push clipboard test.",
     "Run the Mi 12/HyperOS pairing, reconnect, transfer, notification and clipboard journeys after a CI-built APK is available.",
-    "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ."
+    "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
+    "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "ChatGPT branch has an optional Shizuku Binder clipboard text fallback, a pre-read privacy gate, CI support and a verified release path. New builds/tests/device claims remain pending. The v0.1.0-test.9 release is unchanged. The v6 project remains incomplete.",
+  "notes": "ChatGPT branch has an optional Shizuku Binder clipboard text fallback, a pre-read privacy gate, CI support and a verified release path. New builds/tests/device claims remain pending. The v0.1.0-test.9 release is unchanged. The v6 project remains incomplete. Background reliability UI now exposes the Android battery exemption state and links to OEM setup; it never changes the battery policy automatically.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",

@@ -34,6 +34,21 @@ resolved through this path.
 Clipboard writes continue using Android's public ClipboardManager.setPrimaryClip API. Shizuku is
 not needed for writes; incoming desktop-to-phone clipboard writes stay on the public API.
 
+## Background reliability on Xiaomi / HyperOS
+
+The Continuity Privacy tab reports `PowerManager.isIgnoringBatteryOptimizations()` and opens the
+standard Android battery-optimization allowlist. The status is refreshed when you tap **Re-check**.
+Being on the allowlist reduces many Doze/App Standby restrictions, but is not a guarantee against
+all system or OEM process management.
+
+On Xiaomi / HyperOS, separately enable **Settings → Apps → Permissions → Background autostart**
+for Continuity, then open **Settings → Apps → Manage apps → Continuity → Battery saver** and select
+**No restrictions**. Lock the app in Recents if your ROM offers that option. Menu names can vary
+by HyperOS build. Continuity cannot set these OEM controls silently.
+
+The app uses its existing user-visible connected-device foreground service and boot receiver;
+Shizuku is not used as a process keeper.
+
 ## Keep-alive and reboot behavior
 
 This integration does not use a permanent Shizuku UserService and does not keep Continuity or Shizuku

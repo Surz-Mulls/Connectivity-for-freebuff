@@ -73,7 +73,8 @@ user-initiated; the app never toggles developer settings or app-ops through ADB.
 
 Optional Shizuku clipboard reads are disabled by default and documented in
 [`docs/shizuku.md`](docs/shizuku.md). They use a narrowly scoped ADB-shell Binder call for
-one-shot text reads only; Continuity never watches or polls the clipboard.
+one-shot text reads only; Continuity never watches or polls the clipboard. The Android Privacy tab
+also reports the platform battery-optimization exemption and links to HyperOS autostart guidance.
 
 ## Security model (short version)
 

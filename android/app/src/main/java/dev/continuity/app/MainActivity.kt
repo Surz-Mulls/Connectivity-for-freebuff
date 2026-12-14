@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.os.Bundle
 import android.provider.Settings
 import android.content.pm.PackageManager
@@ -724,6 +725,12 @@ private fun PrivacyTab(
     onOpenShizuku: () -> Unit,
 ) {
     val shizukuStatus by shizukuClipboard.state.collectAsStateWithLifecycle()
+    val powerManager = remember(context) {
+        context.getSystemService(PowerManager::class.java)
+    }
+    var batteryExempt by remember {
+        mutableStateOf(powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true)
+    }
     var clipboard by remember { mutableStateOf(store.clipboardEnabled) }
     var shizukuClipboardEnabled by remember { mutableStateOf(store.shizukuClipboardEnabled) }
     var dndRemote by remember { mutableStateOf(store.dndRemoteEnabled) }
@@ -735,6 +742,45 @@ private fun PrivacyTab(
     var otpHandoff by remember { mutableStateOf(store.verificationCodeHandoff) }
     var media by remember { mutableStateOf(store.mediaEnabled) }
     var privacy by remember { mutableStateOf(store.privacyMode) }
+
+    InfoCard("Background reliability") {
+        Text(
+            if (batteryExempt) "Android battery optimizations: exempt"
+            else "Android battery optimizations: active",
+            color = if (batteryExempt) Theme.ok else Theme.warn,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            "This checks Android's power allowlist only. It does not detect Xiaomi/HyperOS " +
+                "Background autostart or OEM battery management.",
+            color = Theme.subtext,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }.onFailure {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:${context.packageName}")))
+                }
+            }) { Text("Battery optimization settings") }
+            Button(onClick = {
+                batteryExempt = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
+            }) { Text("Re-check") }
+        }
+        Text(
+            "Xiaomi/HyperOS: Settings → Apps → Permissions → Background autostart → enable " +
+                "Continuity; then Settings → Apps → Manage apps → Continuity → Battery saver → " +
+                "No restrictions. Optionally lock Continuity in Recents. Menu names vary by ROM.",
+            color = Theme.subtext,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Button(onClick = {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}")))
+        }) { Text("Open Continuity app info") }
+    }
 
     InfoCard("Sharing") {
         SwitchRow("Clipboard sync", clipboard) {

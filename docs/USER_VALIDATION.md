@@ -194,7 +194,23 @@ On the paired Mi 12 with the daemon and QML client running:
    the adapter never pairs/trusts a device and that no microphone source appears. Failure of any
    of these modules must not break pairing or file transfer.
 
-## 10. Optional Shizuku clipboard path (experimental)
+## 10. Background reliability on Mi 12 / HyperOS
+
+1. Open Continuity → Privacy → **Background reliability**.
+2. Check whether Android reports the app as exempt from battery optimization.
+3. Open **Battery optimization settings**, locate Continuity and choose the user-approved state
+   appropriate for continuous device connectivity; return and press **Re-check**.
+4. Separately enable **Settings → Apps → Permissions → Background autostart** for Continuity.
+5. Open **Settings → Apps → Manage apps → Continuity → Battery saver** and choose **No
+   restrictions**. Optionally lock the app in Recents.
+6. Reboot, confirm Shizuku is restarted manually if used, then verify that Continuity's foreground
+   service resumes only for an already-trusted desktop. Check reconnect and battery drain over a
+   30-minute idle period.
+
+Record HyperOS build, exemption status, service status, autostart state and reconnect snapshots.
+The Android allowlist is not proof that Xiaomi's independent autostart policy is enabled.
+
+## 11. Optional Shizuku clipboard path (experimental)
 
 This is a one-shot **text read**, not continuous clipboard monitoring.
 

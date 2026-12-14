@@ -1,3 +1,10 @@
+## 2026-12-14 — ChatGPT branch: background reliability controls
+
+Added a Privacy-tab status for Android's battery-optimization allowlist, a settings shortcut and a
+manual re-check action. Added explicit HyperOS Background autostart / Battery saver (No
+restrictions) instructions. No special power-management permission, Shizuku command, hidden OEM
+intent or automatic whitelist change is used. Physical idle/reboot validation is still required.
+
 ## 2026-12-14 — ChatGPT branch: Shizuku clipboard fallback and release gates
 
 Branch `ChatGPT`; work follows repaired commit `66052d9`. Feature commits: implementation
