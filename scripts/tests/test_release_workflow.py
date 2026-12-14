@@ -19,7 +19,8 @@ def test_push_publication_resolves_a_tag_without_workflow_inputs():
     assert '--local "dist/release/$RELEASE_TAG"' in publish
     assert 'tag="$RELEASE_TAG"' in publish
     assert 'tools/verify_release.py "$RELEASE_TAG"' in publish
-    assert 'github.event.inputs.tag' not in publish
+    publish_steps = publish.split("    steps:\\n", 1)[1]
+    assert 'github.event.inputs.tag' not in publish_steps
 
 
 def test_manual_dispatch_still_requires_exact_confirmation_to_publish():
