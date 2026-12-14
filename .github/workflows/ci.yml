@@ -76,6 +76,17 @@ jobs:
             desktop-file-utils \
             file \
             libfuse2t64 \
+            libgl1 \
+            libegl1 \
+            libxkbcommon0 \
+            libfontconfig1 \
+            libfreetype6 \
+            libglib2.0-0 \
+            libdbus-1-3 \
+            libx11-6 \
+            libxext6 \
+            libxrender1 \
+            libxcb1 \
             zstd
           command -v desktop-file-validate
           command -v file

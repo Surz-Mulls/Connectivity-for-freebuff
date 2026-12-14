@@ -64,7 +64,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            binutils ca-certificates curl desktop-file-utils file libfuse2t64 zstd
+            binutils ca-certificates curl desktop-file-utils file libfuse2t64 zstd \
+            libgl1 libegl1 libxkbcommon0 libfontconfig1 libfreetype6 \
+            libglib2.0-0 libdbus-1-3 libx11-6 libxext6 libxrender1 libxcb1
           desktop-file-validate --version
           file --version | head -1
       - name: Build Linux deliverables and enforce the glibc floor
