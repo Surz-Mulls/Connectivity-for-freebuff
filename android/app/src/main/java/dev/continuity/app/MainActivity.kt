@@ -724,6 +724,7 @@ private fun PrivacyTab(
     onOpenDndSettings: () -> Unit,
     onOpenShizuku: () -> Unit,
 ) {
+    val context = LocalContext.current
     val shizukuStatus by shizukuClipboard.state.collectAsStateWithLifecycle()
     val powerManager = remember(context) {
         context.getSystemService(PowerManager::class.java)
