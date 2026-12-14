@@ -2,9 +2,9 @@ name: ci
 
 on:
   push:
-    branches: [FreeBuff, Grok]
+    branches: [FreeBuff, Grok, ChatGPT]
   pull_request:
-    branches: [FreeBuff, Grok]
+    branches: [FreeBuff, Grok, ChatGPT]
   workflow_dispatch:
 
 permissions:
@@ -137,6 +137,8 @@ jobs:
           file dist/continuity-linux-x86_64.AppImage | grep -qi appimage
           chmod +x dist/continuity-linux-x86_64.AppImage
           QT_QPA_PLATFORM=offscreen dist/continuity-linux-x86_64.AppImage --self-test
+          # Load the actual QML UI to catch packaged imports and singleton-registration errors.
+          QT_QPA_PLATFORM=offscreen dist/continuity-linux-x86_64.AppImage --qml-smoke-test
           # FUSE-free invocation must also work
           QT_QPA_PLATFORM=offscreen dist/continuity-linux-x86_64.AppImage --appimage-extract-and-run --self-test
           # A path containing spaces must still launch the same entry point.
@@ -198,7 +200,7 @@ jobs:
           mkdir -p dist/makepkg
           echo "candidate commit $(git rev-parse HEAD)"
           # The candidate recipe must not inherit the historical 0.1.0.test6 pkgver.
-          docker run --rm -i -e CONTINUITY_PKGVER=0.1.0.test.8 -v "$PWD:/src" archlinux:latest bash -s <<'EOS'
+          docker run --rm -i -e CONTINUITY_PKGVER="0.1.0.test.${GITHUB_RUN_NUMBER}" -v "$PWD:/src" archlinux:latest bash -s <<'EOS'
           set -euo pipefail
           pacman -Syu --noconfirm --needed \
             base-devel git sudo python python-cryptography python-zeroconf \

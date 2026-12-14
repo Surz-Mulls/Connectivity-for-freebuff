@@ -164,6 +164,10 @@ case "${1:-}" in
     exec "$HERE/usr/bin/python3.12" -c \
       'import PySide6.QtQml, cryptography, zeroconf, qrcode, dbus_fast; from continuityd.config import api_config_path; print("self-test ok:", api_config_path())'
     ;;
+  --qml-smoke-test)
+    shift
+    exec "$HERE/usr/bin/python3.12" "$HERE/qml_launcher.py" --smoke-test "$@"
+    ;;
   daemon)
     shift
     exec "$HERE/usr/bin/python3.12" -c 'import sys; from continuityd.cli import main; sys.exit(main())' "$@"

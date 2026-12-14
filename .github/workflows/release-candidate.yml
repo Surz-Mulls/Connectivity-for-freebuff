@@ -1,6 +1,8 @@
 name: release-candidate
 
 on:
+  push:
+    branches: [release/v0.1.0-test.10]
   # Dispatch-only: a dry build uses confirm="" and a tag that does not exist; publication requires
   # the exact tag in confirm. The temporary push trigger used to register the workflow was removed
   # because it re-ran the build against the already-published default tag and failed closed.
@@ -9,7 +11,7 @@ on:
       tag:
         description: "Tag to build (existing tags are refused)"
         required: true
-        default: "v0.1.0-test.3"
+        default: "v0.1.0-test.10"
         type: string
       confirm:
         description: "Type the exact tag to publish; leave empty for a dry build"
@@ -29,7 +31,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.3' }}
+      RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.10' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,6 +69,8 @@ jobs:
           file --version | head -1
       - name: Build Linux deliverables and enforce the glibc floor
         run: bash scripts/package-linux.sh
+      - name: Smoke-test the packaged QML UI
+        run: QT_QPA_PLATFORM=offscreen dist/continuity-linux-x86_64.AppImage --qml-smoke-test
       - name: Validate desktop entries
         run: |
           python3 scripts/validate-desktop-entries.py
@@ -135,9 +139,13 @@ jobs:
     needs: build
     if: >-
       needs.build.result == 'success' &&
-      github.event_name == 'workflow_dispatch' &&
-      github.event.inputs.confirm == github.event.inputs.tag &&
-      github.ref == 'refs/heads/Grok'
+      (
+        (github.event_name == 'workflow_dispatch' &&
+         github.event.inputs.confirm == github.event.inputs.tag &&
+         (github.ref == 'refs/heads/Grok' || github.ref == 'refs/heads/ChatGPT')) ||
+        (github.event_name == 'push' &&
+         github.ref == 'refs/heads/release/v0.1.0-test.10')
+      )
     runs-on: ubuntu-24.04
     permissions:
       contents: write

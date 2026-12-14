@@ -19,6 +19,9 @@ from PySide6.QtQml import QQmlApplicationEngine
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv if argv is None else argv)
+    smoke_test = "--smoke-test" in argv[1:]
+    if smoke_test:
+        argv.remove("--smoke-test")
     if not any(arg.startswith("--api-config=") or arg.startswith("--api-port=") for arg in argv[1:]):
         try:
             from continuityd.config import api_config_path
@@ -38,6 +41,10 @@ def main(argv: list[str] | None = None) -> int:
     if not engine.rootObjects():
         print("QML failed to load (see the messages above)", file=sys.stderr)
         return 1
+    if smoke_test:
+        app.processEvents()
+        print("QML smoke test passed")
+        return 0
     return app.exec()
 
 
