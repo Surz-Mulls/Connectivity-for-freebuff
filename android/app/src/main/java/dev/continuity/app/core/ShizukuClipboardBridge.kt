@@ -181,6 +181,7 @@ class ShizukuClipboardBridge {
             val clipboard = asInterface.invoke(null, ShizukuBinderWrapper(clipboardBinder))
                 ?: return@withContext ShizukuClipboardReadDecision.Unavailable("clipboard_interface_missing")
             val getter = HiddenApiBypass.getDeclaredMethods(clipboardInterface)
+                .filterIsInstance<java.lang.reflect.Method>()
                 .firstOrNull { it.name == "getPrimaryClip" }
                 ?: return@withContext ShizukuClipboardReadDecision.Unavailable("clipboard_api_unsupported")
             val args = ShizukuClipboardPolicy.clipboardArguments(
