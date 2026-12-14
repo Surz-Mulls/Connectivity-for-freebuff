@@ -1,2 +1,2 @@
-d7f5d5cf865a2902b70ff549b97586a7d3f234e016f041ab447ea740c7d66d1c  jdk.tar.gz
-2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258  cmdline-tools.zip
+d7f5d5cf865a2902b70ff549b97586a7d3f234e016f041ab447ea740c7d66d1c  jdk.tar.gz.part.LZhikP
+2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258  cmdline-tools.zip.part.LBDU5k

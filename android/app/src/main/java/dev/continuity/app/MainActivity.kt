@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.content.pm.PackageManager
 import android.util.Size
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -208,6 +209,19 @@ fun ContinuityScreen(store: Store) {
     val activity = context as? MainActivity
     val status by AppState.status.collectAsStateWithLifecycle()
     val pairing by AppState.pairing.collectAsStateWithLifecycle()
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        AppState.note(if (granted) "notifications enabled; service status will remain visible"
+            else "notifications denied; enable them in system settings to see service status")
+    }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     val log by AppState.log.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Connection", "Share", "Phone", "Photos", "Sync", "Input",

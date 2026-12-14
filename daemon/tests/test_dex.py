@@ -95,8 +95,14 @@ async def test_probe_timeout_kills_and_reaps_child(tmp_path):
 async def test_run_cancellation_kills_child(tmp_path):
     instance = service(tmp_path, help_sleep=30)
     task = asyncio.create_task(instance._run([instance.scrcpy, "--help"], timeout=30))
-    await asyncio.sleep(0.1)
-    pid = int((tmp_path / "help.pid").read_text())
+    pid_file = tmp_path / "help.pid"
+    for _ in range(100):
+        if pid_file.exists():
+            break
+        await asyncio.sleep(0.01)
+    else:
+        pytest.fail("fake scrcpy did not start within 1 second")
+    pid = int(pid_file.read_text())
     assert process_alive(pid)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):

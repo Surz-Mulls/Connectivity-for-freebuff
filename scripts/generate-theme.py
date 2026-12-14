@@ -39,7 +39,10 @@ def qml(tokens: dict) -> str:
         lines.append(f"    readonly property int space{index}: {value}")
     lines.append(f"    readonly property int minTouch: {tokens['control']['min_touch_dp']}")
     for name, value in tokens["type"]["scale_sp"].items():
-        lines.append(f"    readonly property int font{name.capitalize()}: {value}")
+        camel = name.capitalize()
+        lines.append(f"    readonly property int font{camel}: {value}")
+        # Preserve the lowercase names used by the existing QML pages while the module is migrated.
+        lines.append(f"    readonly property int font{name.lower()}: font{camel}")
     lines.append(f'    readonly property string fontUi: "{tokens["type"]["family_ui"]}"')
     lines.append(f'    readonly property string fontMono: "{tokens["type"]["family_mono"]}"')
     for name, ref in tokens["state_colors"].items():

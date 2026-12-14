@@ -369,9 +369,12 @@ class Discovery:
         self._browse_lock = asyncio.Lock()
 
     def _local_ip(self) -> str:
-        """Preferred pairing address; empty when the host has no usable interface."""
+        """Preferred QR address; scoped link-local endpoints require manual interface selection."""
         addresses = local_addresses()
-        return addresses[0] if addresses else ""
+        for address in addresses:
+            if "%" not in address:
+                return address
+        return ""
 
     def txt_properties(self) -> dict[str, str]:
         """TXT record fields. The fingerprint is opt-in because mDNS is unauthenticated."""

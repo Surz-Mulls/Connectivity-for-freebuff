@@ -94,3 +94,14 @@ async def test_no_interface_refuses_to_register(monkeypatch):
     discovery = _discovery(broadcast=False)
     assert await discovery.start(4321) is False
     assert discovery.available is False
+
+
+def test_qr_address_skips_scoped_link_local(monkeypatch):
+    monkeypatch.setattr(discovery_module, "local_addresses",
+                        lambda: ["fe80::7%wlan0", "2001:db8::7"])
+    assert _discovery(broadcast=False)._local_ip() == "2001:db8::7"
+
+def test_qr_address_is_empty_when_only_scoped_link_local(monkeypatch):
+    monkeypatch.setattr(discovery_module, "local_addresses",
+                        lambda: ["fe80::7%wlan0"])
+    assert _discovery(broadcast=False)._local_ip() == ""

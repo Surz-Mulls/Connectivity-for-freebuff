@@ -90,17 +90,23 @@ private fun ipv6Groups(part: String): Int? {
 }
 
 /**
- * Strict structural IPv6 literal check: no DNS, no `java.net` fallback. A zone identifier
- * (`%eth0`) is rejected because a remembered desktop target is a routable address, not a scoped
- * link-local one.
+ * Strict structural IPv6 literal check: no DNS, no `java.net` fallback. A zone identifier is
+ * accepted only for a link-local address and only when it is a conservative interface token.
  */
 private fun isIpv6Literal(value: String): Boolean {
-    if (value.isEmpty() || value.contains('%')) return false
-    val first = value.indexOf("::")
-    if (first < 0) return ipv6Groups(value) == 8
-    if (value.indexOf("::", first + 1) >= 0) return false
-    val left = ipv6Groups(value.substring(0, first)) ?: return false
-    val right = ipv6Groups(value.substring(first + 2)) ?: return false
+    if (value.isEmpty()) return false
+    val zoneIndex = value.indexOf('%')
+    val address = if (zoneIndex >= 0) value.substring(0, zoneIndex) else value
+    if (zoneIndex >= 0) {
+        val zone = value.substring(zoneIndex + 1)
+        if (zone.isEmpty() || zone.any { !(it.isLetterOrDigit() || it == '_' || it == '-') }) return false
+        if (!address.lowercase().startsWith("fe80:")) return false
+    }
+    val first = address.indexOf("::")
+    if (first < 0) return ipv6Groups(address) == 8
+    if (address.indexOf("::", first + 1) >= 0) return false
+    val left = ipv6Groups(address.substring(0, first)) ?: return false
+    val right = ipv6Groups(address.substring(first + 2)) ?: return false
     return left + right < 8
 }
 
