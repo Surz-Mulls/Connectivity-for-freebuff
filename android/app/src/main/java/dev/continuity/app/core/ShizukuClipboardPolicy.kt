@@ -18,4 +18,21 @@ object ShizukuClipboardPolicy {
         }
         return ShizukuClipboardReadDecision.Text(text, sensitive)
     }
+
+    /** Builds compatible IClipboard#getPrimaryClip arguments for Android 13-15 signatures. */
+    internal fun clipboardArguments(types: Array<Class<*>>, userId: Int): Array<Any?>? {
+        if (types.isEmpty() || types.size > 4) return null
+        var stringIndex = 0
+        var intIndex = 0
+        val args = arrayOfNulls<Any>(types.size)
+        for (index in types.indices) {
+            when (types[index]) {
+                String::class.java -> args[index] = if (stringIndex++ == 0) "com.android.shell" else null
+                Integer.TYPE, Integer::class.java -> args[index] = if (intIndex++ == 0) userId else 0
+                else -> return null
+            }
+        }
+        if (stringIndex == 0 || intIndex == 0) return null
+        return args
+    }
 }

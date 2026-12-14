@@ -183,7 +183,9 @@ class ShizukuClipboardBridge {
             val getter = HiddenApiBypass.getDeclaredMethods(clipboardInterface)
                 .firstOrNull { it.name == "getPrimaryClip" }
                 ?: return@withContext ShizukuClipboardReadDecision.Unavailable("clipboard_api_unsupported")
-            val args = buildClipboardArguments(getter.parameterTypes)
+            val args = ShizukuClipboardPolicy.clipboardArguments(
+                getter.parameterTypes, Process.myUid() / USER_ID_RANGE
+            )
                 ?: return@withContext ShizukuClipboardReadDecision.Unavailable("clipboard_signature_unsupported")
             val clip = getter.invoke(clipboard, *args) as? ClipData
                 ?: return@withContext ShizukuClipboardReadDecision.Empty
@@ -199,23 +201,6 @@ class ShizukuClipboardBridge {
             val cause = error.cause ?: error
             ShizukuClipboardReadDecision.Unavailable(cause.javaClass.simpleName)
         }
-    }
-
-    private fun buildClipboardArguments(types: Array<Class<*>>): Array<Any?>? {
-        if (types.isEmpty() || types.size > 4) return null
-        var stringIndex = 0
-        var intIndex = 0
-        val userId = Process.myUid() / USER_ID_RANGE
-        val args = arrayOfNulls<Any>(types.size)
-        for (index in types.indices) {
-            when (types[index]) {
-                String::class.java -> args[index] = if (stringIndex++ == 0) SHELL_PACKAGE else null
-                Integer.TYPE -> args[index] = if (intIndex++ == 0) userId else 0
-                else -> return null
-            }
-        }
-        if (stringIndex == 0 || intIndex == 0) return null
-        return args
     }
 
     companion object {
