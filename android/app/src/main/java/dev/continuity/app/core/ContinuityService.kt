@@ -1031,6 +1031,12 @@ class ContinuityService : Service() {
     fun pushClipboard() {
         val session = trustedSession() ?: run { note("no paired desktop"); return }
         scope.launch {
+            // Do not read text or images unless outgoing clipboard policy permits it.
+            if (!store.clipboardEnabled || store.privacyMode ||
+                store.clipboardDirection == "to_phone" || store.clipboardDirection == "off") {
+                note("clipboard sending is disabled")
+                return@launch
+            }
             // A pending image is handled only when the user enabled the image clipboard. Text
             // continues to work exactly as before when the setting is off or the clip is text.
             val image = if (store.clipboardImages) readClipboardImage() else null
