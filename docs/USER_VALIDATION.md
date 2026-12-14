@@ -58,7 +58,7 @@ and a photo of both confirmation screens (redact fingerprints if you prefer).
 | B03 | Send a file from phone to laptop | laptop shows the sender, filename and size; **Accept** writes it under `~/.local/share/continuity/received/`; the SHA-256 matches |
 | B04 | Send a file from laptop to phone (`continuityctl file send <fingerprint> <path>`) | phone asks before writing; decline leaves no file; accept writes one file |
 | B05 | Copy text on laptop, push clipboard to phone | phone clipboard contains exactly the text; sensitive/disabled settings are respected |
-| B06 | Copy text on phone, send to laptop | laptop clipboard contains exactly the text; no background clipboard read on Android 15 |
+| B06 | Copy text on phone, send to laptop | foreground clipboard path works; background access remains blocked unless the optional Shizuku path in section 10 is enabled |
 | B07 | Trigger a notification on the phone while connected | laptop mirrors it; reply and dismiss actions work; redacted content is not reconstructed |
 
 For each journey record: start time, phone state, laptop state, result, and the last 100 lines of
@@ -122,7 +122,7 @@ This is the specific Arch + spaces path the automated Ubuntu job cannot prove.
 For the Arch package:
 
 ```sh
-sudo pacman -U continuity-<candidate>-1-x86_64.pkg.tar.zst   # no test.8 asset exists until it is built
+sudo pacman -U continuity-<candidate>-1-x86_64.pkg.tar.zst   # no test.10 asset exists until the release-candidate workflow publishes it
 continuityd --help
 continuityctl paths --json
 ```
@@ -194,7 +194,27 @@ On the paired Mi 12 with the daemon and QML client running:
    the adapter never pairs/trusts a device and that no microphone source appears. Failure of any
    of these modules must not break pairing or file transfer.
 
-## 10. What to send back
+## 10. Optional Shizuku clipboard path (experimental)
+
+This is a one-shot **text read**, not continuous clipboard monitoring.
+
+1. Install Shizuku from the [official download page](https://shizuku.rikka.app/download/).
+2. On the non-rooted phone, start Shizuku using Wireless debugging.
+3. In Continuity → Privacy, enable **Shizuku background text reads (experimental)**.
+4. Tap **Request / refresh Shizuku access** and approve Continuity inside Shizuku.
+5. Confirm Continuity reports the ADB shell backend (UID 2000).
+6. Copy harmless test text in another app and explicitly tap **Push clipboard**. Confirm the desktop
+   receives it. Try a six-digit test value and verify it remains blocked unless sensitive sharing
+   is separately enabled.
+7. Disable Shizuku or revoke its permission. Foreground reads must continue; a failed background
+   read must be reported honestly.
+
+Record the phone OS build, Shizuku version/backend, whether Continuity was foreground/background,
+status message and redacted logs. Never use real passwords, OTPs or private clipboard contents.
+Non-root Shizuku started with Wireless debugging must be started again after reboot. Continuity does
+not keep Shizuku alive or bypass Xiaomi battery management.
+
+## 11. What to send back
 
 * `continuityctl status --json` before/after each journey.
 * `continuityctl diagnostics` output path or file.

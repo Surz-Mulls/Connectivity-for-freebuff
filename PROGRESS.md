@@ -1,3 +1,20 @@
+## 2026-12-14 — ChatGPT branch: Shizuku clipboard fallback and release gates
+
+Branch `ChatGPT`; work follows repaired commit `66052d9`. Feature commits: implementation
+`9757ecd`, policy/signature tests `03a527b`, pre-read privacy gate `19a46f4`, and CI/release
+wiring `4d9b726`.
+
+| Module | Status | Evidence |
+|---|---|---|
+| Shizuku one-shot text clipboard read | implemented-unverified | Shizuku API 13.1.5 + Binder wrapper; explicit per-app permission; ADB shell UID 2000 only; public ClipboardManager remains primary. Image/URI clipboard items are not read by this fallback. Eight JVM policy/signature tests added; real Mi 12/HyperOS Binder read is not run. |
+| Clipboard privacy gate | pushed; CI pending | Disabled clipboard sync, privacy mode and send-disabled direction stop before text or image clipboard reads. |
+| ChatGPT branch CI | configured; run pending | Push/PR triggers include ChatGPT; QML engine-load smoke test and run-specific Arch pkgver added. |
+| Release workflow | configured; publication pending | A push to `release/v0.1.0-test.10` triggers a full build and publishes only if the release verifier succeeds. |
+
+No Shizuku Binder/device result is claimed until CI and the Mi 12 hardware journey complete. Non-root
+Shizuku started with Wireless debugging must be started again after reboot; Continuity does not keep
+Shizuku alive.
+
 # PROGRESS — Continuity (Freebuff implementation of MASTER_AGENT_PROMPT_v6)
 
 Newest entry on top. One entry per module. Status vocabulary: **implemented-and-tested**,

@@ -17,7 +17,7 @@ the repository root). The research pack that the prompt references is preserved 
 
 | Component | Path | Status |
 |---|---|---|
-| Daemon (protocol, pairing, text/image clipboard, files, notifications, media, OTP handoff, activity shelf, diagnostics, DeX supervision, session D-Bus) | `daemon/` | implemented, 201 automated tests passing (protocol v2) |
+| Daemon (protocol, pairing, text/image clipboard, files, notifications, media, OTP handoff, activity shelf, diagnostics, DeX supervision, session D-Bus) | `daemon/` | implemented; test results are reported by CI for each branch (protocol v2) |
 | Wire protocol specification v2 | `protocol/PROTOCOL.md` | normative |
 | Local IPC: Unix socket + loopback HTTP bridge, schema | `daemon/continuityd/ipc.py`, `docs/ipc-schema.md` | implemented + tested |
 | Session D-Bus (`io.continuity.Daemon`) | `daemon/continuityd/dbus_service.py`, `docs/dbus.md` | read-only JSON snapshot; started only with a session bus |
@@ -29,7 +29,7 @@ the repository root). The research pack that the prompt references is preserved 
 | Dolphin "Send to phone" service menu | `integrations/dolphin/` | implemented |
 | Design tokens + generators (QML + Compose) | `design/tokens.json`, `scripts/generate-theme.py` | implemented, drift-checked |
 
-Full per-feature status, including what is blocked and why: **[`docs/feature-matrix.md`](docs/feature-matrix.md)**.
+Full per-feature status, including what is blocked and why: **[`docs/FEATURE_COMPLETION_MATRIX.md`](docs/FEATURE_COMPLETION_MATRIX.md)**.
 Test matrix: **[`docs/batch-test-matrix.md`](docs/batch-test-matrix.md)**.
 
 ## Quick start (desktop)
@@ -71,6 +71,10 @@ Android permissions the app asks for, and what each is for, are listed in
 [`docs/install.md`](docs/install.md). Notification access and "Allow restricted settings" are
 user-initiated; the app never toggles developer settings or app-ops through ADB.
 
+Optional Shizuku clipboard reads are disabled by default and documented in
+[`docs/shizuku.md`](docs/shizuku.md). They use a narrowly scoped ADB-shell Binder call for
+one-shot text reads only; Continuity never watches or polls the clipboard.
+
 ## Security model (short version)
 
 * Each device generates a **self-signed ECDSA P-256 certificate** on first run; its SHA-256
@@ -92,7 +96,7 @@ user-initiated; the app never toggles developer settings or app-ops through ADB.
   fingerprint is a privacy trade-off (it is a trackable identifier on every network you join), which
   is why it stays off by default.
 
-Details: `protocol/PROTOCOL.md` §1, §6, §9 and `docs/feature-matrix.md` (security section).
+Details: `protocol/PROTOCOL.md` §1, §6, §9 and `docs/FEATURE_COMPLETION_MATRIX.md` (security section).
 
 ## Repository layout
 
@@ -136,7 +140,7 @@ if one appears. It bundles CPython 3.12 and PySide6/Qt 6.
 
 * Everything phone-side and compositor-side is **unverified on the target hardware**: the cloud
   build host has no Mi 12, no Hyprland session and no Quickshell. Those rows are marked
-  `not_verified` / `blocked` in `docs/feature-matrix.md`, never "passing".
+  `not_verified` / `blocked` in `docs/FEATURE_COMPLETION_MATRIX.md`, never "passing".
 * The desktop QML UI was authored here but **not executed** in this environment (no Qt 6 package
   installable without root). The daemon, CLI, IPC and Android build were executed.
 * Media metadata/control and the local activity shelf are **implemented but unverified on a
@@ -149,7 +153,7 @@ if one appears. It bundles CPython 3.12 and PySide6/Qt 6.
   fake CLIs here; live NetworkManager, USB tether and PipeWire/BlueZ remain unverified.
 * Folder sync, the recent-photo shelf, second-screen output, webcam/mic, Universal Control,
   Wi-Fi Direct, Quick Share, drawing-tablet input, presenter mode, proximity and local notes
-  remain **not implemented or blocked** with explicit reasons in `docs/feature-matrix.md` and
+  remain **not implemented or blocked** with explicit reasons in `docs/FEATURE_COMPLETION_MATRIX.md` and
   `FEATURE_CAMPAIGN.md`; none is a fake control.
 * KDE Connect's remote-input failure (`§0.4` of the prompt) could not be reproduced here; the
   evidence-collection procedure is in `docs/baseline-remote-input.md` and is marked blocked.

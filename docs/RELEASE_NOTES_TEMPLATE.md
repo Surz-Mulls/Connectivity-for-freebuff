@@ -6,7 +6,7 @@ This is a **test pre-release**: the Android APK is **debug-signed**, and no phon
 journey was run for this build. **Not device-tested.**
 
 Built by GitHub Actions from commit [`@COMMIT_SHORT@`](https://github.com/Surz-Mulls/Connectivity-for-freebuff/commit/@COMMIT@)
-on branch `Grok`.
+on branch `ChatGPT`.
 
 * Release-candidate run: [`@RUN_ID@`](@RUN_URL@)
 * Branch CI on the same commit: @CI_RUN_TEXT@
@@ -48,6 +48,10 @@ not `makepkg` packages. See `docs/RELEASE_CORRECTIONS.md`. Those releases and ta
 `v0.1.0-test.3` stays published as-is; this pre-release does not replace or re-upload its assets.
 
 ## Changes in this build
+
+- Optional Shizuku ADB-shell Binder text clipboard read, off by default and triggered only by an
+  explicit Push clipboard action. No watcher, polling or automatic forwarding.
+- Packaged QML engine-load smoke test in CI and release validation.
 
 The module-by-module change record for the exact tagged commit is
 [`PROGRESS.md`](https://github.com/Surz-Mulls/Connectivity-for-freebuff/blob/@COMMIT@/PROGRESS.md):

@@ -43,6 +43,8 @@ reproduced unmodified in `docs/research/`.
 | AndroidX / Jetpack Compose / Material 3 | Apache-2.0 | Android app |
 | Bouncy Castle (bcpkix-jdk18on) | MIT | Android certificate generation |
 | Kotlin stdlib / kotlinx-coroutines | Apache-2.0 | Android app |
+| Shizuku API / provider | MIT | Optional Android Binder bridge for explicitly requested clipboard text reads |
+| Android Hidden API Bypass | Apache-2.0 | Optional access to the platform IClipboard Binder interface through Shizuku |
 | PySide6 (development only) | LGPL-3.0 | headless QML verification on the build host only |
 
 ## Design references
