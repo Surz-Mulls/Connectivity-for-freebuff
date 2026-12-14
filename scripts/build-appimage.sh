@@ -169,18 +169,7 @@ case "${1:-}" in
     exec "$HERE/usr/bin/python3.12" -c 'import sys; from continuityd.cli import main; sys.exit(main())' "$@"
     ;;
   *)
-    "$HERE/usr/bin/python3.12" -c 'import sys; from continuityd.cli import main; sys.exit(main())' run &
-    DAEMON_PID=$!
-    cleanup() {
-      kill "$DAEMON_PID" 2>/dev/null || true
-      wait "$DAEMON_PID" 2>/dev/null || true
-    }
-    trap cleanup EXIT INT TERM
-    for _ in $(seq 1 50); do
-      [ -r "$("$HERE/usr/bin/python3.12" -c 'from continuityd.config import api_config_path; print(api_config_path())' 2>/dev/null)" ] && break
-      sleep 0.1
-    done
-    "$HERE/usr/bin/python3.12" "$HERE/qml_launcher.py" "$@"
+    exec "$HERE/usr/bin/python3.12" "$HERE/qml_launcher.py" "$@"
     ;;
 esac
 SH

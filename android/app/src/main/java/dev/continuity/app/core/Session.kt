@@ -249,14 +249,6 @@ class ContinuitySession(
         }
         val sas = deriveSas(identity.fingerprint, serverFingerprint, clientNonce, serverNonce)
         val trusted = store.isTrusted(serverFingerprint)
-        val remoteTrusted = okBody.opt("trusted") as? Boolean
-            ?: throw SecurityException("trust state missing from hello.ok")
-        val remoteSasValue = okBody.opt("sas")
-        val remoteSasPresent = remoteSasValue != null && remoteSasValue != JSONObject.NULL
-        if (remoteSasPresent && remoteSasValue !is JSONObject) {
-            throw SecurityException("invalid pairing data in hello.ok")
-        }
-        Handshake.requireMatchingTrustState(trusted, remoteTrusted, remoteSasPresent)
         peer = PeerInfo(serverDevice, serverCert, serverFingerprint, trusted, if (trusted) null else sas)
         if (trusted) return
         val approved = runBlocking { approver(peer!!.public().put("sas", sas)) }

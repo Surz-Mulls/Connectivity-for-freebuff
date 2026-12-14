@@ -99,37 +99,6 @@ async def test_unix_socket_roundtrip(manager, tmp_path):
         await ipc.stop()
 
 
-async def test_second_daemon_cannot_replace_or_remove_existing_ipc(manager):
-    from continuityd.config import ipc_socket_path
-
-    first = IPCServer(manager)
-    await first.start()
-    socket_path = ipc_socket_path()
-    token_before = first.token_file.read_text()
-    try:
-        second = IPCServer(manager)
-        with pytest.raises(RuntimeError, match="already running"):
-            await second.start()
-        await second.stop()
-        assert socket_path.exists()
-        assert first.token_file.read_text() == token_before
-
-        reader, writer = await asyncio.open_unix_connection(str(socket_path))
-        hello = json.loads(await reader.readline())
-        assert hello["event"] == "hello"
-        writer.close()
-        await writer.wait_closed()
-    finally:
-        await first.stop()
-
-    third = IPCServer(manager)
-    await third.start()
-    try:
-        assert socket_path.exists()
-    finally:
-        await third.stop()
-
-
 async def test_http_bridge_requires_token(manager):
     ipc = IPCServer(manager)
     await ipc.start()

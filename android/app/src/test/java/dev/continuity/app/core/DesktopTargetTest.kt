@@ -36,8 +36,6 @@ class DesktopTargetTest {
             DesktopTarget.fromParts("2001:db8::1", 47820))
         assertEquals(DesktopTarget("::ffff:192.168.1.10", 9),
             DesktopTarget.fromParts("::ffff:192.168.1.10", 9))
-        assertEquals(DesktopTarget("fe80::1%wlan0", 47820),
-            DesktopTarget.fromParts("fe80::1%wlan0", 47820))
     }
 
     @Test
@@ -54,8 +52,7 @@ class DesktopTargetTest {
             "not::ipv6",
             "1:2:3:4:5:6:7:8:9",
             "1::2::3",
-            "fe80::1%bad zone",
-            "2001:db8::1%eth0",
+            "fe80::1%eth0",
             ":",
             ":::",
             "12345::1",

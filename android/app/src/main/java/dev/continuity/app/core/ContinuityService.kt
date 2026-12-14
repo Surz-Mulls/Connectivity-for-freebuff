@@ -1602,8 +1602,28 @@ class ContinuityService : Service() {
     private data class LocalClipboard(val text: String, val sensitive: Boolean)
     private data class LocalImage(val uri: Uri, val mime: String)
 
-    /** Read only on an explicit user action; Android 15 blocks background clipboard reads. */
-    private fun readClipboard(): LocalClipboard? = runCatching {
+    /**
+     * Called only from explicit Push clipboard action (or a user-tapped Continuity tile).
+     * Prefer ClipboardManager; when Android denies its background read, optional Shizuku shell
+     * Binder access reads text once. No listener or polling is registered.
+     */
+    private suspend fun readClipboard(): LocalClipboard? {
+        val foregroundResult = readClipboardWithAppIdentity()
+        if (foregroundResult != null || !store.shizukuClipboardEnabled) return foregroundResult
+        val bridge = (application as? dev.continuity.app.ContinuityApp)?.shizukuClipboard
+            ?: return null
+        return when (val result = bridge.readPrimaryText()) {
+            is ShizukuClipboardReadDecision.Text -> LocalClipboard(result.text, result.sensitive)
+            ShizukuClipboardReadDecision.Empty -> null
+            is ShizukuClipboardReadDecision.Unavailable -> {
+                note("Shizuku clipboard read unavailable (${result.reason})")
+                null
+            }
+        }
+    }
+
+    /** Public API path succeeds while the app owns foreground clipboard access. */
+    private fun readClipboardWithAppIdentity(): LocalClipboard? = runCatching {
         val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = manager.primaryClip ?: return@runCatching null
         if (clip.itemCount == 0) return@runCatching null

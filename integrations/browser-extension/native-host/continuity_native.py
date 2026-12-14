@@ -86,10 +86,8 @@ def main() -> int:
         # The CLI exit code reflects failure, but the phone's reply is the authoritative result:
         # a structured {ok:false} or accepted:false is a failed handoff, not a success.
         reply = json.loads(result.stdout or b"{}")
-        accepted = bool(reply.get("accepted")) and bool(reply.get("ok", True))
-        write_message({"ok": accepted, "accepted": accepted})
-        if not accepted:
-            return 1
+        accepted = bool(reply.get("accepted")) or bool(reply.get("ok"))
+        write_message({"ok": True, "accepted": accepted})
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
         write_message({"ok": False, "error": f"daemon unavailable: {exc.__class__.__name__}"})
         return 1

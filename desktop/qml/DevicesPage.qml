@@ -246,9 +246,8 @@ Item {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Theme.text
-                text: "Use your phone's camera or another QR reader to open this pairing link. "
-                      + "Continuity will then show the link for confirmation; compare the matching "
-                      + "code on both devices."
+                text: "Scan this with the Continuity Android app, then confirm the matching code "
+                      + "on both devices."
             }
             Image {
                 Layout.preferredWidth: 260

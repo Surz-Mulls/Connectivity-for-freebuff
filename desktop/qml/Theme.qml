@@ -72,13 +72,9 @@ QtObject {
     readonly property int space7: 48
     readonly property int minTouch: 48
     readonly property int fontCaption: 12
-    readonly property int fontcaption: fontCaption
     readonly property int fontBody: 14
-    readonly property int fontbody: fontBody
     readonly property int fontTitle: 18
-    readonly property int fonttitle: fontTitle
     readonly property int fontHeadline: 24
-    readonly property int fontheadline: fontHeadline
     readonly property string fontUi: "Inter, 'Noto Sans', system-ui, sans-serif"
     readonly property string fontMono: "'JetBrains Mono', 'Noto Sans Mono', monospace"
     readonly property color stateConnected: ok

@@ -79,6 +79,7 @@ import dev.continuity.app.core.PendingShare
 import dev.continuity.app.core.ScanPolicy
 import dev.continuity.app.core.ScanStore
 import dev.continuity.app.core.Store
+import dev.continuity.app.core.ShizukuClipboardBridge
 import dev.continuity.app.core.SyncState
 import dev.continuity.app.core.TransferProgress
 import dev.continuity.app.ui.Theme
@@ -207,6 +208,7 @@ class MainActivity : ComponentActivity() {
 fun ContinuityScreen(store: Store) {
     val context = LocalContext.current
     val activity = context as? MainActivity
+    val shizukuClipboard = (context.applicationContext as ContinuityApp).shizukuClipboard
     val status by AppState.status.collectAsStateWithLifecycle()
     val pairing by AppState.pairing.collectAsStateWithLifecycle()
     val notificationPermission = rememberLauncherForActivityResult(
@@ -441,9 +443,20 @@ fun ContinuityScreen(store: Store) {
                 )
                 5 -> InputTab(status, store, activity)
                 6 -> NotesTab(store)
-                7 -> PrivacyTab(store, onOpenDndSettings = {
-                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-                })
+                7 -> PrivacyTab(
+                    store = store,
+                    shizukuClipboard = shizukuClipboard,
+                    onOpenDndSettings = {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                    },
+                    onOpenShizuku = {
+                        val launch = context.packageManager.getLaunchIntentForPackage(
+                            "moe.shizuku.privileged.api")
+                        if (launch != null) context.startActivity(launch)
+                        else context.startActivity(Intent(
+                            Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")))
+                    },
+                )
                 else -> DiagnosticsTab(status, log)
             }
         }
@@ -704,8 +717,15 @@ private fun ShareTab(status: JSONObject, transfer: TransferProgress?,
 }
 
 @Composable
-private fun PrivacyTab(store: Store, onOpenDndSettings: () -> Unit) {
+private fun PrivacyTab(
+    store: Store,
+    shizukuClipboard: ShizukuClipboardBridge,
+    onOpenDndSettings: () -> Unit,
+    onOpenShizuku: () -> Unit,
+) {
+    val shizukuStatus by shizukuClipboard.state.collectAsStateWithLifecycle()
     var clipboard by remember { mutableStateOf(store.clipboardEnabled) }
+    var shizukuClipboardEnabled by remember { mutableStateOf(store.shizukuClipboardEnabled) }
     var dndRemote by remember { mutableStateOf(store.dndRemoteEnabled) }
     var dndCheck by remember { mutableIntStateOf(0) }
     val dndAccess = remember(dndCheck) { store.dndAccessGranted() }
@@ -719,6 +739,29 @@ private fun PrivacyTab(store: Store, onOpenDndSettings: () -> Unit) {
     InfoCard("Sharing") {
         SwitchRow("Clipboard sync", clipboard) {
             clipboard = it; store.clipboardEnabled = it
+        }
+        SwitchRow("Shizuku background text reads (experimental)", shizukuClipboardEnabled) {
+            shizukuClipboardEnabled = it
+            store.shizukuClipboardEnabled = it
+            shizukuClipboard.setEnabled(it)
+        }
+        Text(
+            shizukuStatus.message,
+            color = if (shizukuStatus.ready) Theme.ok else Theme.warn,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            "Used only after you explicitly press Push clipboard. It reads text only: no clipboard " +
+                "watcher, polling or automatic forwarding. The regular foreground clipboard path " +
+                "remains the fallback.",
+            color = Theme.subtext,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { shizukuClipboard.requestAccess() }, enabled = shizukuClipboardEnabled) {
+                Text("Request / refresh Shizuku access")
+            }
+            Button(onClick = onOpenShizuku) { Text("Open Shizuku") }
         }
         SwitchRow("Image clipboard (PNG/JPEG/WebP, 8 MiB)", clipboardImages) {
             clipboardImages = it; store.clipboardImages = it

@@ -247,6 +247,11 @@ class Store(private val context: Context) {
         get() = prefs.getBoolean("clipboard_enabled", true)
         set(value) = prefs.edit().putBoolean("clipboard_enabled", value).apply()
 
+    /** Optional Shizuku ADB-shell text reads, off by default and used only for explicit actions. */
+    var shizukuClipboardEnabled: Boolean
+        get() = prefs.getBoolean("shizuku_clipboard_enabled", false)
+        set(value) = prefs.edit().putBoolean("shizuku_clipboard_enabled", value).apply()
+
     var clipboardDirection: String
         get() = prefs.getString("clipboard_direction", "both") ?: "both"
         set(value) = prefs.edit().putString("clipboard_direction", value).apply()

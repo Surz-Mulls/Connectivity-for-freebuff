@@ -13,13 +13,11 @@ validated JSON field.
 from __future__ import annotations
 
 import asyncio
-import fcntl
 import hmac
 import json
 import os
 import secrets
 import socket
-import stat
 import struct
 import sys
 from pathlib import Path
@@ -46,69 +44,25 @@ class IPCServer:
         self.token = secrets.token_urlsafe(32)
         self.http_port = 0
         self.token_file = api_config_path()
-        self._lock_fd: int | None = None
-
-    def acquire_single_instance_lock(self) -> None:
-        """Own the IPC runtime namespace until shutdown; a stale lock file is harmless."""
-        if self._lock_fd is not None:
-            return
-        root = runtime_dir()
-        if root.is_symlink() or (os.getuid() >= 0 and root.stat().st_uid != os.getuid()):
-            raise RuntimeError(f"runtime directory {root} is not owned by this user")
-        os.chmod(root, 0o700)
-        lock_path = root / "daemon.lock"
-        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
-        fd = os.open(lock_path, flags, 0o600)
-        try:
-            details = os.fstat(fd)
-            if not stat.S_ISREG(details.st_mode):
-                raise RuntimeError(f"daemon lock is not a regular file: {lock_path}")
-            if os.getuid() >= 0 and details.st_uid != os.getuid():
-                raise RuntimeError(f"daemon lock is not owned by this user: {lock_path}")
-            os.fchmod(fd, 0o600)
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise RuntimeError("another Continuity daemon is already running") from None
-            self._lock_fd = fd
-        except BaseException:
-            os.close(fd)
-            raise
-
-    def _release_single_instance_lock(self) -> None:
-        fd, self._lock_fd = self._lock_fd, None
-        if fd is not None:
-            try:
-                fcntl.flock(fd, fcntl.LOCK_UN)
-            finally:
-                os.close(fd)
 
     # ---------------------------------------------------------------- unix socket
     async def start(self) -> dict:
-        if self.server is not None or self.http_server is not None:
-            raise RuntimeError("IPC server has already been started")
-        self.acquire_single_instance_lock()
-        try:
-            root = runtime_dir()
-            if root.is_symlink() or (os.getuid() >= 0 and root.stat().st_uid != os.getuid()):
-                raise RuntimeError(f"runtime directory {root} is not owned by this user")
-            os.chmod(root, 0o700)
-            for candidate in (ipc_socket_path(), self.token_file):
-                if candidate.is_symlink():
-                    raise RuntimeError(f"refusing to write through a symlink: {candidate}")
-            path = ipc_socket_path()
-            # The lock proves that an existing socket is stale, not another daemon's endpoint.
-            path.unlink(missing_ok=True)
-            self.server = await asyncio.start_unix_server(
-                self._handle_client, path=str(path), limit=MAX_REQUEST
-            )
-            os.chmod(path, 0o600)
-            await self._start_http()
-            return {"socket": str(path), "http_port": self.http_port,
-                    "token_file": str(self.token_file)}
-        except BaseException:
-            await self.stop()
-            raise
+        root = runtime_dir()
+        root.mkdir(parents=True, exist_ok=True)
+        if root.is_symlink() or (os.getuid() >= 0 and root.stat().st_uid != os.getuid()):
+            raise RuntimeError(f"runtime directory {root} is not owned by this user")
+        os.chmod(root, 0o700)
+        for candidate in (ipc_socket_path(), self.token_file):
+            if candidate.is_symlink():
+                raise RuntimeError(f"refusing to write through a symlink: {candidate}")
+        path = ipc_socket_path()
+        path.unlink(missing_ok=True)
+        self.server = await asyncio.start_unix_server(self._handle_client, path=str(path),
+                                                      limit=MAX_REQUEST)
+        os.chmod(path, 0o600)
+        await self._start_http()
+        return {"socket": str(path), "http_port": self.http_port,
+                "token_file": str(self.token_file)}
 
     async def _start_http(self) -> None:
         self.http_server = await asyncio.start_server(self._handle_http, host="127.0.0.1",
@@ -121,23 +75,17 @@ class IPCServer:
         os.chmod(self.token_file, 0o600)
 
     async def stop(self) -> None:
-        # A process that failed to acquire the lock must not touch another daemon's endpoints.
-        if self._lock_fd is None:
-            return
-        try:
-            for server in (self.server, self.http_server):
-                if not server:
-                    continue
-                server.close()
-                try:
-                    # Python 3.12 waits for live handlers; a daemon must not hang on shutdown.
-                    await asyncio.wait_for(server.wait_closed(), 2.0)
-                except (asyncio.TimeoutError, TimeoutError):
-                    pass
-            ipc_socket_path().unlink(missing_ok=True)
-            self.token_file.unlink(missing_ok=True)
-        finally:
-            self._release_single_instance_lock()
+        for server in (self.server, self.http_server):
+            if not server:
+                continue
+            server.close()
+            try:
+                # Python 3.12 waits for live handlers; a daemon must not hang on shutdown.
+                await asyncio.wait_for(server.wait_closed(), 2.0)
+            except (asyncio.TimeoutError, TimeoutError):
+                pass
+        ipc_socket_path().unlink(missing_ok=True)
+        self.token_file.unlink(missing_ok=True)
 
     async def _handle_client(self, reader: asyncio.StreamReader,
                              writer: asyncio.StreamWriter) -> None:
