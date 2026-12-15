@@ -1,3 +1,23 @@
+## 2026-12-15 — test.10 publication permission fix
+
+The release-candidate build at `74d0ba1` completed all stages: Android JVM tests/APK, Linux
+AppImage + portable archive, QML smoke test, desktop-entry validation, and genuine Arch
+`makepkg` installation check. The release verifier reported **0 FAIL / 0 WARN**; all 8 files
+listed in `SHA256SUMS` matched. GitHub rejected the final create-release call with
+`403 Resource not accessible by integration`.
+
+Cause confirmed against GitHub's REST documentation: when a release target adds or modifies
+`.github/workflows/` relative to the default branch, the release API requires the token to have
+**Contents: write and Workflows: write**. The built-in Actions `GITHUB_TOKEN` cannot receive the
+Workflows permission. The release workflow now requires repository secret `RELEASE_TOKEN`
+(a fine-grained PAT limited to this repository with those two permissions) for publishing, and
+fails early with a clear message if missing. No token value is stored in the repository source.
+
+Also fixed `scripts/tests/test_release_workflow.py`: corrected newline literals and added a
+`__main__` test runner, because the CI step invoked the file as a script and previously only
+defined the test functions without executing them. Added assertions for the release-token gate.
+No release tag or GitHub Release was created by the failed attempt.
+
 ## 2026-12-15 — Release pipeline runner reuse (candidate test.10)
 
 The first dedicated test.10 release build remained in its Android step for over 30 minutes.

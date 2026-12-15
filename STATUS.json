@@ -1,16 +1,16 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-15T03:03:15.232Z",
+  "updated": "2026-12-15T03:09:05.286Z",
   "project": "Connectivity for FreeBuff",
   "stage": "feature-validation",
-  "module": "ChatGPT: release pipeline runner reuse and test.10 publication",
+  "module": "ChatGPT: release token scope gate and executable workflow regression tests",
   "state": "running",
   "branch": "ChatGPT",
-  "head_commit": "74d0ba1c887e19857a38b2744923c429580a0108",
-  "head_commit_role": "source commit for the candidate; this workflow-only optimization is the next commit",
+  "head_commit": "fa2964492d288c73307889bb4ac3e5181f68905e",
+  "head_commit_role": "parent source commit for token permission and regression-test fix",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
-  "worktree": "workflow optimization, regression test and status/progress updates prepared for a normal commit; no force-push",
+  "worktree": "token-gated release workflow, executable regression tests and status/progress updates prepared for normal commit; release branch intentionally not advanced until RELEASE_TOKEN is configured",
   "latest_release": {
     "tag": "v0.1.0-test.9",
     "release_id": 477558855,
@@ -21,7 +21,7 @@
   },
   "candidate_release": {
     "tag": "v0.1.0-test.10",
-    "state": "release workflow optimized to reuse runner-provided Android SDK/Gradle; prior run 49447329903 may still complete; tag guard permits only one immutable publish",
+    "state": "candidate build fully verified on 74d0ba1 (0 FAIL / 0 WARN) but publication denied by GitHub workflow-file permission guard; release workflow updated to require repository secret RELEASE_TOKEN with Contents: write + Workflows: write; no tag or release created",
     "trigger_branch": "release/v0.1.0-test.10",
     "assets": "APK, AppImage, portable archive, genuine makepkg Arch package, desktop entry, build manifest, release notes, validation report and SHA256SUMS"
   },
@@ -38,12 +38,12 @@
     "sync_transport": "test_sync_transport.py 16 cases: two-way bytes, baseline no-op, deletion refusal/authorization, trash/tombstone, traversal, source change, digest mismatch, out-of-order chunk, conflicts, owner mismatch, binding mismatch, disabled/unconfigured",
     "sync_policy": "SyncPolicyTest 9 cases: path validation, root id, strict plan parsing, chunk sizing, manifest bounds/order, applied-entry update",
     "scan_policy": "ScanPolicyTest 7 cases: reorder/remove/cap, fit without upscaling, A4 placement, safe PDF/export names",
-    "chatgpt_ci": "run 49268882733 green on source commit 74d0ba1; workflow-only optimization commit will trigger a fresh CI run",
+    "chatgpt_ci": "run 49451883458 green on fa29644 (Python, Android, Linux/AppImage compatibility and Arch makepkg); this follow-up executes the workflow regression functions",
     "shizuku_policy": "8 JVM tests added for clipboard result validation and Android 13-15 Binder argument shapes; CI execution pending",
     "shizuku_hardware": "not run; requires Mi 12/HyperOS with Shizuku started and access granted",
     "qml_smoke": "added to CI and release verifier; execution pending",
     "background_reliability": "UI compile and manual device journey pending; no OEM power policy automated",
-    "release_workflow": "regression test added for runner SDK/Gradle reuse, JVM tests, lint, APK assembly and checksum; CI pending"
+    "release_workflow": "corrected newline literals; test functions now execute from the existing python3 script command; token-scope regression checks added; pending new CI run"
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -79,7 +79,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "Release pipeline is being corrected to reuse the already-green CI runner toolchain. Original test.10 build remains active on old SHA; tag guard prevents replacement. Device-level Shizuku and HyperOS checks remain unverified.",
+  "notes": "Verified candidate artifacts exist in Actions artifact run 49447329903, but public release not yet created. GitHub requires Contents:write + Workflows:write when target differs from default branch under .github/workflows; built-in GITHUB_TOKEN cannot receive Workflows. User must add repository Actions secret RELEASE_TOKEN, then release branch can be advanced to trigger final publish.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",

@@ -19,7 +19,7 @@ def test_push_publication_resolves_a_tag_without_workflow_inputs():
     assert '--local "dist/release/$RELEASE_TAG"' in publish
     assert 'tag="$RELEASE_TAG"' in publish
     assert 'tools/verify_release.py "$RELEASE_TAG"' in publish
-    publish_steps = publish.split("    steps:\\n", 1)[1]
+    publish_steps = publish.split("    steps:\n", 1)[1]
     assert 'github.event.inputs.tag' not in publish_steps
 
 
@@ -28,14 +28,26 @@ def test_manual_dispatch_still_requires_exact_confirmation_to_publish():
     assert "github.event.inputs.confirm == github.event.inputs.tag" in WORKFLOW
     assert "github.ref == 'refs/heads/ChatGPT'" in WORKFLOW
 
-    
 def test_release_android_build_reuses_runner_toolchain():
     build = WORKFLOW.split(
-        "      - name: Build Android APK and JVM tests\\n", 1
-    )[1].split("      - name: Install Linux packaging tools\\n", 1)[0]
+        "      - name: Build Android APK and JVM tests\n", 1
+    )[1].split("      - name: Install Linux packaging tools\n", 1)[0]
     assert "./gradlew :app:testDebugUnitTest" in build
     assert "./gradlew :app:lintDebug" in build
     assert "./gradlew :app:assembleDebug" in build
     assert "sha256sum continuity-android-debug.apk" in build
     assert "scripts/build-android.sh" not in build
     assert "bootstrap-toolchain.sh" not in build
+
+def test_publish_requires_a_fine_grained_token():
+    assert "secrets.RELEASE_TOKEN" in WORKFLOW
+    assert "Workflows: write" in WORKFLOW
+    assert "GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}" in WORKFLOW
+
+
+if __name__ == "__main__":
+    test_dedicated_release_push_trigger_is_present()
+    test_push_publication_resolves_a_tag_without_workflow_inputs()
+    test_manual_dispatch_still_requires_exact_confirmation_to_publish()
+    test_release_android_build_reuses_runner_toolchain()
+    test_publish_requires_a_fine_grained_token()

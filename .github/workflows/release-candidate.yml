@@ -35,6 +35,18 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Require scoped release token for publication
+        if: >-
+          github.event_name == 'push' ||
+          (github.event_name == 'workflow_dispatch' &&
+           github.event.inputs.confirm == github.event.inputs.tag)
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [ -z "${RELEASE_TOKEN:-}" ]; then
+            echo "::error::Add repository Actions secret RELEASE_TOKEN: fine-grained PAT limited to this repository with Contents: write and Workflows: write. The candidate changes .github/workflows relative to the default branch; GITHUB_TOKEN cannot receive Workflows permission."
+            exit 1
+          fi
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -160,7 +172,7 @@ jobs:
       )
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -186,7 +198,7 @@ jobs:
           fi
       - name: Publish the pre-release from the verified artifact
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           tag="$RELEASE_TAG"
@@ -200,5 +212,5 @@ jobs:
           echo "published $tag from $GITHUB_SHA"
       - name: Verify the published release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: python3 tools/verify_release.py "$RELEASE_TAG"
