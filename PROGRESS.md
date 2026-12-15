@@ -1,3 +1,17 @@
+## 2026-12-15 — Release pipeline runner reuse (candidate test.10)
+
+The first dedicated test.10 release build remained in its Android step for over 30 minutes.
+Inspection found that the release workflow set up Java/Gradle, then called
+`scripts/build-android.sh`, which downloaded a second JDK/Android SDK/Gradle toolchain and
+overrode `GRADLE_USER_HOME`, bypassing the Actions Gradle cache. Replaced that invocation with the
+same runner-provided SDK + Gradle wrapper flow used by the green CI job, retaining JVM tests,
+report-only lint, APK assembly, SHA-256 generation and the release verifier. Added a regression
+test proving the release job does not invoke the duplicate bootstrap.
+
+The original workflow run `49447329903` may still finish on the earlier SHA; the release step
+refuses an existing tag before publishing, so only one immutable `v0.1.0-test.10` can be created.
+The fresh workflow run is pending branch update. No hardware test is claimed.
+
 ## 2026-12-14 — ChatGPT branch: background reliability controls
 
 Added a Privacy-tab status for Android's battery-optimization allowlist, a settings shortcut and a

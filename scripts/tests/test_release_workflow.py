@@ -27,3 +27,15 @@ def test_manual_dispatch_still_requires_exact_confirmation_to_publish():
     assert "github.event_name == 'workflow_dispatch'" in WORKFLOW
     assert "github.event.inputs.confirm == github.event.inputs.tag" in WORKFLOW
     assert "github.ref == 'refs/heads/ChatGPT'" in WORKFLOW
+
+    
+def test_release_android_build_reuses_runner_toolchain():
+    build = WORKFLOW.split(
+        "      - name: Build Android APK and JVM tests\\n", 1
+    )[1].split("      - name: Install Linux packaging tools\\n", 1)[0]
+    assert "./gradlew :app:testDebugUnitTest" in build
+    assert "./gradlew :app:lintDebug" in build
+    assert "./gradlew :app:assembleDebug" in build
+    assert "sha256sum continuity-android-debug.apk" in build
+    assert "scripts/build-android.sh" not in build
+    assert "bootstrap-toolchain.sh" not in build

@@ -58,7 +58,16 @@ jobs:
           python -m pip install -e daemon pytest pytest-asyncio
           python -m pytest daemon/tests -q
       - name: Build Android APK and JVM tests
-        run: bash scripts/build-android.sh
+        run: |
+          mkdir -p dist artifacts/logs
+          (cd android && bash ../scripts/gradle-retry.sh ../artifacts/logs/android-unit-tests.log ./gradlew :app:testDebugUnitTest --no-daemon --console=plain)
+          (cd android && bash ../scripts/gradle-retry.sh ../artifacts/logs/android-lint.log ./gradlew :app:lintDebug --no-daemon --console=plain) || \
+            echo "WARN: Android lint reported findings; see artifacts/logs/android-lint.log"
+          (cd android && bash ../scripts/gradle-retry.sh ../artifacts/logs/android-assemble.log ./gradlew :app:assembleDebug --no-daemon --console=plain)
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          cp "$APK" dist/continuity-android-debug.apk
+          (cd dist && sha256sum continuity-android-debug.apk > continuity-android-debug.apk.sha256)
       - name: Install Linux packaging tools
         run: |
           sudo apt-get update
