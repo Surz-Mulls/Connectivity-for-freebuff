@@ -1,12 +1,12 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-15T03:12:45.196Z",
+  "updated": "2026-12-15T03:22:00Z",
   "project": "Connectivity for FreeBuff",
   "stage": "feature-validation",
-  "module": "ChatGPT: retained verified-candidate publisher for test.10",
-  "state": "running",
+  "module": "test.10 release published and independently verified",
+  "state": "released",
   "branch": "ChatGPT",
-  "head_commit": "410d101367f126f4196c4cafd94b3dc32b8edd98",
+  "head_commit": "fb7a63c897bf9134b00ec23ce90846b754cab69e",
   "head_commit_role": "parent source commit for retained-candidate publisher",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
@@ -21,7 +21,7 @@
   },
   "candidate_release": {
     "tag": "v0.1.0-test.10",
-    "state": "verified candidate retained in Actions artifact run 49447329903; release creation needs repository secret RELEASE_TOKEN with Contents:write + Workflows:write; one-time publisher is ready but its trigger branch is intentionally not created yet",
+    "state": "published pre-release v0.1.0-test.10 with 9 assets; no existing tag was overwritten",
     "trigger_branch": "release/v0.1.0-test.10",
     "assets": "APK, AppImage, portable archive, genuine makepkg Arch package, desktop entry, build manifest, release notes, validation report and SHA256SUMS"
   },
@@ -38,12 +38,13 @@
     "sync_transport": "test_sync_transport.py 16 cases: two-way bytes, baseline no-op, deletion refusal/authorization, trash/tombstone, traversal, source change, digest mismatch, out-of-order chunk, conflicts, owner mismatch, binding mismatch, disabled/unconfigured",
     "sync_policy": "SyncPolicyTest 9 cases: path validation, root id, strict plan parsing, chunk sizing, manifest bounds/order, applied-entry update",
     "scan_policy": "ScanPolicyTest 7 cases: reorder/remove/cap, fit without upscaling, A4 placement, safe PDF/export names",
-    "chatgpt_ci": "run 49451883458 green on fa29644 (Python, Android, Linux/AppImage compatibility and Arch makepkg); this follow-up executes the workflow regression functions",
+    "chatgpt_ci": "run 49453172545 success on fb7a63c897bf9134b00ec23ce90846b754cab69e",
     "shizuku_policy": "8 JVM tests added for clipboard result validation and Android 13-15 Binder argument shapes; CI execution pending",
     "shizuku_hardware": "not run; requires Mi 12/HyperOS with Shizuku started and access granted",
     "qml_smoke": "added to CI and release verifier; execution pending",
     "background_reliability": "UI compile and manual device journey pending; no OEM power policy automated",
-    "release_workflow": "runner-toolchain and RELEASE_TOKEN tests are executable; retained-candidate publisher regression test added; latest CI 49452684730 green on 410d101; new CI pending"
+    "release_workflow": "runner-toolchain and RELEASE_TOKEN tests are executable; retained-candidate publisher regression test added; latest CI 49452684730 green on 410d101; new CI pending",
+    "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified"
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -85,5 +86,14 @@
     "campaign": "FEATURE_CAMPAIGN.md",
     "progress": "PROGRESS.md",
     "user_validation": "docs/USER_VALIDATION.md"
+  },
+  "release": {
+    "tag": "v0.1.0-test.10",
+    "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.10",
+    "source_commit": "74d0ba1c887e19857a38b2744923c429580a0108",
+    "publisher_commit": "fb7a63c897bf9134b00ec23ce90846b754cab69e",
+    "publisher_run": 49453338357,
+    "assets": 9,
+    "verification": "public release verifier success"
   }
 }

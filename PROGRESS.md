@@ -1,3 +1,17 @@
+## 2026-12-15 — v0.1.0-test.10 published successfully
+
+The retained candidate publisher completed successfully on run `49453338357` (attempt 2).
+It downloaded artifact run `49447329903`, verified the original source commit
+`74d0ba1c887e19857a38b2744923c429580a0108`, passed the local release verifier, confirmed that
+the tag/release did not already exist, created the GitHub pre-release, and passed the public
+release verifier. GitHub reports 9 published assets: Android debug APK, Linux x86_64 AppImage,
+Linux portable tar.zst, Arch x86_64 package, desktop entry, build manifest, release notes,
+validation report, and SHA256SUMS.
+
+Public release: https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.10
+Publisher run: https://github.com/Surz-Mulls/Connectivity-for-freebuff/actions/runs/49453338357
+Final CI on publisher source commit `fb7a63c` completed successfully (run `49453172545`).
+
 ## 2026-12-15 — retained verified-candidate publisher
 
 Added `.github/workflows/publish-verified-candidate.yml`, a guarded push-triggered publisher for
