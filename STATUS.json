@@ -1,16 +1,16 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-15T03:09:05.286Z",
+  "updated": "2026-12-15T03:12:45.196Z",
   "project": "Connectivity for FreeBuff",
   "stage": "feature-validation",
-  "module": "ChatGPT: release token scope gate and executable workflow regression tests",
+  "module": "ChatGPT: retained verified-candidate publisher for test.10",
   "state": "running",
   "branch": "ChatGPT",
-  "head_commit": "fa2964492d288c73307889bb4ac3e5181f68905e",
-  "head_commit_role": "parent source commit for token permission and regression-test fix",
+  "head_commit": "410d101367f126f4196c4cafd94b3dc32b8edd98",
+  "head_commit_role": "parent source commit for retained-candidate publisher",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
-  "worktree": "token-gated release workflow, executable regression tests and status/progress updates prepared for normal commit; release branch intentionally not advanced until RELEASE_TOKEN is configured",
+  "worktree": "one-time verified-artifact publisher workflow and regression test prepared; no release branch trigger until secret configured",
   "latest_release": {
     "tag": "v0.1.0-test.9",
     "release_id": 477558855,
@@ -21,7 +21,7 @@
   },
   "candidate_release": {
     "tag": "v0.1.0-test.10",
-    "state": "candidate build fully verified on 74d0ba1 (0 FAIL / 0 WARN) but publication denied by GitHub workflow-file permission guard; release workflow updated to require repository secret RELEASE_TOKEN with Contents: write + Workflows: write; no tag or release created",
+    "state": "verified candidate retained in Actions artifact run 49447329903; release creation needs repository secret RELEASE_TOKEN with Contents:write + Workflows:write; one-time publisher is ready but its trigger branch is intentionally not created yet",
     "trigger_branch": "release/v0.1.0-test.10",
     "assets": "APK, AppImage, portable archive, genuine makepkg Arch package, desktop entry, build manifest, release notes, validation report and SHA256SUMS"
   },
@@ -43,7 +43,7 @@
     "shizuku_hardware": "not run; requires Mi 12/HyperOS with Shizuku started and access granted",
     "qml_smoke": "added to CI and release verifier; execution pending",
     "background_reliability": "UI compile and manual device journey pending; no OEM power policy automated",
-    "release_workflow": "corrected newline literals; test functions now execute from the existing python3 script command; token-scope regression checks added; pending new CI run"
+    "release_workflow": "runner-toolchain and RELEASE_TOKEN tests are executable; retained-candidate publisher regression test added; latest CI 49452684730 green on 410d101; new CI pending"
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -79,7 +79,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "Verified candidate artifacts exist in Actions artifact run 49447329903, but public release not yet created. GitHub requires Contents:write + Workflows:write when target differs from default branch under .github/workflows; built-in GITHUB_TOKEN cannot receive Workflows. User must add repository Actions secret RELEASE_TOKEN, then release branch can be advanced to trigger final publish.",
+  "notes": "Actions artifact 16838456051 / run 49447329903 contains verified release files. Build verifier reported 0 FAIL / 0 WARN; release creation was denied because candidate changes .github/workflows relative to default branch. Fine-grained PAT secret required; do not expose token in source or chat.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",

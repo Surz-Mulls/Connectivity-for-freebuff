@@ -1,3 +1,14 @@
+## 2026-12-15 — retained verified-candidate publisher
+
+Added `.github/workflows/publish-verified-candidate.yml`, a guarded push-triggered publisher for
+the already-built `v0.1.0-test.10` candidate. It downloads artifact run `49447329903`, validates
+the embedded manifest against source commit `74d0ba1`, re-runs the APK/AppImage/Arch/portable
+and SHA-256 verifier, refuses any pre-existing tag/release, then publishes using
+`RELEASE_TOKEN` and verifies the public release. The trigger branch is deliberately not created
+until the repository secret is configured, avoiding another premature/failed publication attempt.
+This reuses the successful build instead of running Android/Linux/Arch packaging again.
+An executable regression test now checks these safeguards.
+
 ## 2026-12-15 — test.10 publication permission fix
 
 The release-candidate build at `74d0ba1` completed all stages: Android JVM tests/APK, Linux

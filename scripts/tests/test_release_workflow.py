@@ -44,6 +44,20 @@ def test_publish_requires_a_fine_grained_token():
     assert "Workflows: write" in WORKFLOW
     assert "GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}" in WORKFLOW
 
+    
+PUBLISH_WORKFLOW = (ROOT / ".github/workflows/publish-verified-candidate.yml").read_text()
+
+
+def test_retained_candidate_publisher_downloads_and_reverifies_before_release():
+    assert "branches: [publish/v0.1.0-test.10]" in PUBLISH_WORKFLOW
+    assert 'ARTIFACT_RUN_ID: "49447329903"' in PUBLISH_WORKFLOW
+    assert "SOURCE_COMMIT: 74d0ba1c887e19857a38b2744923c429580a0108" in PUBLISH_WORKFLOW
+    assert "actions: read" in PUBLISH_WORKFLOW
+    assert "secrets.RELEASE_TOKEN" in PUBLISH_WORKFLOW
+    assert "verify_release.py --local" in PUBLISH_WORKFLOW
+    assert "gh release create" in PUBLISH_WORKFLOW
+    assert 'verify_release.py "$RELEASE_TAG"' in PUBLISH_WORKFLOW
+
 
 if __name__ == "__main__":
     test_dedicated_release_push_trigger_is_present()
@@ -51,3 +65,4 @@ if __name__ == "__main__":
     test_manual_dispatch_still_requires_exact_confirmation_to_publish()
     test_release_android_build_reuses_runner_toolchain()
     test_publish_requires_a_fine_grained_token()
+    test_retained_candidate_publisher_downloads_and_reverifies_before_release()

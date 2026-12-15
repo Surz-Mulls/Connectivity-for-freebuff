@@ -1,0 +1,75 @@
+name: publish-verified-candidate
+
+on:
+  push:
+    branches: [publish/v0.1.0-test.10]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    env:
+      RELEASE_TAG: v0.1.0-test.10
+      SOURCE_COMMIT: 74d0ba1c887e19857a38b2744923c429580a0108
+      ARTIFACT_RUN_ID: "49447329903"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Require scoped release token
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [ -z "${RELEASE_TOKEN:-}" ]; then
+            echo "::error::Add repository Actions secret RELEASE_TOKEN: fine-grained PAT limited to this repository with Contents: write and Workflows: write."
+            exit 1
+          fi
+      - name: Download the verified candidate artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: release-candidate
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.ARTIFACT_RUN_ID }}
+          path: dist/release/${{ env.RELEASE_TAG }}
+      - name: Install verifier tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils zstd
+      - name: Verify the exact retained candidate bytes
+        run: |
+          python3 tools/verify_release.py --local "dist/release/$RELEASE_TAG" --expect-commit "$SOURCE_COMMIT"
+      - name: Refuse an existing tag or release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if git ls-remote --tags origin "refs/tags/$RELEASE_TAG" | grep -q .; then
+            echo "tag $RELEASE_TAG already exists; refusing to replace it" >&2
+            exit 1
+          fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "release $RELEASE_TAG already exists; refusing to replace it" >&2
+            exit 1
+          fi
+      - name: Publish the verified pre-release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          dir="dist/release/$RELEASE_TAG"
+          gh release create "$RELEASE_TAG" \
+            --target "$SOURCE_COMMIT" \
+            --prerelease \
+            --title "Continuity $RELEASE_TAG — verified pre-release" \
+            --notes-file "$dir/RELEASE_NOTES_$RELEASE_TAG.md" \
+            "$dir"/*
+          echo "published $RELEASE_TAG from $SOURCE_COMMIT"
+      - name: Verify the published release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: python3 tools/verify_release.py "$RELEASE_TAG"
