@@ -17,6 +17,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Explicitly requested from the Phone tab; never granted or read silently. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Files still arrive through SAF/content URIs. The photo shelf asks only for scoped visual
          media; Android 14+ may grant access to selected photos only. No broad storage access. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />

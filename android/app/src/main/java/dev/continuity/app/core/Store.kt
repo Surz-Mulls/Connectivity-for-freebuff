@@ -224,6 +224,23 @@ class Store(private val context: Context) {
             PackageManager.PERMISSION_GRANTED
     }
 
+    @Volatile
+    var callStatePermissionGranted: Boolean = context.checkSelfPermission(
+        Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+        private set
+
+    fun refreshCallStatePermission() {
+        callStatePermissionGranted = context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    var callStateRelayEnabled: Boolean
+        get() = prefs.getBoolean("call_state_relay_enabled", false)
+        set(value) = prefs.edit().putBoolean("call_state_relay_enabled", value).apply()
+
+    fun callStateCapabilityAdvertised(): Boolean =
+        callStateRelayEnabled && callStatePermissionGranted && !privacyMode
+
     /**
      * Remote phone DND is a separate opt-in and needs the platform policy-access grant. The
      * capability is advertised only when both are true. It is read live, never cached as true.

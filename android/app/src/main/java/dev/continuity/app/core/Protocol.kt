@@ -57,6 +57,7 @@ object Protocol {
         const val PHONE_DIAL = "phone.dial"
         const val PHONE_SMS = "phone.sms"
         const val PHONE_CONTACTS = "phone.contacts"
+        const val PHONE_CALL_STATE = "phone.call.state"
         const val DND_SET = "dnd.set"
         const val NOTES_SYNC = "notes.sync"
         const val INPUT_POINTER = "input.pointer"
@@ -119,11 +120,13 @@ object Protocol {
          */
         fun androidFor(clipboardImages: Boolean, contactsGranted: Boolean = false,
                        dndControl: Boolean = false,
-                       syncFolder: Boolean = false): List<String> {
+                       syncFolder: Boolean = false,
+                       callState: Boolean = false): List<String> {
             var base = if (clipboardImages) androidDefault + CLIPBOARD_IMAGES else androidDefault
             if (contactsGranted) base = base + PHONE_CONTACTS
             if (dndControl) base = base + DND_CONTROL
             if (syncFolder) base = base + SYNC_FOLDERS
+            if (callState) base = base + PHONE_CALL_STATE
             return base
         }
     }
