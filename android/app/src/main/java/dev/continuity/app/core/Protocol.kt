@@ -97,6 +97,7 @@ object Protocol {
         const val PHONE_DIAL = "phone.dial"
         const val SMS_SEND = "sms.send"
         const val PHONE_CONTACTS = "phone.contacts"
+        const val PHONE_CALL_STATE = "phone.call.state"
         const val DND_CONTROL = "dnd.control"
         const val NOTES_SYNC = "notes.sync"
         const val PHOTOS_SHELF = "photos.shelf"
