@@ -25,6 +25,7 @@ object NoteReminderScheduler {
     private const val KEY_IDS = "scheduled_ids"
     private const val CHANNEL_ID = "note_reminders"
     private const val ACTION_REMIND = "dev.continuity.app.NOTE_REMINDER"
+    private const val MAX_SCHEDULED_REMINDERS = 100
 
     fun refresh(context: Context, records: List<JSONObject>) {
         val app = context.applicationContext
@@ -33,17 +34,23 @@ object NoteReminderScheduler {
         val oldIds = prefs.getStringSet(KEY_IDS, emptySet()).orEmpty().toSet()
         oldIds.forEach { id -> pendingIntent(app, id, null)?.let(alarm::cancel) }
 
-        val nextIds = mutableSetOf<String>()
         val now = System.currentTimeMillis()
-        for (record in records) {
+        val upcoming = records.mapNotNull { record ->
             val id = record.optString("id", "")
-            if (id.isBlank() || record.optBoolean("deleted") || record.optBoolean("done")) continue
+            if (id.isBlank() || record.optBoolean("deleted") || record.optBoolean("done")) {
+                return@mapNotNull null
+            }
             val dueAt = record.optString("due_at", "").takeIf { it.isNotBlank() && it != "null" }
-                ?: continue
+                ?: return@mapNotNull null
             val triggerAt = runCatching { Instant.parse(dueAt).toEpochMilli() }.getOrNull()
-                ?: continue
+                ?: return@mapNotNull null
             // Do not generate a notification storm for old overdue tasks after a restore/reboot.
-            if (triggerAt <= now) continue
+            if (triggerAt <= now) return@mapNotNull null
+            Triple(triggerAt, id, dueAt)
+        }.sortedBy { it.first }.take(MAX_SCHEDULED_REMINDERS)
+
+        val nextIds = mutableSetOf<String>()
+        for ((triggerAt, id, dueAt) in upcoming) {
             val operation = pendingIntent(app, id, dueAt) ?: continue
             alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
             nextIds += id
@@ -90,6 +97,14 @@ object NoteReminderScheduler {
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Continuity reminder")
             .setContentText(title)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                Notification.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("Continuity reminder")
+                    .setContentText("A local task reminder is due.")
+                    .build()
+            )
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

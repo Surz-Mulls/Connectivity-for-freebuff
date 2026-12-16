@@ -10,6 +10,11 @@ class NotesStore(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("continuity_notes", Context.MODE_PRIVATE)
 
+    init {
+        // Rebuild locally scheduled alarms when the app is first opened after an update/restart.
+        NoteReminderScheduler.refresh(appContext, list())
+    }
+
     @Synchronized
     fun list(): List<JSONObject> {
         val array = load()

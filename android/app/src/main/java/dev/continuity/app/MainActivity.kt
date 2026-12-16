@@ -93,6 +93,7 @@ import org.json.JSONObject
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
@@ -1242,12 +1243,19 @@ private fun NotesTab(store: Store) {
     fun changed() { tick++; AppState.notesVersion.value++ }
     fun chooseReminder(current: String? = null, onSelected: (String) -> Unit) {
         val zone = ZoneId.systemDefault()
-        val date = runCatching { Instant.parse(current).atZone(zone).toLocalDate() }
-            .getOrElse { LocalDate.now(zone) }
-        DatePickerDialog(context, { _, year, month, day ->
+        val today = LocalDate.now(zone)
+        // Reminders fire at 09:00 local time; don't offer a date whose trigger already passed.
+        val minimumDate = if (LocalTime.now(zone).isBefore(LocalTime.of(9, 0))) today
+            else today.plusDays(1)
+        val requested = runCatching { Instant.parse(current).atZone(zone).toLocalDate() }
+            .getOrElse { minimumDate }
+        val date = if (requested.isBefore(minimumDate)) minimumDate else requested
+        val picker = DatePickerDialog(context, { _, year, month, day ->
             onSelected(LocalDate.of(year, month + 1, day).atTime(9, 0)
                 .atZone(zone).toInstant().toString())
-        }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+        }, date.year, date.monthValue - 1, date.dayOfMonth)
+        picker.datePicker.minDate = minimumDate.atStartOfDay(zone).toInstant().toEpochMilli()
+        picker.show()
     }
     fun dueLabel(value: String): String = runCatching {
         Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate().toString()
