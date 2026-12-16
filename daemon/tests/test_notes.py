@@ -95,3 +95,28 @@ def test_corrupt_file_is_preserved_and_does_not_crash(tmp_path):
     backups = list(tmp_path.glob("notes.corrupt-*"))
     assert len(backups) == 1 and backups[0].read_text() == "{not json"
     assert json.loads(path.read_text())["schema"] == "continuity.notes/1"
+
+
+def test_due_dates_are_timezone_aware_and_normalized(tmp_path):
+    store = NotesStore(tmp_path / "notes.json")
+    note = store.create("Pay bill", due_at="2026-12-17T09:00:00+05:30")
+    assert note["due_at"] == "2026-12-17T03:30:00Z"
+    loaded = NotesStore(tmp_path / "notes.json").list()[0]
+    assert loaded["due_at"] == "2026-12-17T03:30:00Z"
+    edited = store.update(note["id"], due_at=None)
+    assert edited["due_at"] is None
+
+
+def test_due_date_requires_timezone_and_is_merged(tmp_path):
+    store = NotesStore(tmp_path / "desktop.json")
+    with pytest.raises(NotesError):
+        store.create("Bad date", due_at="2026-12-17T09:00:00")
+    with pytest.raises(NotesError):
+        store.create("Bad date", due_at="not-a-date")
+    phone = NotesStore(tmp_path / "phone.json", origin="phone")
+    note = store.create("Appointment", due_at="2026-12-18T12:00:00Z")
+    phone.merge(store.sync_payload())
+    assert phone.list()[0]["due_at"] == "2026-12-18T12:00:00Z"
+    phone.update(note["id"], due_at="2026-12-19T08:00:00-05:00")
+    store.merge(phone.sync_payload())
+    assert store.list()[0]["due_at"] == "2026-12-19T13:00:00Z"

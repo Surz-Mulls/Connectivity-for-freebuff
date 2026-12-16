@@ -22,6 +22,7 @@ MAX_SYNC = 1000
 MAX_TITLE = 200
 MAX_BODY = 20_000
 TOMBSTONE_DAYS = 30
+_UNSET = object()
 
 
 class NotesError(Exception):
@@ -33,6 +34,21 @@ class NotesError(Exception):
 
 def now_iso() -> str:
     return _dt.datetime.now(_dt.timezone.utc).isoformat()
+
+
+def _normalize_due_at(value: Any) -> str | None:
+    """Accept an ISO-8601 timestamp with an explicit UTC offset; store canonical UTC."""
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or len(value) > 40:
+        raise NotesError("protocol.json", "note.due_at must be an ISO-8601 timestamp")
+    try:
+        parsed = _dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise NotesError("protocol.json", "note.due_at is invalid") from exc
+    if parsed.tzinfo is None:
+        raise NotesError("protocol.json", "note.due_at must include a timezone")
+    return parsed.astimezone(_dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def _clean_text(value: Any, limit: int, label: str) -> str:
@@ -68,12 +84,15 @@ def validate_record(raw: Any) -> dict:
     origin = raw.get("origin", "")
     if not isinstance(origin, str) or len(origin) > 64:
         raise NotesError("protocol.json", "note.origin is invalid")
+    due_at = _normalize_due_at(raw.get("due_at"))
     return {"id": note_id, "title": title, "body": body, "done": done,
-            "deleted": deleted, "rev": rev, "updated": updated[:40], "origin": origin[:64]}
+            "deleted": deleted, "rev": rev, "updated": updated[:40], "origin": origin[:64],
+            "due_at": due_at}
 
 
 def _content(record: dict) -> tuple:
-    return (record["title"], record["body"], record["done"], record["deleted"])
+    return (record["title"], record["body"], record["done"], record["deleted"],
+            record.get("due_at"))
 
 
 class NotesStore:
@@ -124,7 +143,7 @@ class NotesStore:
         items.sort(key=lambda record: (record["updated"], record["id"]), reverse=True)
         return [dict(item) for item in items]
 
-    def create(self, title: Any = "", body: Any = "") -> dict:
+    def create(self, title: Any = "", body: Any = "", due_at: Any = None) -> dict:
         title = _clean_text(title, MAX_TITLE, "title").strip()
         body = _clean_text(body, MAX_BODY, "body")
         if not title and not body.strip():
@@ -132,13 +151,14 @@ class NotesStore:
         if len(self.records) >= MAX_RECORDS:
             raise NotesError("limit.exceeded", "note store is full")
         record = {"id": str(uuid.uuid4()), "title": title, "body": body, "done": False,
-                  "deleted": False, "rev": 1, "updated": now_iso(), "origin": self.origin}
+                  "deleted": False, "rev": 1, "updated": now_iso(), "origin": self.origin,
+                  "due_at": _normalize_due_at(due_at)}
         self.records[record["id"]] = record
         self._save()
         return dict(record)
 
     def update(self, note_id: Any, *, title: Any = None, body: Any = None,
-               done: Any = None) -> dict:
+               done: Any = None, due_at: Any = _UNSET) -> dict:
         if not isinstance(note_id, str) or note_id not in self.records:
             raise NotesError("protocol.unsupported", "unknown note")
         record = self.records[note_id]
@@ -152,6 +172,8 @@ class NotesStore:
             if not isinstance(done, bool):
                 raise NotesError("protocol.json", "done must be a boolean")
             record["done"] = done
+        if due_at is not _UNSET:
+            record["due_at"] = _normalize_due_at(due_at)
         if not record["title"] and not record["body"].strip():
             raise NotesError("protocol.json", "note is empty")
         record["rev"] += 1
