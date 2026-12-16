@@ -13,7 +13,10 @@ import dev.continuity.app.ContinuityApp
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-        val store = (context.applicationContext as ContinuityApp).store
+        val appContext = context.applicationContext
+        val store = (appContext as ContinuityApp).store
+        // Android clears AlarmManager alarms on reboot; rebuild locally stored note reminders.
+        runCatching { NoteReminderScheduler.refresh(appContext, NotesStore(appContext).list()) }
         if (store.lastDesktopTarget == null) return
         if (store.expectedFingerprint() == null) return
         // Android 15 can refuse a boot-time foreground start; that must not crash the receiver.

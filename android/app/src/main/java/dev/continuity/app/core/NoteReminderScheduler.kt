@@ -1,0 +1,108 @@
+package dev.continuity.app.core
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.BroadcastReceiver
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import dev.continuity.app.MainActivity
+import org.json.JSONObject
+import java.time.Instant
+
+/**
+ * Local, inexact reminders for user-authored notes. No exact-alarm permission, cloud service or
+ * wake lock is used. Alarms are rebuilt after boot from the persisted note due_at values.
+ */
+object NoteReminderScheduler {
+    private const val PREFS = "continuity_note_reminders"
+    private const val KEY_IDS = "scheduled_ids"
+    private const val CHANNEL_ID = "note_reminders"
+    private const val ACTION_REMIND = "dev.continuity.app.NOTE_REMINDER"
+
+    fun refresh(context: Context, records: List<JSONObject>) {
+        val app = context.applicationContext
+        val alarm = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val oldIds = prefs.getStringSet(KEY_IDS, emptySet()).orEmpty().toSet()
+        oldIds.forEach { id -> pendingIntent(app, id, null)?.let(alarm::cancel) }
+
+        val nextIds = mutableSetOf<String>()
+        val now = System.currentTimeMillis()
+        for (record in records) {
+            val id = record.optString("id", "")
+            if (id.isBlank() || record.optBoolean("deleted") || record.optBoolean("done")) continue
+            val dueAt = record.optString("due_at", "").takeIf { it.isNotBlank() && it != "null" }
+                ?: continue
+            val triggerAt = runCatching { Instant.parse(dueAt).toEpochMilli() }.getOrNull()
+                ?: continue
+            // Do not generate a notification storm for old overdue tasks after a restore/reboot.
+            if (triggerAt <= now) continue
+            val operation = pendingIntent(app, id, dueAt) ?: continue
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
+            nextIds += id
+        }
+        prefs.edit().putStringSet(KEY_IDS, nextIds).apply()
+    }
+
+    private fun pendingIntent(context: Context, id: String, dueAt: String?): PendingIntent? {
+        val intent = Intent(context, NoteReminderReceiver::class.java)
+            .setAction(ACTION_REMIND)
+            .setData(Uri.parse("continuity://note-reminder/$id"))
+            .putExtra("note_id", id)
+        if (dueAt != null) intent.putExtra("due_at", dueAt)
+        return PendingIntent.getBroadcast(
+            context, id.hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    internal fun notificationChannel(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID, "Continuity reminders", NotificationManager.IMPORTANCE_DEFAULT
+            )
+        )
+    }
+
+    internal fun postReminder(context: Context, id: String, dueAt: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        val note = NotesStore(context).list().firstOrNull { it.optString("id") == id } ?: return
+        // A stale alarm must not notify for a rescheduled, completed or deleted task.
+        if (note.optBoolean("done") || note.optString("due_at") != dueAt) return
+        notificationChannel(context)
+        val open = PendingIntent.getActivity(
+            context, id.hashCode(), Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val title = note.optString("title").ifBlank { "Task reminder" }
+        val notification = Notification.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Continuity reminder")
+            .setContentText(title)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(id.hashCode(), notification)
+    }
+}
+
+class NoteReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != "dev.continuity.app.NOTE_REMINDER") return
+        val id = intent.getStringExtra("note_id") ?: return
+        val dueAt = intent.getStringExtra("due_at") ?: return
+        NoteReminderScheduler.postReminder(context.applicationContext, id, dueAt)
+    }
+}
