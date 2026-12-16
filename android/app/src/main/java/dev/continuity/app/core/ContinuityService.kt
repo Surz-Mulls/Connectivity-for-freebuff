@@ -23,6 +23,8 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.OpenableColumns
+import android.telephony.TelephonyManager
+import androidx.core.content.ContextCompat
 import android.util.Base64
 import androidx.core.content.FileProvider
 import dev.continuity.app.MainActivity
@@ -47,6 +49,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.Collections
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
@@ -76,6 +79,9 @@ class ContinuityService : Service() {
     private val running = AtomicBoolean(false)
     private var acceptJob: Job? = null
     private var statusJob: Job? = null
+    private var stopCallStateMonitor: (() -> Unit)? = null
+    private var callStateManager: TelephonyManager? = null
+    @Volatile private var lastCallState = -1
     // Automatic reconnect to the last paired desktop (bounded exponential backoff, § policy):
     private val reconnectPolicy = ReconnectPolicy()
     private var reconnectAttempts = 0
@@ -154,11 +160,13 @@ class ContinuityService : Service() {
             }
             ACTION_CANCEL_TRANSFERS -> cancelTransfers = true
             ACTION_SYNC_NOW -> syncNow()
+            ACTION_REFRESH_CALL_STATE -> refreshCallStateMonitor()
             ACTION_STOP -> {
                 stopSelf()
                 return START_NOT_STICKY
             }
         }
+        refreshCallStateMonitor()
         startListening()
         if (intent?.action == null && store.lastDesktopTarget != null &&
             store.expectedFingerprint() != null
@@ -182,6 +190,9 @@ class ContinuityService : Service() {
         acceptJob?.cancel()
         statusJob?.cancel()
         statusJob = null
+        stopCallStateMonitor?.invoke()
+        stopCallStateMonitor = null
+        callStateManager = null
         dndRestore?.let(dndHandler::removeCallbacks)
         dndRestore = null
         runCatching { serverSocket?.close() }
@@ -375,6 +386,11 @@ class ContinuityService : Service() {
             // is idempotent and catches the missing-notification-access SecurityException.
             MediaRelay.attach(this)
             MediaRelay.refresh()
+            if (store.callStateCapabilityAdvertised()) {
+                val manager = callStateManager
+                    ?: getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+                sendCallState(session, manager.callState)
+            }
         }
     }
 
@@ -383,6 +399,70 @@ class ContinuityService : Service() {
      * holding a wake lock. The immediate snapshot is sent by onSessionReady(); this loop refreshes
      * every five minutes only while at least one trusted connection remains active.
      */
+    private fun refreshCallStateMonitor() {
+        if (!store.callStateCapabilityAdvertised()) {
+            stopCallStateMonitor?.invoke()
+            stopCallStateMonitor = null
+            callStateManager = null
+            lastCallState = -1
+            return
+        }
+        if (stopCallStateMonitor != null) return
+        try {
+            val manager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            callStateManager = manager
+            stopCallStateMonitor = PhoneStateMonitor.register(
+                manager, ContextCompat.getMainExecutor(this)
+            ) { state ->
+                sendCallStateToTrustedPeers(state)
+            }
+            sendCallStateToTrustedPeers(manager.callState)
+            note("mobile call-state relay enabled (state only; no caller ID or call log)")
+        } catch (exc: SecurityException) {
+            store.refreshCallStatePermission()
+            stopCallStateMonitor?.invoke()
+            stopCallStateMonitor = null
+            callStateManager = null
+            note("call-state relay unavailable: READ_PHONE_STATE is not granted")
+        } catch (exc: Exception) {
+            stopCallStateMonitor?.invoke()
+            stopCallStateMonitor = null
+            callStateManager = null
+            note("call-state relay unavailable: ${exc.message}")
+        }
+    }
+
+    private fun sendCallStateToTrustedPeers(state: Int) {
+        if (!store.callStateCapabilityAdvertised()) {
+            refreshCallStateMonitor()
+            return
+        }
+        if (state == lastCallState) return
+        lastCallState = state
+        val body = callStateBody(state)
+        val peers = synchronized(sessions) {
+            sessions.filter { it.peer?.trusted == true }.toList()
+        }
+        peers.forEach { peer ->
+            runCatching { peer.send(Protocol.Msg.PHONE_CALL_STATE, body) }
+        }
+        AppState.note("mobile call state: ${body.optString("state")}")
+    }
+
+    private fun sendCallState(session: ContinuitySession, state: Int) {
+        if (session.peer?.trusted != true || !store.callStateCapabilityAdvertised()) return
+        runCatching { session.send(Protocol.Msg.PHONE_CALL_STATE, callStateBody(state)) }
+    }
+
+    private fun callStateBody(state: Int): JSONObject {
+        val label = when (state) {
+            TelephonyManager.CALL_STATE_RINGING -> "ringing"
+            TelephonyManager.CALL_STATE_OFFHOOK -> "offhook"
+            else -> "idle"
+        }
+        return JSONObject().put("state", label).put("observed_at", Instant.now().toString())
+    }
+
     private fun startStatusTelemetry() {
         if (statusJob?.isActive == true) return
         statusJob = scope.launch {
@@ -1910,6 +1990,7 @@ class ContinuityService : Service() {
         const val ACTION_SEND_FILE = "dev.continuity.app.SEND_FILE"
         const val ACTION_SEND_FILES = "dev.continuity.app.SEND_FILES"
         const val ACTION_SYNC_NOW = "dev.continuity.app.SYNC_NOW"
+        const val ACTION_REFRESH_CALL_STATE = "dev.continuity.app.REFRESH_CALL_STATE"
         const val ACTION_CANCEL_TRANSFERS = "dev.continuity.app.CANCEL_TRANSFERS"
         const val ACTION_STOP = "dev.continuity.app.STOP"
         const val ACTION_CAMERA_REQUEST = "dev.continuity.app.CAMERA_REQUEST"
