@@ -906,7 +906,15 @@ private fun PrivacyTab(
             if (it) ContinuityService.current?.let { service -> MediaRelay.attach(service) }
         }
         SwitchRow("Privacy mode (pause everything)", privacy) {
-            privacy = it; store.privacyMode = it
+            privacy = it
+            store.privacyMode = it
+            // Stop read-only telephony callbacks immediately when the global privacy pause starts.
+            if (ContinuityService.current != null) {
+                context.startService(
+                    Intent(context, ContinuityService::class.java)
+                        .setAction(ContinuityService.ACTION_REFRESH_CALL_STATE)
+                )
+            }
         }
         SwitchRow("Allow the computer to set phone Do Not Disturb", dndRemote) {
             dndRemote = it
