@@ -110,3 +110,59 @@ def test_privacy_mode_blocks_comms_and_unknown_device_is_refused(tmp_path):
     with pytest.raises(SessionError) as exc:
         asyncio.run(manager.dial_phone("d" * 64, "+15550100"))
     assert exc.value.code == "auth.required"
+
+
+def test_call_state_events_are_state_only_and_persisted(tmp_path):
+    from continuityd.core import Device
+
+    manager = _manager(tmp_path)
+    manager.devices = {}
+    manager.settings.feature_allowed = lambda feature: True
+    fingerprint = "c" * 64
+    peer = SimpleNamespace(fingerprint=fingerprint, name="Mi 12", trusted=True,
+                           caps={"phone.call.state"})
+    session = SimpleNamespace(peer=peer)
+    manager.devices[fingerprint] = Device(
+        fingerprint=fingerprint, device_id="mi12", name="Mi 12",
+        platform="android", caps=["phone.call.state"], state="connected",
+    )
+    records = []
+    manager.activity = SimpleNamespace(
+        record=lambda *args, **kwargs: records.append((args, kwargs))
+    )
+    events = []
+    manager.emit = lambda event, data: events.append((event, data))
+
+    manager._update_call_state(session, {"state": "ringing"})
+    assert manager.devices[fingerprint].call_state == "ringing"
+    assert records[-1][0][0] == "call"
+    assert records[-1][1]["status"] == "ringing"
+    assert events[-1][0] == "phone.call.state"
+    assert events[-1][1]["state"] == "ringing"
+    assert "number" not in events[-1][1]
+    assert "caller" not in events[-1][1]
+
+    manager._update_call_state(session, {"state": "ringing"})
+    assert len(records) == 1
+    with pytest.raises(SessionError):
+        manager._update_call_state(session, {"state": "connected"})
+
+
+def test_call_state_rejects_missing_capability_and_paused_comms(tmp_path):
+    from continuityd.core import Device
+
+    manager = _manager(tmp_path)
+    manager.devices = {}
+    fingerprint = "d" * 64
+    peer = SimpleNamespace(fingerprint=fingerprint, name="Mi 12", trusted=True, caps=set())
+    session = SimpleNamespace(peer=peer)
+    manager.devices[fingerprint] = Device(fingerprint, "mi12", "Mi 12")
+    manager.settings.feature_allowed = lambda feature: feature != "comms"
+    with pytest.raises(SessionError) as exc:
+        manager._update_call_state(session, {"state": "ringing"})
+    assert exc.value.code == "privacy.blocked"
+
+    manager.settings.feature_allowed = lambda feature: True
+    with pytest.raises(SessionError) as exc:
+        manager._update_call_state(session, {"state": "ringing"})
+    assert exc.value.code == "capability.denied"
