@@ -62,6 +62,7 @@ class Msg:
     PHONE_DIAL = "phone.dial"
     PHONE_SMS = "phone.sms"
     PHONE_CONTACTS = "phone.contacts"
+    PHONE_CALL_STATE = "phone.call.state"
     DND_SET = "dnd.set"
     NOTES_SYNC = "notes.sync"
     INPUT_POINTER = "input.pointer"
@@ -95,6 +96,7 @@ REQUIRED_CAPS: dict[str, str] = {
     Msg.FIND_RING: "find.ring",
     Msg.FIND_PING: "find.ping",
     Msg.STATUS: "status.battery",
+    Msg.PHONE_CALL_STATE: "phone.call.state",
     Msg.SYNC_MANIFEST: "sync.folders",
     Msg.SYNC_PLAN: "sync.folders",
     Msg.SYNC_APPLY: "sync.folders",
@@ -113,7 +115,7 @@ CAPABILITIES = frozenset({
     "find.ring", "find.ping", "status.battery", "sync.folders", "screen.mirror",
     "dex.session", "phone.contacts", "phone.dial", "sms.read", "sms.send",
     "dnd.control", "dnd.state", "notes.sync", "input.touchpad", "input.stylus",
-    "presenter.control", "photos.shelf", "audio.input",
+    "presenter.control", "photos.shelf", "audio.input", "phone.call.state",
 })
 
 ERROR_CODES = frozenset({
@@ -155,6 +157,7 @@ REQUIRED_BODY: dict[str, tuple[str, ...]] = {
     Msg.PHONE_DIAL: ("number",),
     Msg.PHONE_SMS: ("number", "text"),
     Msg.PHONE_CONTACTS: ("query",),
+    Msg.PHONE_CALL_STATE: ("state",),
     Msg.DND_SET: ("enabled",),
     Msg.NOTES_SYNC: ("records",),
     Msg.INPUT_POINTER: ("action",),
