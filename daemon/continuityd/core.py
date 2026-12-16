@@ -165,6 +165,8 @@ class Device:
     rtt_ms: float | None = None
     #: latest validated media.state from this peer (or None when nothing is playing/known)
     media: dict | None = None
+    #: Current call state is live-only; unknown means disconnected or relay disabled.
+    call_state: str = "unknown"
 
     def public(self) -> dict:
         return {
@@ -172,7 +174,7 @@ class Device:
             "platform": self.platform, "caps": sorted(self.caps), "state": self.state,
             "address": self.address, "last_seen": self.last_seen, "battery": self.battery,
             "network": self.network, "app_version": self.app_version, "rtt_ms": self.rtt_ms,
-            "media": self.media,
+            "media": self.media, "call_state": self.call_state,
         }
 
 
@@ -365,6 +367,7 @@ class DeviceManager:
             # Never retain a previous session's track data: a new connection starts with no
             # media session until the phone explicitly reports one.
             media=None,
+            call_state=existing.call_state if existing else "unknown",
         )
         self.devices[peer.fingerprint] = device
         self.sessions[peer.fingerprint] = session
@@ -376,6 +379,7 @@ class DeviceManager:
             device = self.devices.get(session.peer.fingerprint)
             if device:
                 device.state = "disconnected"
+                device.call_state = "unknown"
                 device.last_seen = now_iso()
                 # Media belongs to the phone's live session. Keeping the last title after a
                 # disconnect showed a stale track forever; clear it and emit the fresh state.
@@ -715,6 +719,9 @@ class DeviceManager:
         if msg_type == Msg.STATUS:
             self._update_status(session, body)
             return None
+        if msg_type == Msg.PHONE_CALL_STATE:
+            self._update_call_state(session, body)
+            return None
         if msg_type == Msg.STATUS_REQUEST:
             return {"battery": {"level": None, "charging": None}, "network": "unknown",
                     "app_version": __version__, "foreground": True}
@@ -800,6 +807,33 @@ class DeviceManager:
                 raise SessionError(exc.code, exc.message) from exc
             return
         raise ProtocolError("protocol.unsupported", "unexpected binary frame")
+
+    def _update_call_state(self, session: Session, body: dict) -> None:
+        """Accept privacy-scoped state-only events from a trusted phone."""
+        if not self.settings.feature_allowed("comms"):
+            raise SessionError("privacy.blocked", "phone call-state events are paused")
+        state = body.get("state")
+        if state not in ("idle", "ringing", "offhook"):
+            raise SessionError("protocol.json", "phone call state is invalid")
+        peer = session.peer
+        if not peer or not peer.trusted:
+            raise SessionError("auth.required", "call events require a trusted phone")
+        if "phone.call.state" not in peer.caps:
+            raise SessionError("capability.denied", "phone did not advertise call-state relay")
+        device = self.devices.get(peer.fingerprint)
+        if device is None:
+            raise SessionError("auth.required", "phone is not registered")
+        if device.call_state == state:
+            return
+        device.call_state = state
+        label = {"idle": "Idle", "ringing": "Ringing", "offhook": "Call active"}[state]
+        observed_at = now_iso()
+        self.activity.record("call", "Mobile call state", direction="in",
+                             detail=label, status=state, peer=peer.name)
+        self.emit("phone.call.state", {
+            "fingerprint": peer.fingerprint, "name": peer.name,
+            "state": state, "observed_at": observed_at,
+        })
 
     def _update_status(self, session: Session, body: dict) -> None:
         if not session.peer:
