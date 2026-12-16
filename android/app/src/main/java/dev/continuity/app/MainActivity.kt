@@ -1,6 +1,7 @@
 package dev.continuity.app
 
 import android.Manifest
+import android.app.DatePickerDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -90,6 +91,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
 
@@ -1232,13 +1236,27 @@ private fun NotesTab(store: Store) {
     var tick by remember { mutableIntStateOf(0) }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
+    var draftDueAt by remember { mutableStateOf<String?>(null) }
     var enabled by remember { mutableStateOf(store.notesEnabled) }
     val items = remember(version, tick) { notes.list() }
     fun changed() { tick++; AppState.notesVersion.value++ }
+    fun chooseReminder(current: String? = null, onSelected: (String) -> Unit) {
+        val zone = ZoneId.systemDefault()
+        val date = runCatching { Instant.parse(current).atZone(zone).toLocalDate() }
+            .getOrElse { LocalDate.now(zone) }
+        DatePickerDialog(context, { _, year, month, day ->
+            onSelected(LocalDate.of(year, month + 1, day).atTime(9, 0)
+                .atZone(zone).toInstant().toString())
+        }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+    }
+    fun dueLabel(value: String): String = runCatching {
+        Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+    }.getOrDefault(value)
     InfoCard("Notes and to-dos") {
         Text(
             "Local-first: records stay on this phone and this paired desktop. There is no cloud "
-                + "store. Deletes leave a tombstone and equal-revision edits keep both copies.",
+                + "store. Deletes leave a tombstone and equal-revision edits keep both copies. "
+                + "Optional reminders are scheduled locally for 09:00 on the selected date.",
             color = Theme.subtext
         )
         SwitchRow("Notes enabled", enabled) {
@@ -1249,9 +1267,17 @@ private fun NotesTab(store: Store) {
         OutlinedTextField(value = body, onValueChange = { body = it.take(20000) },
             label = { Text("Note / task") }, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { chooseReminder(draftDueAt) { draftDueAt = it } }) {
+                Text(if (draftDueAt == null) "Set reminder date" else "Reminder: ${dueLabel(draftDueAt!!)}")
+            }
+            Button(enabled = draftDueAt != null, onClick = { draftDueAt = null }) {
+                Text("Clear date")
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = enabled && (title.isNotBlank() || body.isNotBlank()), onClick = {
-                runCatching { notes.create(title, body) }
-                    .onSuccess { title = ""; body = ""; changed() }
+                runCatching { notes.create(title, body, draftDueAt) }
+                    .onSuccess { title = ""; body = ""; draftDueAt = null; changed() }
                     .onFailure { AppState.note(it.message ?: "could not create note") }
             }) { Text("Add") }
             Button(enabled = enabled, onClick = {
@@ -1263,6 +1289,7 @@ private fun NotesTab(store: Store) {
         items.forEach { note ->
             val id = note.optString("id")
             val done = note.optBoolean("done")
+            val dueAt = note.optString("due_at").takeIf { it.isNotBlank() && it != "null" }
             Card(colors = CardDefaults.cardColors(containerColor = Theme.surface1),
                 modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1273,12 +1300,28 @@ private fun NotesTab(store: Store) {
                     }
                     Text(if (done) "Done" else "Open",
                         color = if (done) Theme.ok else Theme.warn)
+                    if (dueAt != null) Text("Reminder: ${dueLabel(dueAt)}",
+                        color = Theme.subtext)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             runCatching { notes.update(id, done = !done); changed() }
+                                .onFailure { AppState.note(it.message ?: "could not update note") }
                         }) { Text(if (done) "Reopen" else "Complete") }
                         Button(onClick = {
+                            chooseReminder(dueAt) { selected ->
+                                runCatching {
+                                    notes.update(id, dueAt = selected, updateDueAt = true); changed()
+                                }.onFailure { AppState.note(it.message ?: "could not set reminder") }
+                            }
+                        }) { Text("Set date") }
+                        Button(enabled = dueAt != null, onClick = {
+                            runCatching {
+                                notes.update(id, dueAt = null, updateDueAt = true); changed()
+                            }.onFailure { AppState.note(it.message ?: "could not clear reminder") }
+                        }) { Text("Clear date") }
+                        Button(onClick = {
                             runCatching { notes.delete(id); changed() }
+                                .onFailure { AppState.note(it.message ?: "could not delete note") }
                         }) { Text("Delete") }
                     }
                 }
