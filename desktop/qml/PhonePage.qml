@@ -8,6 +8,7 @@ Item {
     property var status: ({})
     signal command(string name, var payload, var done)
     property var devices: status.devices || []
+    property var activity: status.activity || []
     property string fingerprint: ""
     property string number: ""
     property string text: ""
@@ -49,6 +50,55 @@ Item {
                 model: page.devices
                 textRole: "name"
                 onActivated: page.fingerprint = (page.devices[index] || {}).fingerprint || ""
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            radius: Theme.radiusSm
+            color: Theme.surface0
+            implicitHeight: callStateColumn.implicitHeight + 20
+            ColumnLayout {
+                id: callStateColumn
+                anchors.fill: parent
+                anchors.margins: 10
+                Text {
+                    text: page.selected()
+                        ? "Mobile call state: " + (page.selected().call_state || "unknown")
+                        : "Select a paired phone to view call state"
+                    color: Theme.text
+                }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: "State-only relay: idle, ringing or off-hook. No caller ID or call-log access."
+                    color: Theme.subtext
+                    font.pixelSize: Theme.fontcaption
+                }
+            }
+        }
+
+        Text {
+            text: "Recent call-state events"
+            color: Theme.text
+            font.pixelSize: Theme.fontbody
+        }
+        Repeater {
+            model: page.activity.filter(function(item) {
+                return item.kind === "call"
+            }).slice(0, 12)
+            delegate: Rectangle {
+                Layout.fillWidth: true
+                height: 36
+                radius: Theme.radiusSm
+                color: Theme.surface0
+                Text {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    color: Theme.subtext
+                    font.pixelSize: Theme.fontcaption
+                    text: modelData.detail + " · " + modelData.ts
+                }
             }
         }
 
