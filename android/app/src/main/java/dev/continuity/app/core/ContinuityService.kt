@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -74,6 +75,7 @@ class ContinuityService : Service() {
     @Volatile private var lastSentOk = false
     private val running = AtomicBoolean(false)
     private var acceptJob: Job? = null
+    private var statusJob: Job? = null
     // Automatic reconnect to the last paired desktop (bounded exponential backoff, § policy):
     private val reconnectPolicy = ReconnectPolicy()
     private var reconnectAttempts = 0
@@ -178,6 +180,8 @@ class ContinuityService : Service() {
         fileDecision.values.forEach { it.deferred.complete(false) }
         fileDecision.clear()
         acceptJob?.cancel()
+        statusJob?.cancel()
+        statusJob = null
         dndRestore?.let(dndHandler::removeCallbacks)
         dndRestore = null
         runCatching { serverSocket?.close() }
@@ -366,10 +370,35 @@ class ContinuityService : Service() {
         updateNotification("Connected to ${peer.name}")
         if (peer.trusted) {
             session.send(Protocol.Msg.STATUS, batteryStatus())
+            startStatusTelemetry()
             // Read the real active MediaSession now that a trusted desktop is present. attach()
             // is idempotent and catches the missing-notification-access SecurityException.
             MediaRelay.attach(this)
             MediaRelay.refresh()
+        }
+    }
+
+    /**
+     * Keep the desktop's battery/network indicators current without polling aggressively or
+     * holding a wake lock. The immediate snapshot is sent by onSessionReady(); this loop refreshes
+     * every five minutes only while at least one trusted connection remains active.
+     */
+    private fun startStatusTelemetry() {
+        if (statusJob?.isActive == true) return
+        statusJob = scope.launch {
+            while (running.get()) {
+                delay(STATUS_TELEMETRY_INTERVAL_MS)
+                if (!running.get()) break
+                val trusted = synchronized(sessions) {
+                    sessions.filter { it.peer?.trusted == true }
+                }
+                if (trusted.isEmpty()) break
+                val snapshot = batteryStatus()
+                trusted.forEach { peer ->
+                    // A single stale socket must not cancel telemetry for another trusted peer.
+                    runCatching { peer.send(Protocol.Msg.STATUS, snapshot) }
+                }
+            }
         }
     }
 
@@ -1887,6 +1916,7 @@ class ContinuityService : Service() {
         const val ACTION_FILE_ACCEPT = "dev.continuity.app.FILE_ACCEPT"
         const val ACTION_FILE_REJECT = "dev.continuity.app.FILE_REJECT"
         const val APPROVAL_TIMEOUT_MS = 45_000L
+        const val STATUS_TELEMETRY_INTERVAL_MS = 5 * 60 * 1000L
         const val REJECTED_TTL_MS = 600_000L
         private val PASSWORD = "continuity".toCharArray()
         private val UUID_PATTERN = Regex(

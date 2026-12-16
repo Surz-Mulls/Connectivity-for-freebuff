@@ -1,6 +1,6 @@
 # v6 feature campaign ledger
 
-Branch `Grok. This is the ordered queue from the v6 contract. Statuses are limited to the five
+Branch `ChatGPT`. This is the ordered queue from the v6 contract. Statuses are limited to the five
 meanings in `docs/FEATURE_COMPLETION_MATRIX.md`. A row never becomes complete because a control,
 capability name or mock exists.
 
@@ -48,3 +48,20 @@ Android `:app:testDebugUnitTest` → 63 tests, 0 failures, 0 skipped. `:app:lint
 The completion gate in the prompt is not met. Folder-sync phone transport, the full scanner,
 call state/audio, microphone, second screen, Wi-Fi Direct group formation, BLE proximity and real
 device/session validation remain. No new branch push or release was made for this local pass.
+
+
+## 2026-12-16 — reference parity audit and telemetry freshness patch
+
+The latest public Vortex, Linux Link, LinLink, Sefirah, Android-Dex, KDE Connect, RQuickShare,
+scrcpy and LocalSend source revisions were reviewed. Exact SHAs, licence boundaries, implementation
+comparisons and five additional feature requirements are in `docs/REFERENCE_FEATURE_AUDIT.md`.
+
+A stale-state issue was found in Android: battery/network status was sent only when a trusted
+session first became ready (or a desktop explicitly requested status). The Android service now
+schedules a five-minute refresh while at least one trusted session remains connected. It does not
+hold a wake lock, does not run without a trusted session, and is cancelled on service shutdown.
+This change is pending CI compilation/test and still needs a real Mi 12 idle-session check.
+
+The v0.1.0-test.10 release bookkeeping has been corrected in `STATUS.json` and F-40 of the
+completion matrix. The five additional features are tracked as F-43–F-47 and remain open; no
+release is being represented as satisfying them yet.

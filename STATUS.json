@@ -1,32 +1,32 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-15T03:22:00Z",
+  "updated": "2026-12-16",
   "project": "Connectivity for FreeBuff",
-  "stage": "feature-validation",
-  "module": "test.10 release published and independently verified",
-  "state": "released",
+  "stage": "reference-audit-and-feature-development",
+  "module": "upstream parity audit + Android status telemetry freshness",
+  "state": "in-progress",
   "branch": "ChatGPT",
-  "head_commit": "fb7a63c897bf9134b00ec23ce90846b754cab69e",
-  "head_commit_role": "parent source commit for retained-candidate publisher",
+  "head_commit": "835f969223cde72f152eea6d7d42ec17edc1612b",
+  "head_commit_role": "baseline commit audited before this patch",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
-  "worktree": "one-time verified-artifact publisher workflow and regression test prepared; no release branch trigger until secret configured",
+  "worktree": "branch changes prepared through GitHub API; CI runner used for builds; no local clone or Codespaces terminal available",
   "latest_release": {
-    "tag": "v0.1.0-test.9",
-    "release_id": 477558855,
-    "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.9",
-    "target": "15c23a3fa47933b20d94fdf35997d5f77b1a7837",
+    "tag": "v0.1.0-test.10",
+    "release_id": 482627210,
+    "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.10",
+    "target": "74d0ba1c887e19857a38b2744923c429580a0108",
     "prerelease": true,
     "assets": 9
   },
   "candidate_release": {
     "tag": "v0.1.0-test.10",
-    "state": "published pre-release v0.1.0-test.10 with 9 assets; no existing tag was overwritten",
+    "state": "published pre-release v0.1.0-test.10 with 9 assets; public verification passed",
     "trigger_branch": "release/v0.1.0-test.10",
     "assets": "APK, AppImage, portable archive, genuine makepkg Arch package, desktop entry, build manifest, release notes, validation report and SHA256SUMS"
   },
   "new_push_this_pass": "ChatGPT branch only; main/Grok/FreeBuff/manus unchanged since ChatGPT branch creation",
-  "new_release_this_pass": "v0.1.0-test.10 after release workflow gates pass",
+  "new_release_this_pass": "No new release yet; feature completion gate remains false",
   "completion_gate_met": false,
   "tests": {
     "python": "274 passed (.venv/bin/python -m pytest -q daemon/tests --disable-warnings)",
@@ -38,13 +38,14 @@
     "sync_transport": "test_sync_transport.py 16 cases: two-way bytes, baseline no-op, deletion refusal/authorization, trash/tombstone, traversal, source change, digest mismatch, out-of-order chunk, conflicts, owner mismatch, binding mismatch, disabled/unconfigured",
     "sync_policy": "SyncPolicyTest 9 cases: path validation, root id, strict plan parsing, chunk sizing, manifest bounds/order, applied-entry update",
     "scan_policy": "ScanPolicyTest 7 cases: reorder/remove/cap, fit without upscaling, A4 placement, safe PDF/export names",
-    "chatgpt_ci": "run 49453172545 success on fb7a63c897bf9134b00ec23ce90846b754cab69e",
-    "shizuku_policy": "8 JVM tests added for clipboard result validation and Android 13-15 Binder argument shapes; CI execution pending",
+    "chatgpt_ci": "run 49454396700 completed successfully on baseline 835f969223cde72f152eea6d7d42ec17edc1612b; all 5 jobs succeeded",
+    "shizuku_policy": "8 JVM policy/signature tests executed in CI run 49454396700; physical Shizuku permission/reconnect test still requires Mi 12/HyperOS",
     "shizuku_hardware": "not run; requires Mi 12/HyperOS with Shizuku started and access granted",
-    "qml_smoke": "added to CI and release verifier; execution pending",
+    "qml_smoke": "AppImage QML smoke test ran as part of the successful Linux AppImage validation step in CI run 49454396700",
     "background_reliability": "UI compile and manual device journey pending; no OEM power policy automated",
-    "release_workflow": "runner-toolchain and RELEASE_TOKEN tests are executable; retained-candidate publisher regression test added; latest CI 49452684730 green on 410d101; new CI pending",
-    "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified"
+    "release_workflow": "CI run 49454396700 success; v0.1.0-test.10 publisher run 49453338357 attempt 2 success",
+    "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified",
+    "android_status_telemetry": "Periodic battery/network refresh patch prepared; build/test result pending next CI run"
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -72,7 +73,12 @@
     "diagnostics": "implemented-and-tested",
     "integrations": "partial: Qt Tools page authored; QML not executed",
     "shizuku_clipboard": "implemented-unverified; opt-in one-shot text read; no watcher/polling; ADB shell UID 2000 only",
-    "background_reliability": "implemented-unverified; reports Android power allowlist and provides user settings shortcut; HyperOS autostart/no-restrictions remain manual"
+    "background_reliability": "implemented-unverified; reports Android power allowlist and provides user settings shortcut; HyperOS autostart/no-restrictions remain manual",
+    "ble_presence": "not-implemented: no BLE advertise/scan protocol; mDNS/active session only",
+    "clipboard_history": "not-implemented: ActivityStore records metadata only, not clipboard content",
+    "notes_reminders": "partial: local notes sync exists; no due-date schema or reminder scheduler",
+    "smart_audio_handoff": "partial: manual Linux Bluetooth sink selection only; no cross-device handoff state machine",
+    "call_events": "partial: dial/SMS/contact lookup only; no incoming/ongoing call events or recent-call history"
   },
   "needs_user": [
     "Install Shizuku on the Mi 12 and start it with Wireless debugging; approve Continuity and run the explicit Push clipboard test.",
@@ -85,7 +91,8 @@
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",
     "progress": "PROGRESS.md",
-    "user_validation": "docs/USER_VALIDATION.md"
+    "user_validation": "docs/USER_VALIDATION.md",
+    "reference_feature_audit": "docs/REFERENCE_FEATURE_AUDIT.md"
   },
   "release": {
     "tag": "v0.1.0-test.10",

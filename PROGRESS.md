@@ -888,3 +888,30 @@ Module commits on `Grok` (no push, tag or release):
 
 The working tree was clean after these commits except for this status bookkeeping. `main`,
 `v0.1.0-test.7` and every prior release remain untouched.
+
+
+## 2026-12-16 — upstream feature parity and telemetry audit
+
+- Rechecked the actual default-branch trees/READMEs for Vortex, Linux Link, LinLink, Sefirah,
+  Android-Dex, the MIT Android-Dex toolkit, KDE Connect Android/desktop, RQuickShare, scrcpy and
+  LocalSend. The latest inspected revisions, licence caveats and feature-by-feature comparison are
+  recorded in `docs/REFERENCE_FEATURE_AUDIT.md`.
+- Confirmed that the repository's `main` branch is only an 11-entry research/handoff bundle and
+  has no common Git ancestor with the application branch `ChatGPT`. The source, specification
+  and research handoff have been retained on `ChatGPT`; a history rewrite or unrelated-root merge
+  would be unsafe. `main` was not changed.
+- Found and patched stale Android status telemetry: trusted-session setup sent battery/network
+  values once, leaving the desktop card stale on a long-lived session. Added a five-minute,
+  trusted-session-only refresh loop with no wake lock and shutdown cancellation. The code change
+  is pending the next CI build/test.
+- Corrected the F-09 microphone row: `MicCapture.kt` is not present; neither Android PCM capture
+  nor an authenticated mic transport exists. The capability remains blocked rather than being
+  reported as partial implementation.
+- Updated F-40 to reference the real `v0.1.0-test.10` publication (9 public assets, verifier
+  passed, final baseline CI `49454396700` green on all five jobs).
+- Added F-43–F-47 for BLE presence, local clipboard history, due-date reminders, smart audio
+  handoff, and incoming/recent calls. These five add-ons are explicitly not complete and are not
+  being counted as shipped. Remaining original v6 blockers are unchanged.
+- Tool boundary: direct cloning failed because the runtime cannot resolve GitHub; no Codespaces
+  terminal/control method is exposed. Repository reads/writes use GitHub APIs and builds/tests use
+  GitHub Actions. No physical HyperOS, Shizuku, Hyprland or Quickshell validation was claimed.
