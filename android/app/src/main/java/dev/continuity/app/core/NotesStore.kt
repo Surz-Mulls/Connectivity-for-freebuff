@@ -7,7 +7,8 @@ import java.time.Instant
 
 /** Local notes/to-dos. The only transport is the authenticated notes.sync message. */
 class NotesStore(context: Context) {
-    private val prefs = context.getSharedPreferences("continuity_notes", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("continuity_notes", Context.MODE_PRIVATE)
 
     @Synchronized
     fun list(): List<JSONObject> {
@@ -18,10 +19,10 @@ class NotesStore(context: Context) {
     }
 
     @Synchronized
-    fun create(title: String, body: String): JSONObject {
+    fun create(title: String, body: String, dueAt: String? = null): JSONObject {
         val array = load()
         require(array.length() < NotesPolicy.MAX_RECORDS) { "note store is full" }
-        val note = NotesPolicy.create(title, body, "android")
+        val note = NotesPolicy.create(title, body, "android", dueAt)
         array.put(note)
         save(array)
         return note
@@ -29,7 +30,8 @@ class NotesStore(context: Context) {
 
     @Synchronized
     fun update(id: String, title: String? = null, body: String? = null,
-               done: Boolean? = null): JSONObject {
+               done: Boolean? = null, dueAt: String? = null,
+               updateDueAt: Boolean = false): JSONObject {
         val array = load()
         for (i in 0 until array.length()) {
             val note = array.getJSONObject(i)
@@ -41,6 +43,9 @@ class NotesStore(context: Context) {
                 note.put("body", body)
             }
             if (done != null) note.put("done", done)
+            if (updateDueAt) {
+                note.put("due_at", NotesPolicy.normalizeDueAt(dueAt) ?: JSONObject.NULL)
+            }
             require(note.optString("title").isNotBlank() || note.optString("body").isNotBlank())
             note.put("rev", note.optInt("rev", 1) + 1)
             note.put("updated", Instant.now().toString())
@@ -68,6 +73,7 @@ class NotesStore(context: Context) {
     @Synchronized
     fun clear() {
         prefs.edit().remove("records").apply()
+        NoteReminderScheduler.refresh(appContext, emptyList())
     }
 
     @Synchronized
@@ -89,5 +95,9 @@ class NotesStore(context: Context) {
 
     private fun save(records: JSONArray) {
         prefs.edit().putString("records", records.toString()).apply()
+        val items = (0 until records.length()).mapNotNull { index ->
+            runCatching { records.getJSONObject(index) }.getOrNull()
+        }
+        NoteReminderScheduler.refresh(appContext, items)
     }
 }

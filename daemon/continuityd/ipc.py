@@ -361,14 +361,18 @@ class IPCServer:
 
     async def _cmd_notes_create(self, command: dict) -> dict:
         try:
-            return self.manager.notes.create(command.get("title", ""), command.get("body", ""))
+            return self.manager.notes.create(command.get("title", ""), command.get("body", ""),
+                                              command.get("due_at"))
         except NotesError as exc:
             raise ProtocolError(exc.code, exc.message) from exc
 
     async def _cmd_notes_update(self, command: dict) -> dict:
         try:
-            return self.manager.notes.update(command.get("id"), title=command.get("title"),
-                                             body=command.get("body"), done=command.get("done"))
+            options = {"title": command.get("title"), "body": command.get("body"),
+                       "done": command.get("done")}
+            if "due_at" in command:
+                options["due_at"] = command.get("due_at")
+            return self.manager.notes.update(command.get("id"), **options)
         except NotesError as exc:
             raise ProtocolError(exc.code, exc.message) from exc
 

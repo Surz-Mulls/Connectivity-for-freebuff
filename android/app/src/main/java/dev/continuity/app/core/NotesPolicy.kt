@@ -40,9 +40,11 @@ object NotesPolicy {
             .put("rev", rev)
             .put("updated", raw.optString("updated", Instant.now().toString()).take(40))
             .put("origin", raw.optString("origin", "").take(64))
+            .put("due_at", normalizeDueAt(
+                if (raw.isNull("due_at")) null else raw.optString("due_at")))
     }
 
-    fun create(title: String, body: String, origin: String): JSONObject {
+    fun create(title: String, body: String, origin: String, dueAt: String? = null): JSONObject {
         require(title.length <= MAX_TITLE && body.length <= MAX_BODY)
         require(title.isNotBlank() || body.isNotBlank()) { "note is empty" }
         return JSONObject()
@@ -54,11 +56,19 @@ object NotesPolicy {
             .put("rev", 1)
             .put("updated", Instant.now().toString())
             .put("origin", origin)
+            .put("due_at", normalizeDueAt(dueAt) ?: JSONObject.NULL)
+    }
+
+    fun normalizeDueAt(value: String?): String? {
+        if (value.isNullOrBlank()) return null
+        require(value.length <= 40) { "note due date is too long" }
+        return Instant.parse(value).toString()
     }
 
     private fun content(record: JSONObject): List<Any> = listOf(
         record.optString("title"), record.optString("body"),
-        record.optBoolean("done"), record.optBoolean("deleted"))
+        record.optBoolean("done"), record.optBoolean("deleted"),
+        record.optString("due_at", ""))
 
     fun merge(local: JSONArray, remote: JSONArray, origin: String): MergeResult {
         require(remote.length() <= 1000) { "too many remote notes" }
