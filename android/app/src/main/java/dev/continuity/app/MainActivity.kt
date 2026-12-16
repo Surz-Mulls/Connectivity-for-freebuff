@@ -250,6 +250,39 @@ fun ContinuityScreen(store: Store) {
         AppState.note(if (granted) "contacts permission granted; reconnect so the desktop can " +
             "see phone.contacts" else "contacts permission denied")
     }
+    var callStateGranted by remember { mutableStateOf(store.callStatePermissionGranted) }
+    var callStateEnabled by remember { mutableStateOf(store.callStateRelayEnabled) }
+    val callStatePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        store.refreshCallStatePermission()
+        callStateGranted = store.callStatePermissionGranted
+        callStateEnabled = granted && store.callStatePermissionGranted
+        store.callStateRelayEnabled = callStateEnabled
+        activity?.startService(ContinuityService.ACTION_REFRESH_CALL_STATE)
+        AppState.note(if (callStateEnabled)
+            "call-state relay enabled; reconnect so the desktop receives the new capability"
+            else "call-state permission denied; call events remain disabled")
+    }
+    val setCallStateRelay: (Boolean) -> Unit = { enabled ->
+        if (enabled) {
+            store.refreshCallStatePermission()
+            if (store.callStatePermissionGranted) {
+                store.callStateRelayEnabled = true
+                callStateEnabled = true
+                callStateGranted = true
+                activity?.startService(ContinuityService.ACTION_REFRESH_CALL_STATE)
+                AppState.note("call-state relay enabled; reconnect so the desktop receives the new capability")
+            } else {
+                callStatePermission.launch(Manifest.permission.READ_PHONE_STATE)
+            }
+        } else {
+            store.callStateRelayEnabled = false
+            callStateEnabled = false
+            activity?.startService(ContinuityService.ACTION_REFRESH_CALL_STATE)
+            AppState.note("call-state relay disabled")
+        }
+    }
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -412,9 +445,15 @@ fun ContinuityScreen(store: Store) {
                         activity?.startService(ContinuityService.ACTION_CANCEL_TRANSFERS)
                     },
                 )
-                2 -> PhoneTab(contactsGranted) {
-                    contactsPermission.launch(Manifest.permission.READ_CONTACTS)
-                }
+                2 -> PhoneTab(
+                    contactsGranted = contactsGranted,
+                    callStateGranted = callStateGranted,
+                    callStateEnabled = callStateEnabled,
+                    onRequestContacts = {
+                        contactsPermission.launch(Manifest.permission.READ_CONTACTS)
+                    },
+                    onCallStateRelayChanged = setCallStateRelay,
+                )
                 3 -> PhotosTab(
                     status = status,
                     activity = activity,
@@ -470,24 +509,30 @@ fun ContinuityScreen(store: Store) {
 }
 
 @Composable
-private fun PhoneTab(contactsGranted: Boolean, onRequestContacts: () -> Unit) {
+private fun PhoneTab(
+    contactsGranted: Boolean,
+    callStateGranted: Boolean,
+    callStateEnabled: Boolean,
+    onRequestContacts: () -> Unit,
+    onCallStateRelayChanged: (Boolean) -> Unit,
+) {
     InfoCard("Calls and messages from your computer") {
         Text(
-            "A paired desktop can ask this phone to open the system dialer with a number, or "
-                + "the SMS composer with a short message. Nothing is called or sent silently: "
-                + "you confirm in the system app.",
+            "A paired desktop can ask this phone to open the system dialer with a number, or " +
+                "the SMS composer with a short message. Nothing is called or sent silently: " +
+                "you confirm in the system app.",
             color = Theme.subtext,
         )
         Text(
-            "No CALL_PHONE, SEND_SMS or default-dialer/SMS role is requested. The app never "
-                + "reads your call log or message database.",
+            "No CALL_PHONE, SEND_SMS or default-dialer/SMS role is requested. Continuity does " +
+                "not read the call log, SMS database or caller ID.",
             color = Theme.subtext,
             style = MaterialTheme.typography.bodySmall,
         )
         Text(
             if (contactsGranted)
-                "Contact lookup: granted. It returns at most ten name/number pairs for the "
-                    + "exact query you type on the computer."
+                "Contact lookup: granted. It returns at most ten name/number pairs for the " +
+                    "exact query you type on the computer."
             else "Contact lookup: not granted. Dial and SMS handoff still work without it.",
             color = if (contactsGranted) Theme.ok else Theme.warn,
         )
@@ -497,11 +542,38 @@ private fun PhoneTab(contactsGranted: Boolean, onRequestContacts: () -> Unit) {
             }
         }
         Text(
-            "After a grant or revoke, reconnect to the computer so the advertised "
-                + "phone.contacts capability matches the real permission state.",
+            "After a contacts permission change, reconnect so the desktop capability matches " +
+                "the phone's real permission state.",
             color = Theme.subtext,
             style = MaterialTheme.typography.bodySmall,
         )
+    }
+
+    InfoCard("Incoming and ongoing mobile-call events") {
+        Text(
+            if (callStateEnabled && callStateGranted)
+                "Call-state relay is enabled. Your paired computer receives only idle, ringing " +
+                    "or off-hook state changes while Continuity is running."
+            else "Call-state relay is off. It requires an explicit READ_PHONE_STATE permission " +
+                "and does not start until you enable it.",
+            color = if (callStateEnabled && callStateGranted) Theme.ok else Theme.warn,
+        )
+        Text(
+            "No caller number, contact identity, call recording, call log or SMS content is " +
+                "collected. The recent list contains only events observed while this service " +
+                "was running; it is not your phone's historical call log.",
+            color = Theme.subtext,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Button(onClick = {
+            onCallStateRelayChanged(!(callStateEnabled && callStateGranted))
+        }) {
+            Text(
+                if (callStateEnabled && callStateGranted) "Disable call-state relay"
+                else if (callStateGranted) "Enable call-state relay"
+                else "Grant permission and enable call events"
+            )
+        }
     }
 }
 
