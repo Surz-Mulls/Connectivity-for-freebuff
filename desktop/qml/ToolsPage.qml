@@ -12,6 +12,7 @@ Item {
     property string fingerprint: ""
     property string noteTitle: ""
     property string noteBody: ""
+    property string noteDueAt: ""
     property string statusLine: ""
     property var photos: []
     property var probeResult: ({})
@@ -159,13 +160,21 @@ Item {
                         text: page.noteBody
                         onTextChanged: page.noteBody = text
                     }
+                    TextField {
+                        Layout.fillWidth: true
+                        placeholderText: "Due date/time ISO-8601 (optional)"
+                        text: page.noteDueAt
+                        onTextChanged: page.noteDueAt = text
+                    }
                     Button {
                         text: "Add"
                         enabled: page.noteTitle !== "" || page.noteBody !== ""
                         onClicked: page.command("notes.create",
-                            { title: page.noteTitle, body: page.noteBody }, function () {
+                            { title: page.noteTitle, body: page.noteBody,
+                              due_at: page.noteDueAt || null }, function () {
                                 page.noteTitle = ""
                                 page.noteBody = ""
+                                page.noteDueAt = ""
                             })
                     }
                     Button {
@@ -198,6 +207,11 @@ Item {
                                 Layout.fillWidth: true
                                 wrapMode: Text.WordWrap
                                 text: modelData.body
+                                color: Theme.subtext
+                            }
+                            Text {
+                                visible: !!modelData.due_at
+                                text: modelData.due_at ? "Due: " + modelData.due_at : ""
                                 color: Theme.subtext
                             }
                         }

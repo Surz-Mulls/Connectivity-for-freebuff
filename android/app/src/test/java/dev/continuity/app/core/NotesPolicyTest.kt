@@ -43,6 +43,27 @@ class NotesPolicyTest {
         assertTrue(result.records.getJSONObject(1).optString("title").contains("(conflict)"))
     }
 
+
+    @Test
+    fun dueDatesAreOptionalNormalizedAndParticipateInMerge() {
+        val created = NotesPolicy.create(
+            "Appointment", "", "android", "2026-12-17T09:00:00+05:30"
+        )
+        assertEquals("2026-12-17T03:30:00Z", created.optString("due_at"))
+        assertEquals("2026-12-17T03:30:00Z",
+            NotesPolicy.validate(created).optString("due_at"))
+
+        val invalid = JSONObject(created.toString()).put("due_at", "2026-12-17T09:00:00")
+        runCatching { NotesPolicy.validate(invalid) }.also { assertTrue(it.isFailure) }
+
+        val local = JSONArray().put(created)
+        val remote = JSONArray().put(JSONObject(created.toString())
+            .put("due_at", "2026-12-18T03:30:00Z").put("rev", 1))
+        val merged = NotesPolicy.merge(local, remote, "android")
+        assertEquals(1, merged.conflicts)
+        assertEquals(2, merged.records.length())
+    }
+
     @Test
     fun invalidOrOversizedNotesAreRejected() {
         for (bad in listOf(
