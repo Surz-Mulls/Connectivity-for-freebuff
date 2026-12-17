@@ -6,8 +6,8 @@
   "module": "ChatGPT branch audit, feature-status reconciliation, Android emulator and Distrobox integration",
   "state": "in-progress",
   "branch": "ChatGPT",
-  "head_commit": "b8a750528574f13b1ad3c3ee93027ec3064627cb",
-  "head_commit_role": "code revision with candidate version propagation and emulator timeout diagnostics; status snapshot follows",
+  "head_commit": "83a40632ad4dcc5c052fc152ba953e31c7a47122",
+  "head_commit_role": "audit source revision including local Arch setup and emulator timeout diagnostics; status snapshot follows",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
@@ -46,10 +46,11 @@
     "release_workflow": "CI run 49454396700 success; v0.1.0-test.10 publisher run 49453338357 attempt 2 success",
     "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified",
     "android_status_telemetry": "Five-minute trusted-session battery/network refresh is included in the successful latest Android build",
-    "android_emulator": "Run 49965507551 completed lintDebug and assembleDebug and started the Android 15 emulator action; emulator step remained in progress for >10 minutes. Script now has per-command timeouts and stage logs; run 49966117790 is the current retry.",
-    "distrobox_integration": "PASS in runtime-integration run 49966117790: Podman + Distrobox 1.8.2.6, Arch container, makepkg build, pacman install, package verification and artifact upload. Produced continuity-0.1.0.test10.r3-1-x86_64.pkg.tar.zst (artifact 17076338073).",
+    "android_emulator": "Run 49965507551 completed lintDebug and assembleDebug and started Android 15 emulator action, which remained in progress for >20 minutes. Run 49966117790 is at lint/build. Commit 83a adds a 900-second boot allowance, per-command timeouts and stage breadcrumbs; fresh rerun pending.",
+    "distrobox_integration": "PASS in runtime-integration run 49966117790: Podman + Distrobox 1.8.2.6, real Arch container, makepkg build, pacman install, package verification and artifact upload. Produced continuity-0.1.0.test10.r3-1-x86_64.pkg.tar.zst (artifact 17076338073).",
     "latest_ci": "run 49965507582 completed successfully: all five existing CI jobs passed (Python 278, Android JVM/debug APK, Linux, Arch makepkg, AppImage compatibility)",
-    "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green."
+    "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green.",
+    "latest_ci_attempt": "run 49966117775: Python, Arch makepkg, Linux and AppImage compatibility jobs passed; Android JVM job was still in progress at last check"
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -90,7 +91,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "v0.1.0-test.10 remains the latest published pre-release with 9 assets. No new release was created. Feature completion gate remains false. Existing CI run 49965507582 passed all five jobs. Real Podman + Distrobox Arch build/install passed in run 49966117790 with candidate version continuity-0.1.0.test10.r3-1. Android 15 emulator pairing is still being validated; an initial run stayed in the emulator action, so timeouts and stage diagnostics were added before rerun.",
+  "notes": "v0.1.0-test.10 remains the latest published pre-release with 9 assets. No new release was created. Feature completion gate remains false. Existing CI run 49965507582 passed all five jobs. Real Podman + Distrobox Arch build/install passed in run 49966117790 with correct candidate version continuity-0.1.0.test10.r3-1 and uploaded artifact 17076338073. Android 15 emulator pairing is the outstanding cloud runtime check; first emulator action stayed active for >20 minutes, so ADB/CLI timeouts and stage diagnostics were added for the next run.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",

@@ -1,3 +1,8 @@
+## 2026-12-17 — emulator runner diagnostics
+
+- The Android emulator job in run `49965507551` successfully completed daemon installation, Android lint and debug APK assembly, and started the Android 15 emulator action. The action remained active for more than 20 minutes without reporting a completed step; no pairing success is claimed.
+- The pairing script now gives ADB/UI dumps, daemon status calls, mutual approval and ping explicit timeouts, and prints progress at each stage. The emulator boot allowance is set to 900 seconds. This makes the next run fail with a bounded, diagnosable error if the emulator or a pairing action stalls.
+- The Distrobox build/install is confirmed green in run `49966117790` with the correctly versioned current-branch package. The Android emulator pairing remains unverified until the new run completes.
 ## 2026-12-17 — local Arch setup, candidate defaults and emulator diagnostics
 
 - Added reproducible Arch host instructions for installing Podman/Distrobox with pacman and running the current branch through a fresh rootless Arch Distrobox. The native-build instructions now use the generated candidate recipe; the checked-in `packaging/PKGBUILD` is explicitly identified as a historical test.6 pin.
