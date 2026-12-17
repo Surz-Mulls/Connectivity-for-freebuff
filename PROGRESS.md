@@ -1,3 +1,14 @@
+## 2026-12-17 — full ChatGPT branch audit and runtime validation coverage
+
+- Audited the `ChatGPT` branch at source revision `08c295319fc7b36880d4f7bdd001ab42095afc32`; the recursive Git tree contains 290 tracked files across Android, daemon, Qt/QML, integrations, packaging, scripts, docs and CI.
+- Latest pre-audit CI run `49753829625` completed with all five existing jobs green. The Python suite reported 278 passed; Android JVM unit tests and debug APK assembly passed; Linux deliverables, AppImage compatibility tests, and Arch makepkg/install verification passed.
+- Reviewed seven intermediate Android CI failures (runs `49752804763` through `49753212362`). Each failed Kotlin compilation because `Protocol.kt` referenced `PHONE_CALL_STATE` before the constant was added. The subsequent commits supplied the missing constant; the latest branch build is green. This was a transient, fixed compile regression, not a current failure.
+- Reconciled stale feature documentation: Android due-date reminders and daemon `due_at` merge support already exist; opt-in state-only call monitoring and the desktop live-state view already exist. Their remaining unverified/hardware limitations are now explicit in F-45 and F-47.
+- Corrected `STATUS.json` and `docs/USER_VALIDATION.md`: the latest published release is `v0.1.0-test.10`, not test.6; branch status and current feature claims are no longer described as if they were still at the older baseline.
+- Added `.github/workflows/runtime-integration.yml`: an Android 15 emulator will install and launch the APK, follow a real pairing deep link, compare the SAS on both ends, approve pairing on both sides, verify trusted/connected state and ping the phone. A separate job installs Podman + Distrobox on the runner and runs the repository's actual Arch Distrobox build/install script.
+- Environment boundary: this execution has GitHub API and Actions access but no local Arch terminal or Codespaces terminal-control interface. The new workflow can validate a real Distrobox container and Android emulator on GitHub runners; it does not install packages on the user's Arch host and cannot replace the Mi 12/HyperOS, Hyprland, Quickshell or Dolphin acceptance tests.
+- No new release was created. `main`, `Grok`, `FreeBuff` and `manus` were not modified.
+
 ## 2026-12-15 — v0.1.0-test.10 published successfully
 
 The retained candidate publisher completed successfully on run `49453338357` (attempt 2).

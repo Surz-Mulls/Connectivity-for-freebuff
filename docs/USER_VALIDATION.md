@@ -1,17 +1,15 @@
 # User validation — what only you can run
 
 The automated gates cover Linux packaging, Python/Kotlin tests, the AppImage, the makepkg metadata
-and a `pacman -U` install in a container. They do **not** cover the phone, Hyprland, Quickshell,
-Dolphin or a real Arch desktop. This page is the checklist for those rows. Record each result and
-send back the files named at the end.
+and a `pacman -U` install in a container. The new Android emulator job exercises installation,
+launch and the pairing handshake against a local daemon, but it does **not** replace validation on
+the Mi 12/HyperOS, a real Hyprland session, Quickshell, Dolphin or the user's Arch desktop. This
+page is the checklist for those target-hardware rows. Record each result and send back the files
+named at the end.
 
 Use the assets from the same release; do not mix versions. Start with `sha256sum -c SHA256SUMS`.
 
-The newest published pre-release is **`v0.1.0-test.6`** (tag commit `ee93803`). It contains the
-trusted-endpoint-refresh reconnect fix, the Android 15 / Arch-Hyprland packaging changes and the
-documentation for both. The only commits after that tag are the documentation record and the
-`packaging/PKGBUILD` pin to this release; they change no shipped code. Validate the release assets,
-record which tag you used, and never mix a branch build with release assets.
+The newest published pre-release is **`v0.1.0-test.10`** (tag target `74d0ba1c887e19857a38b2744923c429580a0108`). It contains the Android debug APK, Linux AppImage, portable archive and genuine Arch `makepkg` package, with nine published assets in total. The APK is debug-signed, not a production-signed release. The `ChatGPT` branch has commits newer than this release; when testing branch code, use artifacts from the same successful Actions run and do not mix them with test.10 assets.
 
 ## 1. Install the Android APK (Mi 12, HyperOS)
 
@@ -122,7 +120,7 @@ This is the specific Arch + spaces path the automated Ubuntu job cannot prove.
 For the Arch package:
 
 ```sh
-sudo pacman -U continuity-<candidate>-1-x86_64.pkg.tar.zst   # no test.10 asset exists until the release-candidate workflow publishes it
+sudo pacman -U continuity-0.1.0.test.10-1-x86_64.pkg.tar.zst  # v0.1.0-test.10 release asset
 continuityd --help
 continuityctl paths --json
 ```

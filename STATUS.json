@@ -1,16 +1,16 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "project": "Connectivity for FreeBuff",
-  "stage": "reference-audit-and-feature-development",
-  "module": "upstream parity audit + Android status telemetry freshness",
+  "stage": "full-branch-audit-and-runtime-validation",
+  "module": "ChatGPT branch audit, feature-status reconciliation, Android emulator and Distrobox integration",
   "state": "in-progress",
   "branch": "ChatGPT",
-  "head_commit": "835f969223cde72f152eea6d7d42ec17edc1612b",
-  "head_commit_role": "baseline commit audited before this patch",
+  "head_commit": "08c295319fc7b36880d4f7bdd001ab42095afc32",
+  "head_commit_role": "branch head inspected for this audit; the following audit commit adds runtime workflows and corrected documentation",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
-  "worktree": "branch changes prepared through GitHub API; CI runner used for builds; no local clone or Codespaces terminal available",
+  "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
   "latest_release": {
     "tag": "v0.1.0-test.10",
     "release_id": 482627210,
@@ -29,8 +29,8 @@
   "new_release_this_pass": "No new release yet; feature completion gate remains false",
   "completion_gate_met": false,
   "tests": {
-    "python": "274 passed (.venv/bin/python -m pytest -q daemon/tests --disable-warnings)",
-    "android": "75 JVM tests, 0 failures, 0 skipped (:app:testDebugUnitTest)",
+    "python": "278 passed in GitHub Actions run 49753829625",
+    "android": ":app:testDebugUnitTest passed in run 49753829625; debug APK assembled successfully",
     "android_lint": ":app:lintDebug 0 errors, 14 warnings",
     "android_build": ":app:assembleDebug BUILD SUCCESSFUL",
     "apk": "android/app/build/outputs/apk/debug/app-debug.apk, debug-signed, local build",
@@ -45,7 +45,11 @@
     "background_reliability": "UI compile and manual device journey pending; no OEM power policy automated",
     "release_workflow": "CI run 49454396700 success; v0.1.0-test.10 publisher run 49453338357 attempt 2 success",
     "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified",
-    "android_status_telemetry": "Periodic battery/network refresh patch prepared; build/test result pending next CI run"
+    "android_status_telemetry": "Five-minute trusted-session battery/network refresh is included in the successful latest Android build",
+    "android_emulator": "Android 15 emulator pairing workflow added in this audit; awaiting first run",
+    "distrobox_integration": "Real Podman + Distrobox Arch build/install workflow added in this audit; awaiting first run",
+    "latest_ci": "run 49753829625 completed successfully: all 5 existing jobs passed (Android, Python, Linux, Arch makepkg, AppImage image compatibility)",
+    "previous_android_failures": "Seven intermediate commits failed Android Kotlin compilation because Protocol.kt referenced PHONE_CALL_STATE before the constant was added; subsequent commits added the constant and the latest build passed"
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -76,9 +80,9 @@
     "background_reliability": "implemented-unverified; reports Android power allowlist and provides user settings shortcut; HyperOS autostart/no-restrictions remain manual",
     "ble_presence": "not-implemented: no BLE advertise/scan protocol; mDNS/active session only",
     "clipboard_history": "not-implemented: ActivityStore records metadata only, not clipboard content",
-    "notes_reminders": "partial: local notes sync exists; no due-date schema or reminder scheduler",
+    "notes_reminders": "partial: Android due_at persistence and capped inexact AlarmManager reminders with reboot rescheduling are implemented; daemon validates and merges due_at; desktop scheduling UI and runtime delivery are unverified",
     "smart_audio_handoff": "partial: manual Linux Bluetooth sink selection only; no cross-device handoff state machine",
-    "call_events": "partial: dial/SMS/contact lookup only; no incoming/ongoing call events or recent-call history"
+    "call_events": "partial: opt-in READ_PHONE_STATE state-only relay (idle/ringing/offhook) to trusted peers and desktop live-state display/events; no caller ID, call log or historical call-log view; device validation pending"
   },
   "needs_user": [
     "Install Shizuku on the Mi 12 and start it with Wireless debugging; approve Continuity and run the explicit Push clipboard test.",
@@ -86,7 +90,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "Actions artifact 16838456051 / run 49447329903 contains verified release files. Build verifier reported 0 FAIL / 0 WARN; release creation was denied because candidate changes .github/workflows relative to default branch. Fine-grained PAT secret required; do not expose token in source or chat.",
+  "notes": "v0.1.0-test.10 remains the latest published pre-release with 9 assets. No new release was created in this audit. The completion gate remains false. The latest pre-audit ChatGPT CI run 49753829625 passed all five existing jobs. New emulator-pairing and real Distrobox integration workflows are added for execution on the next branch push.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",
