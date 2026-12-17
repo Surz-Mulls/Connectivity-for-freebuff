@@ -106,6 +106,7 @@ mkfixture() {
   cat > "$PROJ/scripts/prepare-candidate-pkgbuild.sh" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
+printf 'CALL prepare-candidate pkgver=%s\n' "${CONTINUITY_PKGVER:-}" >> "$FAKE_LOG"
 mkdir -p "$1"
 cat > "$1/PKGBUILD" <<'PKG'
 _srcdir_name="continuity-candidate"
@@ -134,7 +135,7 @@ reset_state() {
 run_wrapper() {
   local extra_path="${1:-$BIN}"
   FAKE_LOG="$LOG" FAKE_STATE="$STATE" FAKE_BOX=arch-build FAKE_PROJECT="$PROJ" \
-    PATH="$extra_path:$BIN:$PATH" \
+    CONTINUITY_PKGVER="${FAKE_PKGVER:-}" PATH="$extra_path:$BIN:$PATH" \
     bash "$PROJ/scripts/build-arch-distrobox.sh" > "$WORK/out" 2>&1
 }
 
@@ -173,8 +174,11 @@ fi
 
 # fresh container: create with the right volume, then build
 reset_state
+export FAKE_PKGVER="0.1.0.test10.r2"
 run_wrapper
+unset FAKE_PKGVER
 assert_rc $? 0 "fresh container: wrapper succeeds"
+assert_log "CALL prepare-candidate pkgver=0.1.0.test10.r2" "fresh container: candidate package version reaches the recipe"
 assert_log "distrobox create" "fresh container: create is called"
 assert_log "--volume $PROJ:/opt/continuity-src:rw" "fresh container: create uses the exact mount (path with spaces)"
 if grep -q 'MOUNT="/mnt' "$SCRIPT"; then fail "custom source mount avoids /mnt"; else pass "custom source mount avoids /mnt"; fi

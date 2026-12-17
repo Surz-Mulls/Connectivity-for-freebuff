@@ -108,6 +108,7 @@ jobs:
         env:
           BOX: ci-arch-build
           IMAGE: ghcr.io/archlinux/archlinux:latest
+          CONTINUITY_PKGVER: 0.1.0.test10.r${{ github.run_number }}
         run: bash scripts/build-arch-distrobox.sh
       - uses: actions/upload-artifact@v7
         with:

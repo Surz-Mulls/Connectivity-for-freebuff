@@ -82,7 +82,7 @@ fi
 
 echo "== makepkg of the checked-out commit inside '$BOX'"
 build_rc=0
-distrobox enter --no-tty "$BOX" -- env CONTINUITY_SRC="$MOUNT" bash -s <<'INSIDE' || build_rc=$?
+distrobox enter --no-tty "$BOX" -- env CONTINUITY_SRC="$MOUNT" CONTINUITY_PKGVER="${CONTINUITY_PKGVER:-}" bash -s <<'INSIDE' || build_rc=$?
 set -euo pipefail
 src="${CONTINUITY_SRC:?CONTINUITY_SRC is not set}"
 test -f "$src/packaging/PKGBUILD" || {
