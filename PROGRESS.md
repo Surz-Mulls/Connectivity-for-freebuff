@@ -1,3 +1,9 @@
+## 2026-12-17 — emulator job now consumes the same-run APK
+
+- The separate runtime workflow was redundantly rebuilding the Android APK before starting the emulator. That duplicated Gradle work and made the emulator gate slower and harder to diagnose.
+- Moved `android-emulator-pairing` into the main `ci.yml` workflow with `needs: android`; it downloads the `android-debug-apk` artifact produced by that exact CI run. The pairing smoke test therefore exercises the same commit and APK that passed the Android JVM tests.
+- `runtime-integration.yml` now focuses on the independent real Podman/Distrobox Arch package build. The latest real Distrobox run passed and produced the current-branch package.
+- The Android emulator test still has not reported a completed pairing result; the next CI run is the authoritative attempt with the artifact-reuse design and bounded command timeouts.
 ## 2026-12-17 — emulator runner diagnostics
 
 - The Android emulator job in run `49965507551` successfully completed daemon installation, Android lint and debug APK assembly, and started the Android 15 emulator action. The action remained active for more than 20 minutes without reporting a completed step; no pairing success is claimed.

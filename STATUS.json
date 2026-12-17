@@ -6,8 +6,8 @@
   "module": "ChatGPT branch audit, feature-status reconciliation, Android emulator and Distrobox integration",
   "state": "in-progress",
   "branch": "ChatGPT",
-  "head_commit": "a55c65979732f6839f4a07679b45242933040496",
-  "head_commit_role": "audit source revision including emulator timeout diagnostics and Arch setup; this status-only commit follows",
+  "head_commit": "8f8655ec408d64373e12bb533781255fdc075d7e",
+  "head_commit_role": "source revision before moving emulator validation into the main CI workflow",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
@@ -46,9 +46,9 @@
     "release_workflow": "CI run 49454396700 success; v0.1.0-test.10 publisher run 49453338357 attempt 2 success",
     "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified",
     "android_status_telemetry": "Five-minute trusted-session battery/network refresh is included in the successful latest Android build",
-    "android_emulator": "Run 49965507551: daemon ready, Android lint and debug APK passed, emulator action still running. Run 49966117790: Android lint/build passed and emulator action is running. The current branch includes per-command timeouts, stage logs and a 900-second boot allowance; the next push-triggered run will exercise these diagnostics.",
+    "android_emulator": "Earlier runtime runs completed APK assembly but the duplicate-build emulator job stayed active too long. The emulator test has now been moved into ci.yml with needs: android and downloads the exact android-debug-apk artifact from the same workflow run; emulator run pending.",
     "distrobox_integration": "PASS in runtime-integration run 49966117790: Podman + Distrobox 1.8.2.6, real Arch container, makepkg build, pacman install, package verification and artifact upload. Produced continuity-0.1.0.test10.r3-1-x86_64.pkg.tar.zst (artifact 17076338073).",
-    "latest_ci": "run 49965507582 completed successfully: all five existing CI jobs passed (Python 278, Android JVM/debug APK, Linux, Arch makepkg, AppImage compatibility)",
+    "latest_ci": "run 49965507582 passed all five original CI jobs; run 49967145448 was in progress with Python and Arch makepkg passed, Android and Linux jobs running",
     "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green.",
     "latest_ci_attempt": "run 49966117775: Python, Arch makepkg, Linux and AppImage compatibility jobs passed; Android JVM job was still in progress at last check"
   },
@@ -91,7 +91,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "v0.1.0-test.10 remains the latest published pre-release with 9 assets. No new release was created. Feature completion gate remains false. Real Podman + Distrobox Arch build/install passed in run 49966117790 with correct candidate version continuity-0.1.0.test10.r3-1 and artifact 17076338073. Android 15 emulator pairing remains in progress; the latest code adds bounded ADB/CLI calls and stage diagnostics for the next run.",
+  "notes": "v0.1.0-test.10 remains the latest published pre-release with 9 assets. No new release was created. Feature completion gate remains false. Real Podman + Distrobox Arch build/install passes and creates current-branch candidate packages. Android emulator pairing now reuses the APK artifact from the same CI run instead of rebuilding it in a separate workflow; the next CI run will validate pairing and ping.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",
