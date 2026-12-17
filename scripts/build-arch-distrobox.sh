@@ -20,7 +20,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BOX="${BOX:-arch-build}"
 IMAGE="${IMAGE:-ghcr.io/archlinux/archlinux:latest}"
-MOUNT="/mnt/continuity-src"
+# Distrobox automatically bind-mounts the host /mnt into the container. Keep the
+# project volume elsewhere so that the host mount cannot hide the source checkout.
+MOUNT="/opt/continuity-src"
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 

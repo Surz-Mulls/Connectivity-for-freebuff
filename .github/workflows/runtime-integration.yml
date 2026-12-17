@@ -98,9 +98,12 @@ jobs:
       - name: Install Podman, Distrobox and rootless dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends podman distrobox uidmap slirp4netns fuse-overlayfs
+          sudo apt-get install -y --no-install-recommends podman uidmap slirp4netns fuse-overlayfs curl
+          # Ubuntu 24.04 ships Distrobox 1.7.0, which fails user initialization with this Arch image.
+          # Install the upstream stable v1 CLI used on Arch instead.
+          curl -fsSL https://raw.githubusercontent.com/89luca89/distrobox/legacy/install | sudo sh -s -- --version 1.8.2.6
+          distrobox --version
           podman info
-          distrobox version
       - name: Build and install inside a real Arch Distrobox
         env:
           BOX: ci-arch-build

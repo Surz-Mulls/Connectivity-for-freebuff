@@ -176,7 +176,8 @@ reset_state
 run_wrapper
 assert_rc $? 0 "fresh container: wrapper succeeds"
 assert_log "distrobox create" "fresh container: create is called"
-assert_log "--volume $PROJ:/mnt/continuity-src:rw" "fresh container: create uses the exact mount (path with spaces)"
+assert_log "--volume $PROJ:/opt/continuity-src:rw" "fresh container: create uses the exact mount (path with spaces)"
+if grep -q 'MOUNT="/mnt' "$SCRIPT"; then fail "custom source mount avoids /mnt"; else pass "custom source mount avoids /mnt"; fi
 assert_log "CALL makepkg" "fresh container: makepkg runs through the heredoc"
 assert_log "CALL verify-arch-package" "fresh container: package metadata verified"
 assert_log "CALL verify-arch-install" "fresh container: install verified"
