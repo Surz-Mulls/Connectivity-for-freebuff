@@ -191,6 +191,12 @@ if [ -f "$PROJ/dist/makepkg/continuity-0.1.0.test2-1-x86_64.pkg.tar.zst" ]; then
 else
   fail "fresh container: package copied to dist/makepkg"
 fi
+
+# default version: a local candidate must not inherit the historical test6 version
+reset_state
+run_wrapper
+assert_rc $? 0 "default candidate version: wrapper succeeds"
+assert_log "CALL prepare-candidate pkgver=0.1.0.test10.local1" "default candidate version: current-branch version reaches recipe"
 if grep -q 'ENTER_WITHOUT_NO_TTY' "$LOG"; then fail "fresh container: no enter without --no-tty"; else
   pass "fresh container: no enter without --no-tty"
 fi

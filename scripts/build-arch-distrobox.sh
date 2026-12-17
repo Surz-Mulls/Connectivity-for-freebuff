@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Optional isolated Arch build environment. Distrobox is NOT a runtime requirement for Continuity
-# and is not needed on a machine that already runs Arch: there, use `cd packaging && makepkg -sfC`.
+# Optional isolated Arch build environment. Distrobox is NOT a runtime requirement for Continuity.
+# For a native Arch build of this checkout, generate a candidate PKGBUILD with
+# CONTINUITY_PKGVER=0.1.0.test10.local1 scripts/prepare-candidate-pkgbuild.sh /tmp/continuity-candidate
+# then run makepkg in that directory. packaging/PKGBUILD is a historical release pin, not HEAD.
 #
 # Contract:
 #  * the host checkout is bind-mounted at container creation time only (never `--volume` on enter);
@@ -20,6 +22,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BOX="${BOX:-arch-build}"
 IMAGE="${IMAGE:-ghcr.io/archlinux/archlinux:latest}"
+CONTINUITY_PKGVER="${CONTINUITY_PKGVER:-0.1.0.test10.local1}"
 # Distrobox automatically bind-mounts the host /mnt into the container. Keep the
 # project volume elsewhere so that the host mount cannot hide the source checkout.
 MOUNT="/opt/continuity-src"
@@ -34,7 +37,7 @@ esac
 
 command -v distrobox >/dev/null 2>&1 || {
   echo "distrobox not found. On Arch: pacman -S distrobox podman" >&2
-  echo "Distrobox is optional. On Arch itself, run: cd packaging && makepkg -sfC" >&2
+  echo "Distrobox is optional. For a current-branch native Arch package, see docs/USER_VALIDATION.md (candidate PKGBUILD instructions)." >&2
   exit 1
 }
 command -v podman >/dev/null 2>&1 || command -v docker >/dev/null 2>&1 ||

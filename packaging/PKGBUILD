@@ -1,7 +1,7 @@
-# Maintainer-facing Arch package definition for the published v0.1.0-test.5 sources.
+# Historical release-pinned Arch package definition for v0.1.0-test.6.
 #
-# `makepkg -sfC` with this file downloads the tag archive below. It does not
-# package the working tree. CI and scripts/build-arch-distrobox.sh call
+# `makepkg -sfC` with this file downloads the historical tag archive below. It does not
+# package the working tree or current ChatGPT branch. CI and scripts/build-arch-distrobox.sh call
 # scripts/prepare-candidate-pkgbuild.sh, which writes a separate recipe whose
 # source is `git archive` of the commit under test.
 #

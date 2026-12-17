@@ -228,7 +228,37 @@ status message and redacted logs. Never use real passwords, OTPs or private clip
 Non-root Shizuku started with Wireless debugging must be started again after reboot. Continuity does
 not keep Shizuku alive or bypass Xiaomi battery management.
 
-## 11. What to send back
+## 12. Local Arch Podman/Distrobox setup
+
+Podman and Distrobox were installed and exercised on the GitHub runner, not on your laptop. To
+install them on the Arch host, run:
+
+```sh
+sudo pacman -S --needed podman distrobox
+podman info --format '{{.Host.Security.Rootless}}'  # expected: true
+```
+
+From the repository root, build and install the current ChatGPT checkout inside a real Arch
+Distrobox (use a fresh box name so an older box without the source mount is not silently reused):
+
+```sh
+BOX=continuity-arch-test IMAGE=ghcr.io/archlinux/archlinux:latest \
+  bash scripts/build-arch-distrobox.sh
+```
+
+The package is built from the current Git commit and copied to `dist/makepkg/`. Distrobox shares
+parts of the host environment and is not a security sandbox; use the rootless Podman setup above.
+The separate `packaging/PKGBUILD` is intentionally pinned to historical test.6 sources. For a
+native build of the current checkout, generate a candidate recipe first:
+
+```sh
+mkdir -p /tmp/continuity-candidate
+CONTINUITY_PKGVER=0.1.0.test10.local1 \
+  scripts/prepare-candidate-pkgbuild.sh /tmp/continuity-candidate
+(cd /tmp/continuity-candidate && makepkg -sfC --noconfirm)
+```
+
+## 13. What to send back
 
 * `continuityctl status --json` before/after each journey.
 * `continuityctl diagnostics` output path or file.

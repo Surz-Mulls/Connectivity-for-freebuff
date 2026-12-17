@@ -1,3 +1,9 @@
+## 2026-12-17 — local Arch setup, candidate defaults and emulator diagnostics
+
+- Added reproducible Arch host instructions for installing Podman/Distrobox with pacman and running the current branch through a fresh rootless Arch Distrobox. The native-build instructions now use the generated candidate recipe; the checked-in `packaging/PKGBUILD` is explicitly identified as a historical test.6 pin.
+- `build-arch-distrobox.sh` now defaults to candidate version `0.1.0.test10.local1` when the caller does not supply `CONTINUITY_PKGVER`, preventing local use from silently inheriting test.6 metadata.
+- The Android emulator run completed lint and APK assembly but remained in the emulator action for an extended period. Added a 900-second emulator boot allowance, per-command timeouts and stage breadcrumbs to the pairing script so a stalled ADB/CLI call fails with useful evidence instead of hanging indefinitely.
+- The real Distrobox run `49966117790` passed and produced `continuity-0.1.0.test10.r3-1-x86_64.pkg.tar.zst`; Android emulator pairing remains the outstanding cloud runtime check.
 ## 2026-12-17 — candidate package version propagation
 
 - The existing Arch CI job in run `49965507582` passed all five jobs and built the current commit as `continuity-0.1.0.test.70-1-x86_64.pkg.tar.zst`, proving the candidate recipe supports an explicit `CONTINUITY_PKGVER`.

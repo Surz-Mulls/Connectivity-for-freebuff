@@ -11,15 +11,15 @@ import time
 import xml.etree.ElementTree as ET
 
 
-def run(command: list[str], *, check: bool = True) -> str:
-    result = subprocess.run(command, check=check, text=True,
+def run(command: list[str], *, check: bool = True, timeout: int = 20) -> str:
+    result = subprocess.run(command, check=check, text=True, timeout=timeout,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     return result.stdout
 
 
 def dump_ui() -> tuple[ET.Element, list[str]]:
-    run(["adb", "shell", "uiautomator", "dump", "/sdcard/continuity-window.xml"])
-    root = ET.fromstring(run(["adb", "shell", "cat", "/sdcard/continuity-window.xml"]))
+    run(["adb", "shell", "uiautomator", "dump", "/sdcard/continuity-window.xml"], timeout=30)
+    root = ET.fromstring(run(["adb", "shell", "cat", "/sdcard/continuity-window.xml"], timeout=10))
     return root, [node.attrib.get("text", "") for node in root.iter("node")]
 
 
@@ -32,7 +32,8 @@ def tap_label(label: str, timeout: int = 30) -> None:
         if node is not None:
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.attrib["bounds"]))
             run(["adb", "shell", "input", "tap",
-                 str((x1 + x2) // 2), str((y1 + y2) // 2)])
+                 str((x1 + x2) // 2), str((y1 + y2) // 2)], timeout=10)
+            print(f"Tapped Android UI control: {label}", flush=True)
             return
         run(["adb", "shell", "input", "swipe", "500", "1400", "500", "500", "350"],
             check=False)
@@ -42,8 +43,9 @@ def tap_label(label: str, timeout: int = 30) -> None:
 
 env = os.environ.copy()
 url = "continuity://pair?host=10.0.2.2&port=47820"
+print("Launching Continuity pairing deep link on Android emulator", flush=True)
 run(["adb", "shell",
-     f"am start -W -a android.intent.action.VIEW -d '{url}' dev.continuity.app"])
+     f"am start -W -a android.intent.action.VIEW -d '{url}' dev.continuity.app"], timeout=30)
 tap_label("Connect and verify code")
 
 deadline = time.time() + 60
@@ -51,30 +53,33 @@ pending: list[dict] = []
 state: dict = {}
 while time.time() < deadline:
     try:
-        state = json.loads(run(["continuityctl", "status", "--json"]))
+        state = json.loads(run(["continuityctl", "status", "--json"], timeout=5))
         pending = state.get("pairing", {}).get("pending", [])
         if pending:
             break
-    except (subprocess.CalledProcessError, json.JSONDecodeError):
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, json.JSONDecodeError):
         pass
     time.sleep(1)
 if not pending:
     raise RuntimeError("desktop did not receive an Android pairing request")
 
 request = pending[0]
+print("Desktop received an Android pairing request", flush=True)
 sas = request["sas"]
 root, visible = dump_ui()
 digits = sas["digits"]
 emoji = " ".join(sas["emoji"])
 if digits not in visible or emoji not in visible:
     raise RuntimeError("Android SAS does not match the desktop SAS")
+print("Android and desktop SAS digits/emojis match", flush=True)
 tap_label("They match")
 
 fingerprint = request["fingerprint"]
-run(["continuityctl", "pair", "approve", "--fingerprint", fingerprint, "--json"])
+run(["continuityctl", "pair", "approve", "--fingerprint", fingerprint, "--json"], timeout=20)
+print("Desktop pairing approval accepted", flush=True)
 deadline = time.time() + 45
 while time.time() < deadline:
-    state = json.loads(run(["continuityctl", "status", "--json"]))
+    state = json.loads(run(["continuityctl", "status", "--json"], timeout=5))
     device = next((item for item in state.get("devices", [])
                    if item.get("fingerprint") == fingerprint), None)
     trusted = any(item.get("fingerprint") == fingerprint
@@ -85,6 +90,7 @@ while time.time() < deadline:
 else:
     raise RuntimeError("pairing did not produce a trusted connected device")
 
-run(["continuityctl", "ping", fingerprint, "--json"])
+run(["continuityctl", "ping", fingerprint, "--json"], timeout=20)
+print("Desktop ping round-trip succeeded", flush=True)
 print("PASS: Android 15 emulator installed and launched the app, displayed the matching SAS, "
-      "completed mutual approval, became trusted/connected, and answered a desktop ping.")
+      "completed mutual approval, became trusted/connected, and answered a desktop ping.", flush=True)
