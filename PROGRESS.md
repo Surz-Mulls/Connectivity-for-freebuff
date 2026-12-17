@@ -1,3 +1,9 @@
+## 2026-12-17 — candidate package version propagation
+
+- The existing Arch CI job in run `49965507582` passed all five jobs and built the current commit as `continuity-0.1.0.test.70-1-x86_64.pkg.tar.zst`, proving the candidate recipe supports an explicit `CONTINUITY_PKGVER`.
+- The real Podman/Distrobox run `49965507551` passed container creation, Arch `makepkg`, pacman installation, package verification and artifact upload. Its package name was still `continuity-0.1.0.test6-1` because the Distrobox wrapper did not pass `CONTINUITY_PKGVER` into the container.
+- Commit `3ad1d7` now forwards `CONTINUITY_PKGVER` through `distrobox enter`, the runtime workflow supplies `0.1.0.test10.r<run_number>`, and the mocked wrapper test asserts that the version reaches the candidate recipe. A clean rerun is required before marking this fixed.
+- `STATUS.json` now records the first real Distrobox pass, the stale package-version defect, the fix awaiting rerun, and the latest five-job CI result.
 ## 2026-12-17 — full ChatGPT branch audit and runtime validation coverage
 
 - Audited the `ChatGPT` branch at source revision `08c295319fc7b36880d4f7bdd001ab42095afc32`; the recursive Git tree contains 290 tracked files across Android, daemon, Qt/QML, integrations, packaging, scripts, docs and CI.
