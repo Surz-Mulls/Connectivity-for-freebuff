@@ -1,3 +1,8 @@
+## 2026-12-18 — commit pairing trust only after final SAS confirmation write
+
+- Found the server-side `_server_pair` ordering wrote the new trust record and set `peer.trusted=True` before writing the final `PAIR_CONFIRM` frame to the phone.
+- Reordered the operations: the final SAS confirmation is now written first; only after that succeeds does the daemon persist the trust record and mark the peer trusted. If the final write fails, DeviceManager's incoming-session promotion loop cannot mark it connected.
+- This strengthens the same pairing-state invariant covered by the real TLS DeviceManager regression test. Fresh CI required.
 ## 2026-12-18 — distinguish immediate URL rejection from native-host callbacks
 
 - CI run `50288252237` passed Python native-host integration tests but failed the JavaScript callback test at the invalid-URL case. The extension correctly rejected a `file://` URL synchronously and never contacted native messaging; the shared test helper incorrectly asserted that every response must be deferred.

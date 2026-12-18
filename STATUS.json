@@ -6,8 +6,8 @@
   "module": "ChatGPT branch audit, feature-status reconciliation, Android emulator and Distrobox integration",
   "state": "in-progress",
   "branch": "ChatGPT",
-  "head_commit": "a4ef00f9a42c5dcff048afd7988311130d716b7d",
-  "head_commit_role": "Intel macOS emulator runner plus browser native-host and popup callback fixes, before finalizing synchronous URL rejection test",
+  "head_commit": "7f513075c6950b4d8dabbabc436186b78bf9cabd",
+  "head_commit_role": "browser native-host and macOS emulator runner changes; server trust commit ordering fix follows",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
@@ -52,7 +52,7 @@
     "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green.",
     "latest_ci_attempt": "run 49966117775: Python, Arch makepkg, Linux and AppImage compatibility jobs passed; Android JVM job was still in progress at last check",
     "android_emulator_failure_root_cause": "Confirmed by full action logs: Linux runner has no readable/writable /dev/kvm; android-emulator-runner auto-selects disable-linux-hw-accel=true; emulator exits immediately unless ANDROID_I_WANT_MY_TCG=yes is set. This is infrastructure configuration, not an app failure.",
-    "pairing_state_transition": "Regression test added: real TLS client/server handshake with DeviceManager registration; new untrusted peer begins unpaired and must transition to connected only after both SAS approvals. CI pending.",
+    "pairing_state_transition": "Added DeviceManager real-TLS regression for unpaired->connected after SAS; server now writes final pair confirmation before persisting trust and toggling peer.trusted, so dropped final confirmation cannot trigger premature promotion. Fresh CI pending.",
     "notes_reminders": "Pure JVM selection tests added for ordering/eligibility/100 cap. Added notification-marker reconciliation so delivered notices persist across unrelated edits but are cancelled when a note is completed, deleted, removed or rescheduled. CI pending; actual AlarmManager delivery and reboot behavior still require device validation.",
     "browser_native_host": "Black-box Python native-host suite passes on 2d5f609: valid/invalid URLs, explicit phone acceptance, decline, no connected phone, malformed port and no generic ok:true fallback. JS service-worker test harness's VM cross-realm assert fixed in d02c698; new CI run pending.",
     "browser_extension": "CI run 50288252237 found a test-harness expectation issue: invalid URL is rejected synchronously before invoking native messaging, but helper expected deferred response. Test now explicitly allows immediate response for invalid URL while preserving deferred-response assertions for actual native host calls. Rerun pending."
@@ -96,7 +96,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "Distrobox runtime run 50288252294 passed. Browser native-host Python tests passed in run 50288070690; JavaScript suite found and corrected test harness cross-realm assertion, then correctly exposed immediate rejection path test helper expecting async. Fixed helper; fresh CI run pending. Android emulator moved to macos-15-intel on a4ef00f to use native hardware virtualization.",
+  "notes": "Latest branch contains browser handoff success semantics and asynchronous UI reporting, with native-host and popup JS tests now passing in the follow-up CI run pending final completion. macos-15-intel emulator run added to replace stuck Linux TCG. Real Arch Distrobox test succeeded in run 50288594432, producing package r17. Further pairing hardening commits final trust only after server-side SAS confirmation is written.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",

@@ -279,14 +279,16 @@ class Session:
         if not sas_matches(self.peer.sas, msg["body"].get("sas_digits"),
                            msg["body"].get("sas_emoji")):
             raise SessionError("pairing.mismatch", "confirmation code did not match")
-        self.trust.add(self.peer.fingerprint, self.peer.device.get("id", ""),
-                       self.peer.name, self.peer.device.get("platform", "unknown"))
-        self.peer.trusted = True
+        # Send the final SAS confirmation before committing the new trust record. If this
+        # write fails, the peer must not be promoted to trusted/connected on the desktop.
         await write_json(self.writer, make(Msg.PAIR_CONFIRM, {
             "sas_digits": self.peer.sas["digits"],
             "sas_emoji": self.peer.sas["emoji"],
             "role": "server",
         }))
+        self.trust.add(self.peer.fingerprint, self.peer.device.get("id", ""),
+                       self.peer.name, self.peer.device.get("platform", "unknown"))
+        self.peer.trusted = True
         log.info("paired with %s (%s)", self.peer.name, self.peer.fingerprint[:12])
 
     async def _client_handshake(self) -> None:
