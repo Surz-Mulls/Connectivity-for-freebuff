@@ -1,3 +1,8 @@
+## 2026-12-18 — fix nullable note guard in reminder notification path
+
+- Android JVM compile in run `50289311798` found `NoteReminderScheduler.kt:169` dereferenced a nullable `JSONObject?` after the new eligibility helper.
+- Updated `postReminder()` to return immediately when the note lookup is absent, then call `shouldPostNoteReminder` on the now non-null note. The helper remains nullable for its removal-path JVM test.
+- This is a real compile regression caught by the newly added CI coverage; rerun required.
 ## 2026-12-18 — prevent reminder notifications after a racing deletion
 
 - Found a race where an AlarmManager broadcast could begin just as a user deleted a note. `refresh()` cancels the pending alarm and stale notification, but a receiver already running could still look up the tombstone and post a reminder because `postReminder()` checked `done` and `due_at` but not `deleted`.

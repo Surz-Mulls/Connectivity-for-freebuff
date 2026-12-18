@@ -157,7 +157,7 @@ object NoteReminderScheduler {
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) return
-        val note = NotesStore(context).list().firstOrNull { it.optString("id") == id }
+        val note = NotesStore(context).list().firstOrNull { it.optString("id") == id } ?: return
         // A broadcast can race with a note edit/deletion after refresh() cancelled its PendingIntent.
         // Re-check the persisted record immediately before posting the notification.
         if (!shouldPostNoteReminder(note, id, dueAt)) return
