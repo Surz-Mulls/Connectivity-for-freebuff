@@ -1,3 +1,8 @@
+## 2026-12-18 — prevent reminder notifications after a racing deletion
+
+- Found a race where an AlarmManager broadcast could begin just as a user deleted a note. `refresh()` cancels the pending alarm and stale notification, but a receiver already running could still look up the tombstone and post a reminder because `postReminder()` checked `done` and `due_at` but not `deleted`.
+- Extracted `shouldPostNoteReminder(note,id,dueAt)` and re-checks the persisted note immediately before posting. It now requires an exact ID match, a non-deleted/non-completed record and the same due_at as the alarm marker.
+- Added JVM coverage for valid active note, done, deleted, rescheduled, missing and mismatched ID cases.
 ## 2026-12-18 — commit pairing trust only after final SAS confirmation write
 
 - Found the server-side `_server_pair` ordering wrote the new trust record and set `peer.trusted=True` before writing the final `PAIR_CONFIRM` frame to the phone.

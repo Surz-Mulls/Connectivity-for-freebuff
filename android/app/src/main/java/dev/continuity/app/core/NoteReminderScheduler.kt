@@ -51,6 +51,16 @@ internal fun selectUpcomingNoteReminders(
 internal fun reminderNotificationEntry(noteId: String, dueAt: String): String =
     "$noteId\n$dueAt"
 
+internal fun shouldPostNoteReminder(
+    note: JSONObject?,
+    noteId: String,
+    dueAt: String,
+): Boolean = note != null &&
+    note.optString("id", "") == noteId &&
+    !note.optBoolean("deleted") &&
+    !note.optBoolean("done") &&
+    note.optString("due_at", "") == dueAt
+
 /**
  * A delivered reminder remains visible while its due date is unchanged and the task is active.
  * Drop notification bookkeeping only when the note is completed, deleted, removed or rescheduled.
@@ -147,9 +157,10 @@ object NoteReminderScheduler {
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) return
-        val note = NotesStore(context).list().firstOrNull { it.optString("id") == id } ?: return
-        // A stale alarm must not notify for a rescheduled, completed or deleted task.
-        if (note.optBoolean("done") || note.optString("due_at") != dueAt) return
+        val note = NotesStore(context).list().firstOrNull { it.optString("id") == id }
+        // A broadcast can race with a note edit/deletion after refresh() cancelled its PendingIntent.
+        // Re-check the persisted record immediately before posting the notification.
+        if (!shouldPostNoteReminder(note, id, dueAt)) return
         notificationChannel(context)
         val open = PendingIntent.getActivity(
             context, id.hashCode(), Intent(context, MainActivity::class.java),

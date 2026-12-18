@@ -105,4 +105,15 @@ class NoteReminderSchedulerTest {
         val malformed = setOf("", "no-separator", "\nno-id", "id\n")
         assertEquals(malformed, staleReminderNotificationEntries(malformed, emptyList()))
     }
+
+    @Test
+    fun postsOnlyForCurrentActiveNonDeletedNote() {
+        val dueAt = "2026-12-19T12:00:00Z"
+        assertTrue(shouldPostNoteReminder(record("active", dueAt), "active", dueAt))
+        assertTrue(!shouldPostNoteReminder(record("done", dueAt, done = true), "done", dueAt))
+        assertTrue(!shouldPostNoteReminder(record("deleted", dueAt, deleted = true), "deleted", dueAt))
+        assertTrue(!shouldPostNoteReminder(record("changed", "2026-12-20T12:00:00Z"), "changed", dueAt))
+        assertTrue(!shouldPostNoteReminder(null, "removed", dueAt))
+        assertTrue(!shouldPostNoteReminder(record("other", dueAt), "expected", dueAt))
+    }
 }
