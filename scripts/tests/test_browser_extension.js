@@ -46,11 +46,13 @@ const chrome = {
 const context = { chrome, console };
 vm.runInNewContext(source, context, { filename: "background.js" });
 
-function requestTab() {
+function requestTab(expectPending = true) {
   const replies = [];
   const keepOpen = messageListener({ type: "sendTab" }, {}, value => replies.push(value));
   assert.strictEqual(keepOpen, true);
-  assert.strictEqual(replies.length, 0, "message must stay pending until native host responds");
+  if (expectPending) {
+    assert.strictEqual(replies.length, 0, "message must stay pending until native host responds");
+  }
   return replies;
 }
 
@@ -75,7 +77,7 @@ assert.match(replies[0].error, /native host disconnected/);
 
 const previousCalls = nativeCalls;
 activeTab = { url: "file:///etc/passwd", title: "Local file" };
-replies = requestTab();
+replies = requestTab(false);
 assert.strictEqual(nativeCalls, previousCalls, "non-http URL must not reach native host");
 assert.strictEqual(replies[0].ok, false);
 

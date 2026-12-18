@@ -1,3 +1,8 @@
+## 2026-12-18 — distinguish immediate URL rejection from native-host callbacks
+
+- CI run `50288252237` passed Python native-host integration tests but failed the JavaScript callback test at the invalid-URL case. The extension correctly rejected a `file://` URL synchronously and never contacted native messaging; the shared test helper incorrectly asserted that every response must be deferred.
+- Changed the helper to allow an immediate callback only for the invalid-URL test. Actual native-host paths still assert no response is sent until the native callback returns.
+- No production-code change was needed for this finding; fresh CI run required.
 ## 2026-12-18 — move Android 15 emulator to native Intel virtualization
 
 - Linux TCG runs consistently reached the emulator action but did not report boot or app-install progress in the available job snapshots. The hosted runner has no `/dev/kvm`, so this is an expensive software-only path.

@@ -6,8 +6,8 @@
   "module": "ChatGPT branch audit, feature-status reconciliation, Android emulator and Distrobox integration",
   "state": "in-progress",
   "branch": "ChatGPT",
-  "head_commit": "d02c69894457459e81dea5e9a20b6c817efa9908",
-  "head_commit_role": "browser handoff fix plus test harness fix; emulator runner switch follows",
+  "head_commit": "a4ef00f9a42c5dcff048afd7988311130d716b7d",
+  "head_commit_role": "Intel macOS emulator runner plus browser native-host and popup callback fixes, before finalizing synchronous URL rejection test",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
@@ -55,7 +55,7 @@
     "pairing_state_transition": "Regression test added: real TLS client/server handshake with DeviceManager registration; new untrusted peer begins unpaired and must transition to connected only after both SAS approvals. CI pending.",
     "notes_reminders": "Pure JVM selection tests added for ordering/eligibility/100 cap. Added notification-marker reconciliation so delivered notices persist across unrelated edits but are cancelled when a note is completed, deleted, removed or rescheduled. CI pending; actual AlarmManager delivery and reboot behavior still require device validation.",
     "browser_native_host": "Black-box Python native-host suite passes on 2d5f609: valid/invalid URLs, explicit phone acceptance, decline, no connected phone, malformed port and no generic ok:true fallback. JS service-worker test harness's VM cross-realm assert fixed in d02c698; new CI run pending.",
-    "browser_extension": "The service-worker callback suite ran and exposed only a cross-realm deepStrictEqual assertion in the test harness. Changed it to compare response fields; rerun pending."
+    "browser_extension": "CI run 50288252237 found a test-harness expectation issue: invalid URL is rejected synchronously before invoking native messaging, but helper expected deferred response. Test now explicitly allows immediate response for invalid URL while preserving deferred-response assertions for actual native host calls. Rerun pending."
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -96,7 +96,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "Real Podman+Distrobox Arch makepkg/pacman install passed at run 50286920617. Browser native-host fix pushed in 2d5f609; native-host test passed, JS assertion harness fix pushed in d02c698. Android emulator moved to macos-15-intel to use native virtualization; Linux TCG jobs were too slow and have not reached app launch.",
+  "notes": "Distrobox runtime run 50288252294 passed. Browser native-host Python tests passed in run 50288070690; JavaScript suite found and corrected test harness cross-realm assertion, then correctly exposed immediate rejection path test helper expecting async. Fixed helper; fresh CI run pending. Android emulator moved to macos-15-intel on a4ef00f to use native hardware virtualization.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",
