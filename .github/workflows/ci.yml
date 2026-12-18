@@ -260,7 +260,9 @@ jobs:
   android-emulator-pairing:
     name: Android 15 emulator install, launch and pairing
     needs: android
-    runs-on: ubuntu-24.04
+    # Use Intel macOS hardware virtualization rather than software TCG. The hosted Ubuntu
+    # runner has no /dev/kvm and Android Emulator 37 boots too slowly or inconsistently without it.
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -297,11 +299,12 @@ jobs:
           done
           cat "$RUNNER_TEMP/continuityd.log"
           exit 1
+      - name: Show native emulator host capabilities
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string || true
       - uses: reactivecircus/android-emulator-runner@v2
-        # The hosted Ubuntu runner has no /dev/kvm. The action therefore adds
-        # -accel off; Android Emulator 37 requires explicit TCG opt-in for this path.
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis

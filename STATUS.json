@@ -6,8 +6,8 @@
   "module": "ChatGPT branch audit, feature-status reconciliation, Android emulator and Distrobox integration",
   "state": "in-progress",
   "branch": "ChatGPT",
-  "head_commit": "2d5f609b6b671bcec22d6c4d8f92ea0013f7001f",
-  "head_commit_role": "browser handoff patch before correcting the new Node VM cross-realm test assertion",
+  "head_commit": "d02c69894457459e81dea5e9a20b6c817efa9908",
+  "head_commit_role": "browser handoff fix plus test harness fix; emulator runner switch follows",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
@@ -46,7 +46,7 @@
     "release_workflow": "CI run 49454396700 success; v0.1.0-test.10 publisher run 49453338357 attempt 2 success",
     "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified",
     "android_status_telemetry": "Five-minute trusted-session battery/network refresh is included in the successful latest Android build",
-    "android_emulator": "TCG opt-in fix pushed in d1808b2; emulator run 50285192515 is in progress through Android APK build. Source review found desktop DeviceManager did not promote a peer from unpaired to connected after successful mutual SAS; this is fixed and covered by a real TLS regression test.",
+    "android_emulator": "The Linux TCG path was repeatedly stuck at the emulator action after APK download and daemon startup. GitHub's macos-15-intel runner is available with native Intel virtualization; CI emulator job moved there and no longer forces -accel off/TCG. Fresh run pending.",
     "distrobox_integration": "PASS in runtime-integration run 49966117790: Podman + Distrobox 1.8.2.6, real Arch container, makepkg build, pacman install, package verification and artifact upload. Produced continuity-0.1.0.test10.r3-1-x86_64.pkg.tar.zst (artifact 17076338073).",
     "latest_ci": "run 50285192515: Python, Linux, Arch makepkg and AppImage jobs passed; Android JVM tests passed and debug APK assembly is running. The emulator pairing job is gated behind the APK artifact.",
     "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green.",
@@ -54,7 +54,7 @@
     "android_emulator_failure_root_cause": "Confirmed by full action logs: Linux runner has no readable/writable /dev/kvm; android-emulator-runner auto-selects disable-linux-hw-accel=true; emulator exits immediately unless ANDROID_I_WANT_MY_TCG=yes is set. This is infrastructure configuration, not an app failure.",
     "pairing_state_transition": "Regression test added: real TLS client/server handshake with DeviceManager registration; new untrusted peer begins unpaired and must transition to connected only after both SAS approvals. CI pending.",
     "notes_reminders": "Pure JVM selection tests added for ordering/eligibility/100 cap. Added notification-marker reconciliation so delivered notices persist across unrelated edits but are cancelled when a note is completed, deleted, removed or rescheduled. CI pending; actual AlarmManager delivery and reboot behavior still require device validation.",
-    "browser_native_host": "Native-host Python black-box suite passed in CI run 50288070690: framing, URL validation, explicit accepted:true requirement, phone refusal, and no-connected-device.",
+    "browser_native_host": "Black-box Python native-host suite passes on 2d5f609: valid/invalid URLs, explicit phone acceptance, decline, no connected phone, malformed port and no generic ok:true fallback. JS service-worker test harness's VM cross-realm assert fixed in d02c698; new CI run pending.",
     "browser_extension": "The service-worker callback suite ran and exposed only a cross-realm deepStrictEqual assertion in the test harness. Changed it to compare response fields; rerun pending."
   },
   "feature_status": {
@@ -96,7 +96,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "Browser native host success reporting and asynchronous popup response were fixed in 2d5f609. Native-host test passed; JS callback test had a harness-only cross-realm object assertion failure, corrected in next commit. Full CI rerun pending. Android emulator continues separately.",
+  "notes": "Real Podman+Distrobox Arch makepkg/pacman install passed at run 50286920617. Browser native-host fix pushed in 2d5f609; native-host test passed, JS assertion harness fix pushed in d02c698. Android emulator moved to macos-15-intel to use native virtualization; Linux TCG jobs were too slow and have not reached app launch.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",

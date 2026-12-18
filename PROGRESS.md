@@ -1,3 +1,9 @@
+## 2026-12-18 — move Android 15 emulator to native Intel virtualization
+
+- Linux TCG runs consistently reached the emulator action but did not report boot or app-install progress in the available job snapshots. The hosted runner has no `/dev/kvm`, so this is an expensive software-only path.
+- GitHub's current hosted-runner reference lists `macos-15-intel` as a standard Intel x86_64 runner for public repositories. `ReactiveCircus/android-emulator-runner@v2` only auto-disables hardware acceleration on Linux; on macOS it uses native acceleration.
+- Moved the dependent Android 15 emulator job from `ubuntu-24.04` to `macos-15-intel`, removed the TCG override, and added a host capability diagnostic step. It still consumes the exact APK artifact from the same CI run.
+- The next run is the authoritative native-acceleration attempt. No emulator pairing success is claimed yet.
 ## 2026-12-18 — fix browser extension test harness assertion
 
 - CI run `50288070690` executed the native-host black-box tests successfully. The JavaScript callback test then failed at `deepStrictEqual` because its response object is created inside a VM realm and therefore has a different prototype from the outer Node test realm, despite identical fields.
