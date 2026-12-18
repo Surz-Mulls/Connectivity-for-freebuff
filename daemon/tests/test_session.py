@@ -312,3 +312,97 @@ async def test_device_manager_promotes_new_pair_to_connected_after_sas(tmp_path)
         await server.wait_closed()
         if server_tasks:
             await asyncio.gather(*server_tasks, return_exceptions=True)
+
+
+
+async def test_device_manager_promotes_outbound_pair_after_sas(tmp_path):
+    """Desktop-initiated pairing must promote the device after its client SAS round-trip."""
+    desktop_id = Identity.load_or_create(tmp_path / "remote-desktop", "desktop")
+    phone_id = Identity.load_or_create(tmp_path / "local-phone", "phone")
+    desktop_trust = TrustStore.load(tmp_path / "remote-desktop-trust.json")
+    phone_trust = TrustStore.load(tmp_path / "local-phone-trust.json")
+    desktop_settings = Settings.load(tmp_path / "remote-desktop-settings.json")
+    phone_settings = Settings.load(tmp_path / "local-phone-settings.json")
+    events: list[tuple[str, dict]] = []
+
+    manager = object.__new__(DeviceManager)
+    manager.identity = phone_id
+    manager.trust = phone_trust
+    manager.settings = phone_settings
+    manager.devices = {}
+    manager.sessions = {}
+    manager.reconnects = {}
+    manager.metrics = {"connections_total": 0, "messages_in": 0, "messages_out": 0,
+                       "bytes_in": 0, "bytes_out": 0}
+    manager.recent_failures = deque(maxlen=20)
+    manager.last_error = ""
+    manager._pairing_requests = {}
+    manager._pending_transfers = {}
+    manager._pending_syncs = {}
+    manager._background = set()
+    manager.capabilities = ["files.send", "files.receive", "clipboard.write"]
+    manager.emit = lambda event, data=None: events.append((event, data or {}))
+    # Keep the test focused on trust promotion, not the scheduled reconnect after teardown.
+    manager.schedule_reconnect = lambda fingerprint, reason: None
+
+    remote_sessions: list[Session] = []
+    remote_tasks: list[asyncio.Task] = []
+
+    async def handle(reader, writer):
+        session = Session(
+            identity=desktop_id,
+            trust=desktop_trust,
+            settings=desktop_settings,
+            pair_approver=lambda peer: asyncio.sleep(0, True),
+            capabilities=["files.send", "files.receive", "clipboard.write"],
+        )
+        remote_sessions.append(session)
+        remote_tasks.append(asyncio.current_task())
+        await session.run(reader, writer)
+
+    server = await asyncio.start_server(
+        handle, host="127.0.0.1", port=0, ssl=server_context(desktop_id)
+    )
+    port = server.sockets[0].getsockname()[1]
+    fingerprint = desktop_id.fingerprint
+
+    try:
+        result = await manager.connect("127.0.0.1", port,
+                                       expected_fingerprint=fingerprint)
+        assert result["fingerprint"] == fingerprint
+        assert result["trusted"] is False
+        assert manager.devices[fingerprint].state == "unpaired"
+
+        for _ in range(500):
+            if fingerprint in manager._pairing_requests:
+                break
+            await asyncio.sleep(0.01)
+        assert fingerprint in manager._pairing_requests
+        assert manager.resolve_pairing(fingerprint, True)
+
+        for _ in range(500):
+            device = manager.devices.get(fingerprint)
+            session = manager.sessions.get(fingerprint)
+            if session and session.trusted and device and device.state == "connected":
+                break
+            await asyncio.sleep(0.01)
+
+        session = manager.sessions[fingerprint]
+        assert session.trusted
+        assert phone_trust.is_trusted(fingerprint)
+        assert desktop_trust.is_trusted(phone_id.fingerprint)
+        assert manager.devices[fingerprint].state == "connected"
+        assert manager.reconnects[fingerprint].host == "127.0.0.1"
+        assert manager.reconnects[fingerprint].port == port
+        assert any(event == "device.pairing_required" for event, _ in events)
+        assert any(event == "device.connected" for event, _ in events)
+    finally:
+        live = manager.sessions.get(fingerprint)
+        if live:
+            await live.close()
+        server.close()
+        await server.wait_closed()
+        if remote_tasks:
+            await asyncio.gather(*remote_tasks, return_exceptions=True)
+        if manager._background:
+            await asyncio.gather(*list(manager._background), return_exceptions=True)

@@ -6,8 +6,8 @@
   "module": "ChatGPT branch audit, feature-status reconciliation, Android emulator and Distrobox integration",
   "state": "in-progress",
   "branch": "ChatGPT",
-  "head_commit": "4b94e705d63c58223d51496e43de8fd58978b52c",
-  "head_commit_role": "reminder deletion-race guard; nullable note compile fix follows",
+  "head_commit": "cf7334b67b968a112041c3ab22e5fad6f47d6440",
+  "head_commit_role": "reminder guard with Kotlin nullability fix; outbound pairing-state promotion fix follows",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
@@ -52,7 +52,7 @@
     "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green.",
     "latest_ci_attempt": "run 49966117775: Python, Arch makepkg, Linux and AppImage compatibility jobs passed; Android JVM job was still in progress at last check",
     "android_emulator_failure_root_cause": "Confirmed by full action logs: Linux runner has no readable/writable /dev/kvm; android-emulator-runner auto-selects disable-linux-hw-accel=true; emulator exits immediately unless ANDROID_I_WANT_MY_TCG=yes is set. This is infrastructure configuration, not an app failure.",
-    "pairing_state_transition": "Added DeviceManager real-TLS regression for unpaired->connected after SAS; server now writes final pair confirmation before persisting trust and toggling peer.trusted, so dropped final confirmation cannot trigger premature promotion. Fresh CI pending.",
+    "pairing_state_transition": "Inbound real TLS regression already exists; added outbound real TLS DeviceManager.connect regression. Outbound supervisor now watches SAS completion, promotes live peer to connected and records a pinned reconnect endpoint only after trust is established. CI pending.",
     "notes_reminders": "Latest CI run 50289311798 exposed a Kotlin compile error because the new testable eligibility helper accepts nullable JSONObject but postReminder dereferenced the nullable local afterwards. Fixed the lookup to return on missing note before helper check; rerun pending.",
     "browser_native_host": "Black-box Python native-host suite passes on 2d5f609: valid/invalid URLs, explicit phone acceptance, decline, no connected phone, malformed port and no generic ok:true fallback. JS service-worker test harness's VM cross-realm assert fixed in d02c698; new CI run pending.",
     "browser_extension": "CI run 50288252237 found a test-harness expectation issue: invalid URL is rejected synchronously before invoking native messaging, but helper expected deferred response. Test now explicitly allows immediate response for invalid URL while preserving deferred-response assertions for actual native host calls. Rerun pending."
@@ -96,7 +96,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "Distrobox build run 50289311792 passed. CI run 50289311798: Python 279, Linux, Arch makepkg passed; Android JVM failed compilation at NoteReminderScheduler.kt:169 because a nullable note variable was dereferenced after passing through a helper. The lookup is now explicitly non-null before notification formatting; fresh CI pending. Android emulator job was skipped because Android unit job failed.",
+  "notes": "Run 50289311798 exposed and recorded an Android nullable-note compile error (now fixed in cf7334). Further code review found outbound DeviceManager.connect path registered unpaired before SAS and existing supervisor never promoted it after trust; a corresponding real TLS outbound regression and supervisor fix are added. Fresh CI run pending. Latest successful full CI before that compile regression: run 50289096083 (all five standard jobs passed; emulator job running on macOS Intel).",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",

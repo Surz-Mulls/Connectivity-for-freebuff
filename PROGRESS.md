@@ -1,3 +1,9 @@
+## 2026-12-18 — promote outbound sessions after SAS approval
+
+- Found that inbound `_run_session` now promotes after trust, but outbound `DeviceManager.connect()` registered a peer as unpaired after hello and launched `_supervise()`. The supervisor previously just awaited the session task; it never promoted after the client-side SAS approval completed. A desktop-initiated `continuityctl pair connect` could therefore remain displayed as unpaired even though both devices had stored trust.
+- Extended `_supervise(session, task, host, port)` to watch the in-flight SAS result, promote a still-live outbound session to connected only after `session.trusted`, and record the endpoint only after the pinned TLS handshake completed. Failed/declined/closed sessions are not promoted.
+- Added a real loopback TLS test for the outbound path: it verifies the manager initially exposes unpaired state, then after `resolve_pairing` both trust stores contain the peer, the UI event changes to connected and a verified reconnect endpoint is recorded.
+- Together with the existing inbound TLS regression, both directions of pairing now have direct lifecycle coverage.
 ## 2026-12-18 — fix nullable note guard in reminder notification path
 
 - Android JVM compile in run `50289311798` found `NoteReminderScheduler.kt:169` dereferenced a nullable `JSONObject?` after the new eligibility helper.

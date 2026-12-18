@@ -426,7 +426,7 @@ class DeviceManager:
             self._record_reconnect_target(session.peer.fingerprint, host, port)
         # Keep the connection alive in the background. The task handle is retained: asyncio only
         # keeps weak references, so a fire-and-forget supervisor can otherwise disappear.
-        supervisor = asyncio.create_task(self._supervise(session, task))
+        supervisor = asyncio.create_task(self._supervise(session, task, host, port))
         # Some tests build a manager with ``__new__``; keep the attribute optional there.
         if not hasattr(self, "_background"):
             self._background = set()
@@ -435,8 +435,22 @@ class DeviceManager:
         return {"fingerprint": session.peer.fingerprint, "trusted": session.trusted,
                 "device": session.peer.describe()}
 
-    async def _supervise(self, session: Session, task: asyncio.Task) -> None:
+    async def _supervise(
+        self, session: Session, task: asyncio.Task, host: str, port: int
+    ) -> None:
         try:
+            # An outbound TLS hello reveals the peer before the SAS approval round-trip has
+            # finished. Keep the initial unpaired device visible to the UI, then promote the
+            # live session only after the client-side Session has received the final confirmation.
+            while not session.trusted and not session.closed and not task.done():
+                await asyncio.sleep(0.01)
+            fingerprint = session.peer.fingerprint if session.peer else None
+            if session.trusted and fingerprint:
+                device = self.devices.get(fingerprint)
+                if not session.closed and not task.done() and device and device.state != "connected":
+                    self._register(session, f"{host}:{port}", connected=True)
+                # Remember only an endpoint authenticated by the pinned TLS handshake.
+                self._record_reconnect_target(fingerprint, host, port)
             await task
         finally:
             was_trusted = session.trusted
