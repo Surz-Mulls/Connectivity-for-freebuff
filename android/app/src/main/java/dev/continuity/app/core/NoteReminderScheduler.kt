@@ -16,6 +16,38 @@ import dev.continuity.app.MainActivity
 import org.json.JSONObject
 import java.time.Instant
 
+internal data class ScheduledNoteReminder(
+    val triggerAtMillis: Long,
+    val noteId: String,
+    val dueAt: String,
+)
+
+/**
+ * Pure scheduler selection: only future, valid, active notes are considered. Keeping this
+ * separate from AlarmManager lets JVM tests cover sorting, stale tasks and the hard cap.
+ */
+internal fun selectUpcomingNoteReminders(
+    records: List<JSONObject>,
+    nowMillis: Long,
+    limit: Int = 100,
+): List<ScheduledNoteReminder> {
+    require(limit >= 0) { "reminder limit must not be negative" }
+    return records.mapNotNull { record ->
+        val id = record.optString("id", "")
+        if (id.isBlank() || record.optBoolean("deleted") || record.optBoolean("done")) {
+            return@mapNotNull null
+        }
+        val dueAt = record.optString("due_at", "")
+            .takeIf { it.isNotBlank() && it != "null" }
+            ?: return@mapNotNull null
+        val triggerAt = runCatching { Instant.parse(dueAt).toEpochMilli() }.getOrNull()
+            ?: return@mapNotNull null
+        // Do not generate a notification storm for old overdue tasks after a restore/reboot.
+        if (triggerAt <= nowMillis) return@mapNotNull null
+        ScheduledNoteReminder(triggerAt, id, dueAt)
+    }.sortedBy { it.triggerAtMillis }.take(limit)
+}
+
 /**
  * Local, inexact reminders for user-authored notes. No exact-alarm permission, cloud service or
  * wake lock is used. Alarms are rebuilt after boot from the persisted note due_at values.
@@ -34,26 +66,17 @@ object NoteReminderScheduler {
         val oldIds = prefs.getStringSet(KEY_IDS, emptySet()).orEmpty().toSet()
         oldIds.forEach { id -> pendingIntent(app, id, null)?.let(alarm::cancel) }
 
-        val now = System.currentTimeMillis()
-        val upcoming = records.mapNotNull { record ->
-            val id = record.optString("id", "")
-            if (id.isBlank() || record.optBoolean("deleted") || record.optBoolean("done")) {
-                return@mapNotNull null
-            }
-            val dueAt = record.optString("due_at", "").takeIf { it.isNotBlank() && it != "null" }
-                ?: return@mapNotNull null
-            val triggerAt = runCatching { Instant.parse(dueAt).toEpochMilli() }.getOrNull()
-                ?: return@mapNotNull null
-            // Do not generate a notification storm for old overdue tasks after a restore/reboot.
-            if (triggerAt <= now) return@mapNotNull null
-            Triple(triggerAt, id, dueAt)
-        }.sortedBy { it.first }.take(MAX_SCHEDULED_REMINDERS)
+        val upcoming = selectUpcomingNoteReminders(
+            records, System.currentTimeMillis(), MAX_SCHEDULED_REMINDERS
+        )
 
         val nextIds = mutableSetOf<String>()
-        for ((triggerAt, id, dueAt) in upcoming) {
-            val operation = pendingIntent(app, id, dueAt) ?: continue
-            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
-            nextIds += id
+        for (reminder in upcoming) {
+            val operation = pendingIntent(app, reminder.noteId, reminder.dueAt) ?: continue
+            alarm.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP, reminder.triggerAtMillis, operation
+            )
+            nextIds += reminder.noteId
         }
         prefs.edit().putStringSet(KEY_IDS, nextIds).apply()
     }

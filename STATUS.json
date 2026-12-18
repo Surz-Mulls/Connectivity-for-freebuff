@@ -6,8 +6,8 @@
   "module": "ChatGPT branch audit, feature-status reconciliation, Android emulator and Distrobox integration",
   "state": "in-progress",
   "branch": "ChatGPT",
-  "head_commit": "8f8655ec408d64373e12bb533781255fdc075d7e",
-  "head_commit_role": "source revision before moving emulator validation into the main CI workflow",
+  "head_commit": "a7567ebf70aa5f01ba20ca61fc1f3a5b204915f6",
+  "head_commit_role": "audit parent commit before extracted reminder scheduling selection and JVM tests",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
@@ -52,7 +52,8 @@
     "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green.",
     "latest_ci_attempt": "run 49966117775: Python, Arch makepkg, Linux and AppImage compatibility jobs passed; Android JVM job was still in progress at last check",
     "android_emulator_failure_root_cause": "Confirmed by full action logs: Linux runner has no readable/writable /dev/kvm; android-emulator-runner auto-selects disable-linux-hw-accel=true; emulator exits immediately unless ANDROID_I_WANT_MY_TCG=yes is set. This is infrastructure configuration, not an app failure.",
-    "pairing_state_transition": "Regression test added: real TLS client/server handshake with DeviceManager registration; new untrusted peer begins unpaired and must transition to connected only after both SAS approvals. CI pending."
+    "pairing_state_transition": "Regression test added: real TLS client/server handshake with DeviceManager registration; new untrusted peer begins unpaired and must transition to connected only after both SAS approvals. CI pending.",
+    "notes_reminders": "Added pure JVM tests for reminder eligibility, due-time sorting, overdue/equal-now exclusion, malformed/missing dates, done/deleted notes and 100-item cap. Actual AlarmManager delivery/reboot notification behaviour still needs Android instrumentation/physical device validation."
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -93,7 +94,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "Distrobox + Podman Arch build/install passed again in run 50285192521, producing continuity-0.1.0.test10.r10-1. Android Emulator TCG fallback enabled in d1808b2; the in-flight CI run will test emulator startup. A second app-level state-transition defect was found and fixed in the next commit: DeviceManager must promote the live device after SAS approval. Regression test is added; rerun pending.",
+  "notes": "Distrobox/Podman package/install passes on run 50285945373 and generated continuity-0.1.0.test10.r11-1. Latest CI run 50285945367: Python 279 passed, Linux, Arch makepkg, AppImage all passed; Android unit tests and APK build passed; Android emulator pairing queued/in progress. Added a pure reminder selector and regression tests; runtime/device notification delivery remains unverified.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",

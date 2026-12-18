@@ -1,3 +1,8 @@
+## 2026-12-18 — reminder scheduling logic extracted and tested
+
+- Split `NoteReminderScheduler.refresh` into a pure `selectUpcomingNoteReminders` function plus the AlarmManager side effect. It filters blank IDs, malformed/missing due dates, completed/deleted notes and overdue/equal-now tasks, sorts valid future reminders by due time and enforces the 100-reminder cap.
+- Added `NoteReminderSchedulerTest` covering valid selection/order, overdue and equal-now exclusions, done/deleted/invalid/missing-date rejection, the 100-item cap and negative-limit validation.
+- This adds meaningful JVM coverage for scheduling decisions without falsely claiming that Android's real AlarmManager, notification permission behaviour or reboot delivery is emulator/device tested.
 ## 2026-12-18 — fix pairing state promotion after SAS approval
 
 - Source review found `DeviceManager._run_session` registered a newly connecting untrusted phone as `unpaired` after its hello frame, then awaited the session task for the rest of the connection lifetime. `Session` later changed `peer.trusted` to true after both SAS confirmations, but the `Device` snapshot was never promoted to `connected`.
