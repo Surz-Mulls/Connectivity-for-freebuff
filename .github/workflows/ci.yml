@@ -294,6 +294,10 @@ jobs:
           cat "$RUNNER_TEMP/continuityd.log"
           exit 1
       - uses: reactivecircus/android-emulator-runner@v2
+        # The hosted Ubuntu runner has no /dev/kvm. The action therefore adds
+        # -accel off; Android Emulator 37 requires explicit TCG opt-in for this path.
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis

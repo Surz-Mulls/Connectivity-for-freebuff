@@ -1,6 +1,6 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "project": "Connectivity for FreeBuff",
   "stage": "full-branch-audit-and-runtime-validation",
   "module": "ChatGPT branch audit, feature-status reconciliation, Android emulator and Distrobox integration",
@@ -46,11 +46,12 @@
     "release_workflow": "CI run 49454396700 success; v0.1.0-test.10 publisher run 49453338357 attempt 2 success",
     "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified",
     "android_status_telemetry": "Five-minute trusted-session battery/network refresh is included in the successful latest Android build",
-    "android_emulator": "Earlier runtime runs completed APK assembly but the duplicate-build emulator job stayed active too long. The emulator test has now been moved into ci.yml with needs: android and downloads the exact android-debug-apk artifact from the same workflow run; emulator run pending.",
+    "android_emulator": "Run 49967506792 failed before ADB became available: Android Emulator 37.3.10 refused -accel off with 'Software CPU emulation (-accel off) is not supported' because /dev/kvm is unavailable and TCG was not explicitly enabled. CI now sets ANDROID_I_WANT_MY_TCG=yes on the emulator action; rerun pending.",
     "distrobox_integration": "PASS in runtime-integration run 49966117790: Podman + Distrobox 1.8.2.6, real Arch container, makepkg build, pacman install, package verification and artifact upload. Produced continuity-0.1.0.test10.r3-1-x86_64.pkg.tar.zst (artifact 17076338073).",
     "latest_ci": "run 49965507582 passed all five original CI jobs; run 49967145448 was in progress with Python and Arch makepkg passed, Android and Linux jobs running",
     "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green.",
-    "latest_ci_attempt": "run 49966117775: Python, Arch makepkg, Linux and AppImage compatibility jobs passed; Android JVM job was still in progress at last check"
+    "latest_ci_attempt": "run 49966117775: Python, Arch makepkg, Linux and AppImage compatibility jobs passed; Android JVM job was still in progress at last check",
+    "android_emulator_failure_root_cause": "Confirmed by full action logs: Linux runner has no readable/writable /dev/kvm; android-emulator-runner auto-selects disable-linux-hw-accel=true; emulator exits immediately unless ANDROID_I_WANT_MY_TCG=yes is set. This is infrastructure configuration, not an app failure."
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -91,7 +92,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "v0.1.0-test.10 remains the latest published pre-release with 9 assets. No new release was created. Feature completion gate remains false. Real Podman + Distrobox Arch build/install passes and creates current-branch candidate packages. Android emulator pairing now reuses the APK artifact from the same CI run instead of rebuilding it in a separate workflow; the next CI run will validate pairing and ping.",
+  "notes": "Distrobox + Podman Arch package build/install passes in runtime-integration run 49967506818. Latest full CI run 49967506792 passed all five original jobs (Android JVM, Python 278, Linux, Arch makepkg, AppImage compatibility), then its new emulator job failed before boot due to missing KVM/TCG opt-in. The workflow now explicitly enables Android Emulator's documented software-acceleration fallback; rerun required.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",

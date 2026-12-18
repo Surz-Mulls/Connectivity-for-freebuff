@@ -1,3 +1,9 @@
+## 2026-12-18 — Android emulator TCG startup failure identified
+
+- Inspected the entire failed Android emulator job log from run `49967506792`. The hosted Ubuntu runner has no accessible `/dev/kvm`, so `ReactiveCircus/android-emulator-runner@v2` auto-selects `disable-linux-hw-accel=true` and launches the emulator using `-accel off`.
+- Android Emulator 37.3.10 exited immediately with: `Software CPU emulation (-accel off) is not supported. A hardware CPU accelerator is required (or set ANDROID_I_WANT_MY_TCG=yes to force TCG software emulation).` ADB's repeated `emulator-5554 not found` and port 5554 connection refusal are downstream symptoms; the app never launched.
+- Added step-scoped `ANDROID_I_WANT_MY_TCG=yes` to the emulator action in `.github/workflows/ci.yml`, retaining Android 15 / API 35 and the 900-second boot timeout. The next run will reveal whether TCG can boot within the allotted time and proceed to app install/pairing.
+- The initial emulator job did not test app behaviour and is recorded as infrastructure-blocked, not an application pairing failure. No pairing success is claimed.
 ## 2026-12-17 — emulator job now consumes the same-run APK
 
 - The separate runtime workflow was redundantly rebuilding the Android APK before starting the emulator. That duplicated Gradle work and made the emulator gate slower and harder to diagnose.
