@@ -1,3 +1,9 @@
+## 2026-12-18 — fix pairing state promotion after SAS approval
+
+- Source review found `DeviceManager._run_session` registered a newly connecting untrusted phone as `unpaired` after its hello frame, then awaited the session task for the rest of the connection lifetime. `Session` later changed `peer.trusted` to true after both SAS confirmations, but the `Device` snapshot was never promoted to `connected`.
+- Fixed `_run_session` to keep monitoring the in-progress handshake after the initial registration and re-register the same live session as connected only once `session.trusted` becomes true. Denied, timed-out or failed pairing sessions are not promoted.
+- Added an integration regression test in `daemon/tests/test_session.py` using a real local TLS client/server session and the actual `DeviceManager._approve_pairing`, `resolve_pairing`, `_run_session`, `_register` and `_unregister` paths. It asserts the state sequence `unpaired` -> `connected`, both trust stores, and the `device.connected` event.
+- This issue would make a correctly paired device appear unpaired in the desktop model and would have caused the emulator pairing test's final state assertion to fail. It is now directly covered instead of weakening the smoke test.
 ## 2026-12-18 — Android emulator TCG startup failure identified
 
 - Inspected the entire failed Android emulator job log from run `49967506792`. The hosted Ubuntu runner has no accessible `/dev/kvm`, so `ReactiveCircus/android-emulator-runner@v2` auto-selects `disable-linux-hw-accel=true` and launches the emulator using `-accel off`.

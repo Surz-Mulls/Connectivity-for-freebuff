@@ -46,12 +46,13 @@
     "release_workflow": "CI run 49454396700 success; v0.1.0-test.10 publisher run 49453338357 attempt 2 success",
     "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified",
     "android_status_telemetry": "Five-minute trusted-session battery/network refresh is included in the successful latest Android build",
-    "android_emulator": "Run 49967506792 failed before ADB became available: Android Emulator 37.3.10 refused -accel off with 'Software CPU emulation (-accel off) is not supported' because /dev/kvm is unavailable and TCG was not explicitly enabled. CI now sets ANDROID_I_WANT_MY_TCG=yes on the emulator action; rerun pending.",
+    "android_emulator": "TCG opt-in fix pushed in d1808b2; emulator run 50285192515 is in progress through Android APK build. Source review found desktop DeviceManager did not promote a peer from unpaired to connected after successful mutual SAS; this is fixed and covered by a real TLS regression test.",
     "distrobox_integration": "PASS in runtime-integration run 49966117790: Podman + Distrobox 1.8.2.6, real Arch container, makepkg build, pacman install, package verification and artifact upload. Produced continuity-0.1.0.test10.r3-1-x86_64.pkg.tar.zst (artifact 17076338073).",
-    "latest_ci": "run 49965507582 passed all five original CI jobs; run 49967145448 was in progress with Python and Arch makepkg passed, Android and Linux jobs running",
+    "latest_ci": "run 50285192515: Python, Linux, Arch makepkg and AppImage jobs passed; Android JVM tests passed and debug APK assembly is running. The emulator pairing job is gated behind the APK artifact.",
     "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green.",
     "latest_ci_attempt": "run 49966117775: Python, Arch makepkg, Linux and AppImage compatibility jobs passed; Android JVM job was still in progress at last check",
-    "android_emulator_failure_root_cause": "Confirmed by full action logs: Linux runner has no readable/writable /dev/kvm; android-emulator-runner auto-selects disable-linux-hw-accel=true; emulator exits immediately unless ANDROID_I_WANT_MY_TCG=yes is set. This is infrastructure configuration, not an app failure."
+    "android_emulator_failure_root_cause": "Confirmed by full action logs: Linux runner has no readable/writable /dev/kvm; android-emulator-runner auto-selects disable-linux-hw-accel=true; emulator exits immediately unless ANDROID_I_WANT_MY_TCG=yes is set. This is infrastructure configuration, not an app failure.",
+    "pairing_state_transition": "Regression test added: real TLS client/server handshake with DeviceManager registration; new untrusted peer begins unpaired and must transition to connected only after both SAS approvals. CI pending."
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -92,7 +93,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "Distrobox + Podman Arch package build/install passes in runtime-integration run 49967506818. Latest full CI run 49967506792 passed all five original jobs (Android JVM, Python 278, Linux, Arch makepkg, AppImage compatibility), then its new emulator job failed before boot due to missing KVM/TCG opt-in. The workflow now explicitly enables Android Emulator's documented software-acceleration fallback; rerun required.",
+  "notes": "Distrobox + Podman Arch build/install passed again in run 50285192521, producing continuity-0.1.0.test10.r10-1. Android Emulator TCG fallback enabled in d1808b2; the in-flight CI run will test emulator startup. A second app-level state-transition defect was found and fixed in the next commit: DeviceManager must promote the live device after SAS approval. Regression test is added; rerun pending.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",

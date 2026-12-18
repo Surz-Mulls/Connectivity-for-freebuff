@@ -8,11 +8,13 @@ pairing, capability checks and checksum-verified file transfer.
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from pathlib import Path
 
 import pytest
 
 from continuityd.config import Settings
+from continuityd.core import DeviceManager
 from continuityd.identity import Identity
 from continuityd.protocol import Msg, make
 from continuityd.session import Session, SessionError, connect, server_context
@@ -220,3 +222,93 @@ async def test_capability_is_enforced(tmp_path):
     with pytest.raises(SessionError) as exc:
         session.authorize(Msg.FILE_OFFER)  # needs files.send
     assert exc.value.code == "capability.denied"
+
+
+async def test_device_manager_promotes_new_pair_to_connected_after_sas(tmp_path):
+    """The desktop UI must not leave a successfully paired phone marked unpaired."""
+    server_id = Identity.load_or_create(tmp_path / "desktop", "desktop")
+    phone_id = Identity.load_or_create(tmp_path / "phone", "phone")
+    server_trust = TrustStore.load(tmp_path / "desktop-trust.json")
+    phone_trust = TrustStore.load(tmp_path / "phone-trust.json")
+    settings = Settings.load(tmp_path / "desktop-settings.json")
+    events: list[tuple[str, dict]] = []
+
+    # Exercise DeviceManager's real session-registration methods without constructing its
+    # unrelated desktop-only clipboard, D-Bus, discovery, audio and GUI integrations.
+    manager = object.__new__(DeviceManager)
+    manager.identity = server_id
+    manager.trust = server_trust
+    manager.settings = settings
+    manager.devices = {}
+    manager.sessions = {}
+    manager.reconnects = {}
+    manager.metrics = {"connections_total": 0, "messages_in": 0, "messages_out": 0,
+                       "bytes_in": 0, "bytes_out": 0}
+    manager.recent_failures = deque(maxlen=20)
+    manager.last_error = ""
+    manager._pairing_requests = {}
+    manager._pending_transfers = {}
+    manager._pending_syncs = {}
+    manager._background = set()
+    manager.emit = lambda event, data=None: events.append((event, data or {}))
+
+    server_sessions: list[Session] = []
+    server_tasks: list[asyncio.Task] = []
+
+    async def handle(reader, writer):
+        session = Session(
+            identity=server_id,
+            trust=server_trust,
+            settings=settings,
+            pair_approver=manager._approve_pairing,
+            capabilities=["files.send", "files.receive", "clipboard.write"],
+        )
+        server_sessions.append(session)
+        server_tasks.append(asyncio.current_task())
+        await manager._run_session(session, reader, writer)
+
+    server = await asyncio.start_server(
+        handle, host="127.0.0.1", port=0, ssl=server_context(server_id)
+    )
+    port = server.sockets[0].getsockname()[1]
+    reader, writer = await connect("127.0.0.1", port)
+    client = Session(
+        identity=phone_id,
+        trust=phone_trust,
+        settings=Settings.load(tmp_path / "phone-settings.json"),
+        initiator=True,
+        pair_approver=lambda peer: asyncio.sleep(0, True),
+        capabilities=["files.send", "files.receive", "clipboard.write"],
+    )
+    client_task = asyncio.create_task(client.run(reader, writer))
+    fingerprint = phone_id.fingerprint
+
+    try:
+        for _ in range(500):
+            if fingerprint in manager.devices and fingerprint in manager._pairing_requests:
+                break
+            await asyncio.sleep(0.01)
+        assert fingerprint in manager.devices, "desktop did not register the incoming session"
+        assert manager.devices[fingerprint].state == "unpaired"
+        assert fingerprint in manager._pairing_requests
+        assert manager.resolve_pairing(fingerprint, True)
+
+        for _ in range(500):
+            device = manager.devices.get(fingerprint)
+            if client.trusted and device and device.state == "connected":
+                break
+            await asyncio.sleep(0.01)
+
+        assert client.trusted
+        assert phone_trust.is_trusted(server_id.fingerprint)
+        assert server_trust.is_trusted(fingerprint)
+        assert manager.devices[fingerprint].state == "connected"
+        assert any(event == "device.pairing_required" for event, _ in events)
+        assert any(event == "device.connected" for event, _ in events)
+    finally:
+        await client.close()
+        await asyncio.gather(client_task, return_exceptions=True)
+        server.close()
+        await server.wait_closed()
+        if server_tasks:
+            await asyncio.gather(*server_tasks, return_exceptions=True)

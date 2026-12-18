@@ -347,7 +347,14 @@ class DeviceManager:
                     break
                 await asyncio.sleep(0.01)
             if session.peer:
+                # The TLS hello exposes peer identity before SAS approval finishes. Register the
+                # incoming connection as unpaired first, then promote it only after the peer's
+                # trust state changes (both SAS confirmations have completed).
                 self._register(session, address, connected=session.trusted)
+                while not session.trusted and not session.closed and not task.done():
+                    await asyncio.sleep(0.01)
+                if session.trusted:
+                    self._register(session, address, connected=True)
             await task
         finally:
             self._unregister(session)
