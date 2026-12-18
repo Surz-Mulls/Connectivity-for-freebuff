@@ -1,3 +1,7 @@
+## 2026-12-18 — fix browser extension test harness assertion
+
+- CI run `50288070690` executed the native-host black-box tests successfully. The JavaScript callback test then failed at `deepStrictEqual` because its response object is created inside a VM realm and therefore has a different prototype from the outer Node test realm, despite identical fields.
+- Replaced the cross-realm object equality check with explicit assertions on `ok` and the response key count. The production service-worker path is unchanged. Rerun required.
 ## 2026-12-18 — delivered reminder notification reconciliation
 
 - Found that note edits/completion/deletion cancelled the future AlarmManager request but could leave an already-delivered notification on screen.

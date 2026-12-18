@@ -57,7 +57,8 @@ function requestTab() {
 let replies = requestTab();
 assert.strictEqual(nativeCalls, 1);
 nativeCallback({ ok: true, accepted: true });
-assert.deepStrictEqual(replies[0], { ok: true });
+assert.strictEqual(replies[0].ok, true);
+assert.strictEqual(Object.keys(replies[0]).length, 1);
 
 replies = requestTab();
 nativeCallback({ ok: false, accepted: false, error: "phone declined" });
