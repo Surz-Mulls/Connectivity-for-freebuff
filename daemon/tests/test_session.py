@@ -406,3 +406,87 @@ async def test_device_manager_promotes_outbound_pair_after_sas(tmp_path):
             await asyncio.gather(*remote_tasks, return_exceptions=True)
         if manager._background:
             await asyncio.gather(*list(manager._background), return_exceptions=True)
+
+
+
+async def test_device_manager_does_not_promote_declined_outbound_pair(tmp_path):
+    """A declined desktop-initiated SAS exchange must never become trusted or connected."""
+    desktop_id = Identity.load_or_create(tmp_path / "declined-desktop", "desktop")
+    phone_id = Identity.load_or_create(tmp_path / "declined-phone", "phone")
+    desktop_trust = TrustStore.load(tmp_path / "declined-desktop-trust.json")
+    phone_trust = TrustStore.load(tmp_path / "declined-phone-trust.json")
+    desktop_settings = Settings.load(tmp_path / "declined-desktop-settings.json")
+    phone_settings = Settings.load(tmp_path / "declined-phone-settings.json")
+    events: list[tuple[str, dict]] = []
+
+    manager = object.__new__(DeviceManager)
+    manager.identity = phone_id
+    manager.trust = phone_trust
+    manager.settings = phone_settings
+    manager.devices = {}
+    manager.sessions = {}
+    manager.reconnects = {}
+    manager.metrics = {"connections_total": 0, "messages_in": 0, "messages_out": 0,
+                       "bytes_in": 0, "bytes_out": 0}
+    manager.recent_failures = deque(maxlen=20)
+    manager.last_error = ""
+    manager._pairing_requests = {}
+    manager._pending_transfers = {}
+    manager._pending_syncs = {}
+    manager._background = set()
+    manager.capabilities = ["files.send", "files.receive", "clipboard.write"]
+    manager.emit = lambda event, data=None: events.append((event, data or {}))
+    manager.schedule_reconnect = lambda fingerprint, reason: None
+
+    remote_tasks: list[asyncio.Task] = []
+
+    async def handle(reader, writer):
+        session = Session(
+            identity=desktop_id,
+            trust=desktop_trust,
+            settings=desktop_settings,
+            pair_approver=lambda peer: asyncio.sleep(0, True),
+            capabilities=["files.send", "files.receive", "clipboard.write"],
+        )
+        remote_tasks.append(asyncio.current_task())
+        await session.run(reader, writer)
+
+    server = await asyncio.start_server(
+        handle, host="127.0.0.1", port=0, ssl=server_context(desktop_id)
+    )
+    port = server.sockets[0].getsockname()[1]
+    fingerprint = desktop_id.fingerprint
+
+    try:
+        result = await manager.connect("127.0.0.1", port,
+                                       expected_fingerprint=fingerprint)
+        assert result["trusted"] is False
+        assert manager.devices[fingerprint].state == "unpaired"
+        for _ in range(500):
+            if fingerprint in manager._pairing_requests:
+                break
+            await asyncio.sleep(0.01)
+        assert fingerprint in manager._pairing_requests
+        assert manager.resolve_pairing(fingerprint, False)
+
+        for _ in range(500):
+            device = manager.devices.get(fingerprint)
+            if device and device.state == "disconnected":
+                break
+            await asyncio.sleep(0.01)
+
+        assert not phone_trust.is_trusted(fingerprint)
+        assert not desktop_trust.is_trusted(phone_id.fingerprint)
+        assert manager.devices[fingerprint].state == "disconnected"
+        assert fingerprint not in manager.reconnects
+        assert not any(event == "device.connected" for event, _ in events)
+    finally:
+        live = manager.sessions.get(fingerprint)
+        if live:
+            await live.close()
+        server.close()
+        await server.wait_closed()
+        if remote_tasks:
+            await asyncio.gather(*remote_tasks, return_exceptions=True)
+        if manager._background:
+            await asyncio.gather(*list(manager._background), return_exceptions=True)

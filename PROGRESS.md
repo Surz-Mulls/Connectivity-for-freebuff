@@ -1,3 +1,7 @@
+## 2026-12-18 — outbound pairing decline must never promote
+
+- Added a second outbound DeviceManager TLS integration test for a declined SAS prompt. It verifies the phone manager initially registers the desktop as unpaired, resolves the prompt as declined, then reaches disconnected without trusting either side, creating a reconnect target or emitting `device.connected`.
+- Together with accepted-outbound, accepted-inbound, and Session-level declined-pair tests, both connection directions now cover trust and rejection outcomes.
 ## 2026-12-18 — promote outbound sessions after SAS approval
 
 - Found that inbound `_run_session` now promotes after trust, but outbound `DeviceManager.connect()` registered a peer as unpaired after hello and launched `_supervise()`. The supervisor previously just awaited the session task; it never promoted after the client-side SAS approval completed. A desktop-initiated `continuityctl pair connect` could therefore remain displayed as unpaired even though both devices had stored trust.
