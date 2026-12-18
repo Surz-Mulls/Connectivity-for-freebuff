@@ -1,6 +1,5 @@
 // Sends the active tab to the phone via the native messaging host.
-// Only http(s) is accepted here *and* on the receiving phone; nothing else is ever launched.
-
+// Only http(s) is accepted here and by the native host/receiving phone.
 const HOST = "dev.continuity.handoff";
 
 function notify(title, message) {
@@ -12,20 +11,35 @@ function notify(title, message) {
   });
 }
 
-function sendUrl(url, title) {
-  if (!/^https?:\/\//i.test(url || "")) {
-    notify("Continuity", "Only http(s) pages can be sent.");
+function sendUrl(url, title, respond) {
+  const finish = typeof respond === "function" ? respond : () => {};
+  const rawUrl = typeof url === "string" ? url : "";
+  if (!/^https?:\/\//i.test(rawUrl)) {
+    const error = "Only http(s) pages can be sent.";
+    notify("Continuity", error);
+    finish({ ok: false, error });
     return;
   }
-  chrome.runtime.sendNativeMessage(HOST, { url, title: title || "" }, (reply) => {
+
+  chrome.runtime.sendNativeMessage(HOST, { url: rawUrl, title: title || "" }, (reply) => {
     if (chrome.runtime.lastError) {
-      notify("Continuity", "Daemon/host unavailable: " + chrome.runtime.lastError.message);
+      const error = "Daemon/host unavailable: " + chrome.runtime.lastError.message;
+      notify("Continuity", error);
+      finish({ ok: false, error });
       return;
     }
-    if (reply && reply.ok) {
-      notify("Continuity", "Sent to phone: " + url.slice(0, 80));
+
+    // The native host's accepted flag is authoritative. A well-formed response with
+    // accepted:false must never be surfaced as a successful handoff.
+    const ok = !!(reply && reply.ok === true && reply.accepted === true);
+    if (ok) {
+      notify("Continuity", "Sent to phone: " + rawUrl.slice(0, 80));
+      finish({ ok: true });
     } else {
-      notify("Continuity", "Not sent: " + ((reply && reply.error) || "unknown error"));
+      const error = (reply && reply.error) ||
+        (reply && reply.accepted === false ? "Phone did not accept the handoff." : "Invalid native-host response.");
+      notify("Continuity", "Not sent: " + error);
+      finish({ ok: false, error });
     }
   });
 }
@@ -55,9 +69,9 @@ chrome.runtime.onMessage.addListener((message, _sender, respond) => {
         respond({ ok: false, error: "no active tab" });
         return;
       }
-      sendUrl(tab.url, tab.title);
-      respond({ ok: true });
+      sendUrl(tab.url, tab.title, respond);
     });
+    // Keep the message channel open until the native-messaging callback has completed.
     return true;
   }
   return false;

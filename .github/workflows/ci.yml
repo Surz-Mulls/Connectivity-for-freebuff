@@ -116,6 +116,10 @@ jobs:
           test -f integrations/dolphin/continuity-send.desktop
       - name: Browser extension installer test (no browser)
         run: python3 scripts/tests/test_browser_extension_install.py
+      - name: Browser native-host protocol and URL validation tests
+        run: python3 scripts/tests/test_browser_native_host.py
+      - name: Browser extension asynchronous handoff callback tests
+        run: node scripts/tests/test_browser_extension.js
       - name: Gradle retry classifier fixture
         run: bash scripts/tests/test_gradle_retry.sh
       - name: Release tooling syntax
