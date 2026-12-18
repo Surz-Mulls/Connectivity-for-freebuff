@@ -1,3 +1,9 @@
+## 2026-12-18 — delivered reminder notification reconciliation
+
+- Found that note edits/completion/deletion cancelled the future AlarmManager request but could leave an already-delivered notification on screen.
+- Added a private preference marker containing note ID + normalized due_at for each delivered notification. On refresh, markers are preserved across unrelated edits and cancelled only when the note is completed, deleted, removed or its due date changes. Future alarms are still rebuilt from the current note records.
+- Added pure JVM tests covering unchanged-notification preservation, completion/deletion/removal/reschedule cleanup selection and malformed marker handling.
+- Notification display/dismissal on a real Android 15/HyperOS device remains a device-level check; the source and deterministic selection logic are covered separately.
 ## 2026-12-18 — reminder scheduling logic extracted and tested
 
 - Split `NoteReminderScheduler.refresh` into a pure `selectUpcomingNoteReminders` function plus the AlarmManager side effect. It filters blank IDs, malformed/missing due dates, completed/deleted notes and overdue/equal-now tasks, sorts valid future reminders by due time and enforces the 100-reminder cap.

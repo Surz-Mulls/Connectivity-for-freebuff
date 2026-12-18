@@ -48,6 +48,32 @@ internal fun selectUpcomingNoteReminders(
     }.sortedBy { it.triggerAtMillis }.take(limit)
 }
 
+internal fun reminderNotificationEntry(noteId: String, dueAt: String): String =
+    "$noteId\n$dueAt"
+
+/**
+ * A delivered reminder remains visible while its due date is unchanged and the task is active.
+ * Drop notification bookkeeping only when the note is completed, deleted, removed or rescheduled.
+ */
+internal fun staleReminderNotificationEntries(
+    notifiedEntries: Set<String>,
+    records: List<JSONObject>,
+): Set<String> {
+    val byId = records.associateBy { it.optString("id", "") }
+    return notifiedEntries.filterTo(mutableSetOf()) { entry ->
+        val separator = entry.indexOf('\n')
+        if (separator <= 0 || separator == entry.lastIndex) {
+            true
+        } else {
+            val id = entry.substring(0, separator)
+            val dueAt = entry.substring(separator + 1)
+            val note = byId[id]
+            note == null || note.optBoolean("deleted") || note.optBoolean("done") ||
+                note.optString("due_at", "") != dueAt
+        }
+    }
+}
+
 /**
  * Local, inexact reminders for user-authored notes. No exact-alarm permission, cloud service or
  * wake lock is used. Alarms are rebuilt after boot from the persisted note due_at values.
@@ -55,6 +81,7 @@ internal fun selectUpcomingNoteReminders(
 object NoteReminderScheduler {
     private const val PREFS = "continuity_note_reminders"
     private const val KEY_IDS = "scheduled_ids"
+    private const val KEY_NOTIFIED = "notified_due_at"
     private const val CHANNEL_ID = "note_reminders"
     private const val ACTION_REMIND = "dev.continuity.app.NOTE_REMINDER"
     private const val MAX_SCHEDULED_REMINDERS = 100
@@ -65,6 +92,19 @@ object NoteReminderScheduler {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val oldIds = prefs.getStringSet(KEY_IDS, emptySet()).orEmpty().toSet()
         oldIds.forEach { id -> pendingIntent(app, id, null)?.let(alarm::cancel) }
+
+        // A previously delivered notification should remain visible across unrelated note edits,
+        // but must disappear when its task is completed, deleted or rescheduled.
+        val notified = prefs.getStringSet(KEY_NOTIFIED, emptySet()).orEmpty().toSet()
+        val staleNotifications = staleReminderNotificationEntries(notified, records)
+        val notificationManager = app.getSystemService(
+            Context.NOTIFICATION_SERVICE
+        ) as? NotificationManager
+        staleNotifications.forEach { entry ->
+            val separator = entry.indexOf('\n')
+            if (separator > 0) notificationManager?.cancel(entry.substring(0, separator).hashCode())
+        }
+        prefs.edit().putStringSet(KEY_NOTIFIED, notified - staleNotifications).apply()
 
         val upcoming = selectUpcomingNoteReminders(
             records, System.currentTimeMillis(), MAX_SCHEDULED_REMINDERS
@@ -133,6 +173,14 @@ object NoteReminderScheduler {
             .build()
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(id.hashCode(), notification)
+
+        // Remember the exact due date so a later edit/completion/deletion can clear this notice
+        // without dismissing unrelated active reminder notifications.
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val notified = prefs.getStringSet(KEY_NOTIFIED, emptySet()).orEmpty()
+            .filterNot { it.startsWith("$id\n") }.toMutableSet()
+        notified += reminderNotificationEntry(id, dueAt)
+        prefs.edit().putStringSet(KEY_NOTIFIED, notified).apply()
     }
 }
 

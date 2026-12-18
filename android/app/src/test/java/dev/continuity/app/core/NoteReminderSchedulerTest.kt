@@ -72,4 +72,37 @@ class NoteReminderSchedulerTest {
         val failure = runCatching { selectUpcomingNoteReminders(emptyList(), now, -1) }
         assertTrue(failure.isFailure)
     }
+
+    @Test
+    fun preservesDeliveredReminderForUnchangedActiveNote() {
+        val dueAt = "2026-12-19T12:00:00Z"
+        val notified = setOf(reminderNotificationEntry("keep", dueAt))
+        val current = record("keep", dueAt)
+
+        assertTrue(staleReminderNotificationEntries(notified, listOf(current)).isEmpty())
+    }
+
+    @Test
+    fun clearsDeliveredReminderWhenTaskIsCompletedDeletedRemovedOrRescheduled() {
+        val dueAt = "2026-12-19T12:00:00Z"
+        val notified = setOf(
+            reminderNotificationEntry("done", dueAt),
+            reminderNotificationEntry("deleted", dueAt),
+            reminderNotificationEntry("changed", dueAt),
+            reminderNotificationEntry("removed", dueAt),
+        )
+        val current = listOf(
+            record("done", dueAt, done = true),
+            record("deleted", dueAt, deleted = true),
+            record("changed", "2026-12-20T12:00:00Z"),
+        )
+
+        assertEquals(notified, staleReminderNotificationEntries(notified, current))
+    }
+
+    @Test
+    fun ignoresMalformedNotificationMarkersSafely() {
+        val malformed = setOf("", "no-separator", "\nno-id", "id\n")
+        assertEquals(malformed, staleReminderNotificationEntries(malformed, emptyList()))
+    }
 }
