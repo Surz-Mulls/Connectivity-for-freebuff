@@ -35,10 +35,10 @@ def dump_ui() -> tuple[ET.Element, list[str]]:
                 captured = run(command, check=False, timeout=12)
             except (subprocess.TimeoutExpired, OSError) as exc:
                 captured = f"<diagnostic command failed: {exc}>"
-            diagnostics.append(f"--- {label} ---\\n{captured[-12000:]}")
+            diagnostics.append(f"--- {label} ---\n{captured[-12000:]}")
         raise RuntimeError(
-            f"uiautomator dump exited {result.returncode}: {result.stdout}\\n"
-            + "\\n".join(diagnostics)
+            f"uiautomator dump exited {result.returncode}: {result.stdout}\n"
+            + "\n".join(diagnostics)
         )
     root = ET.fromstring(run(["adb", "shell", "cat", "/sdcard/continuity-window.xml"], timeout=10))
     return root, [node.attrib.get("text", "") for node in root.iter("node")]

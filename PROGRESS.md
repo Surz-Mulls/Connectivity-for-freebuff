@@ -1,3 +1,9 @@
+## 2026-12-21 — remove stale macOS diagnostics from Linux emulator job
+
+- The KVM retry had retained a prior `sw_vers`/macOS CPU diagnostics step even after moving the job back to `ubuntu-24.04`. That would fail before KVM setup; removed it before accepting any run as valid.
+- Corrected newline escaping in the Python UIAutomator failure diagnostics so captured memory/activity/logcat output is readable in the traceback.
+- The current workflow's Linux host diagnostics are now `nproc`, CPU virtualization flag, KVM modules and a readable/writable `/dev/kvm` check. The emulator action is configured to require hardware acceleration and starts with no saved snapshot.
+
 ## 2026-12-21 — KVM-enabled Linux emulator retry
 
 - Re-examined the full Android emulator logs rather than treating the earlier timeout as an app defect.
