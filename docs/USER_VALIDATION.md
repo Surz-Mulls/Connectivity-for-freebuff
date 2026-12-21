@@ -1,8 +1,8 @@
 # User validation — what only you can run
 
-The automated gates cover Linux packaging, Python/Kotlin tests, the AppImage, the makepkg metadata
+The automated gates cover Linux packaging, Python/Kotlin tests, a KVM-accelerated Android emulator, the AppImage, the makepkg metadata
 and a `pacman -U` install in a container. The new Android emulator job exercises installation,
-launch and the pairing handshake against a local daemon, but it does **not** replace validation on
+launch and the pairing handshake against a local daemon, and enables hosted-runner KVM explicitly, but it does **not** replace validation on
 the Mi 12/HyperOS, a real Hyprland session, Quickshell, Dolphin or the user's Arch desktop. This
 page is the checklist for those target-hardware rows. Record each result and send back the files
 named at the end.

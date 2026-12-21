@@ -18,7 +18,28 @@ def run(command: list[str], *, check: bool = True, timeout: int = 20) -> str:
 
 
 def dump_ui() -> tuple[ET.Element, list[str]]:
-    run(["adb", "shell", "uiautomator", "dump", "/sdcard/continuity-window.xml"], timeout=30)
+    result = subprocess.run(
+        ["adb", "shell", "uiautomator", "dump", "/sdcard/continuity-window.xml"],
+        check=False, text=True, timeout=45,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )
+    if result.returncode != 0:
+        diagnostics = []
+        for label, command in (
+            ("device", ["adb", "devices", "-l"]),
+            ("memory", ["adb", "shell", "dumpsys", "meminfo"]),
+            ("activity", ["adb", "shell", "dumpsys", "activity", "activities"]),
+            ("recent logcat", ["adb", "logcat", "-d", "-t", "600"]),
+        ):
+            try:
+                captured = run(command, check=False, timeout=12)
+            except (subprocess.TimeoutExpired, OSError) as exc:
+                captured = f"<diagnostic command failed: {exc}>"
+            diagnostics.append(f"--- {label} ---\\n{captured[-12000:]}")
+        raise RuntimeError(
+            f"uiautomator dump exited {result.returncode}: {result.stdout}\\n"
+            + "\\n".join(diagnostics)
+        )
     root = ET.fromstring(run(["adb", "shell", "cat", "/sdcard/continuity-window.xml"], timeout=10))
     return root, [node.attrib.get("text", "") for node in root.iter("node")]
 

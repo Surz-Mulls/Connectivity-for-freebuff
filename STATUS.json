@@ -1,13 +1,13 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-18",
+  "updated": "2026-12-21",
   "project": "Connectivity for FreeBuff",
   "stage": "full-branch-audit-and-runtime-validation",
   "module": "ChatGPT branch audit, feature-status reconciliation, Android emulator and Distrobox integration",
   "state": "in-progress",
   "branch": "ChatGPT",
-  "head_commit": "28e9d1ed205027cd82b7074808d827c233b62b1b",
-  "head_commit_role": "outbound pairing promotion accepted-path regression; outbound decline negative-path test follows",
+  "head_commit": "825a9d3bbdabefafecdaf260fb4dd2dacbe7d862",
+  "head_commit_role": "current branch head before KVM-enabled Linux emulator retry",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
@@ -46,16 +46,17 @@
     "release_workflow": "CI run 49454396700 success; v0.1.0-test.10 publisher run 49453338357 attempt 2 success",
     "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified",
     "android_status_telemetry": "Five-minute trusted-session battery/network refresh is included in the successful latest Android build",
-    "android_emulator": "The Linux TCG path was repeatedly stuck at the emulator action after APK download and daemon startup. GitHub's macos-15-intel runner is available with native Intel virtualization; CI emulator job moved there and no longer forces -accel off/TCG. Fresh run pending.",
+    "android_emulator": "Android emulator E2E has not passed yet. Run 50291273938 installed the APK and booted on macos-15-intel but the first uiautomator dump was killed (exit 137). Latest workflow patch enables KVM on ubuntu-24.04, uses hardware acceleration, cold boot, and records meminfo/logcat if UIAutomator fails.",
     "distrobox_integration": "PASS in runtime-integration run 49966117790: Podman + Distrobox 1.8.2.6, real Arch container, makepkg build, pacman install, package verification and artifact upload. Produced continuity-0.1.0.test10.r3-1-x86_64.pkg.tar.zst (artifact 17076338073).",
     "latest_ci": "run 50285192515: Python, Linux, Arch makepkg and AppImage jobs passed; Android JVM tests passed and debug APK assembly is running. The emulator pairing job is gated behind the APK artifact.",
     "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green.",
     "latest_ci_attempt": "run 49966117775: Python, Arch makepkg, Linux and AppImage compatibility jobs passed; Android JVM job was still in progress at last check",
-    "android_emulator_failure_root_cause": "Confirmed by full action logs: Linux runner has no readable/writable /dev/kvm; android-emulator-runner auto-selects disable-linux-hw-accel=true; emulator exits immediately unless ANDROID_I_WANT_MY_TCG=yes is set. This is infrastructure configuration, not an app failure.",
+    "android_emulator_failure_root_cause": "Linux runner log confirmed /dev/kvm was not accessible, causing android-emulator-runner to append -accel off; Android Emulator 37 explicitly refuses TCG without ANDROID_I_WANT_MY_TCG=yes. macos-15-intel avoided TCG and reached sys.boot_completed, but uiautomator dump was killed with exit 137 on that runner. CI is now returning to ubuntu-24.04 with the documented KVM udev permissions and hardware acceleration forced on; emulator pairing remains unverified until rerun.",
     "pairing_state_transition": "Accepted inbound and outbound real TLS pairing now have regression tests; server trust is persisted only after final SAS confirm write. Added outbound decline test ensuring the device ends disconnected, both trust stores remain unchanged, no reconnect target is created, and no device.connected event is emitted. Fresh CI pending.",
     "notes_reminders": "Latest CI run 50289311798 exposed a Kotlin compile error because the new testable eligibility helper accepts nullable JSONObject but postReminder dereferenced the nullable local afterwards. Fixed the lookup to return on missing note before helper check; rerun pending.",
     "browser_native_host": "Black-box Python native-host suite passes on 2d5f609: valid/invalid URLs, explicit phone acceptance, decline, no connected phone, malformed port and no generic ok:true fallback. JS service-worker test harness's VM cross-realm assert fixed in d02c698; new CI run pending.",
-    "browser_extension": "CI run 50288252237 found a test-harness expectation issue: invalid URL is rejected synchronously before invoking native messaging, but helper expected deferred response. Test now explicitly allows immediate response for invalid URL while preserving deferred-response assertions for actual native host calls. Rerun pending."
+    "browser_extension": "CI run 50288252237 found a test-harness expectation issue: invalid URL is rejected synchronously before invoking native messaging, but helper expected deferred response. Test now explicitly allows immediate response for invalid URL while preserving deferred-response assertions for actual native host calls. Rerun pending.",
+    "emulator_ci_next": "Rerun triggered by KVM-enabled Linux workflow; must verify APK install, deep link, Android/desktop SAS equality, mutual approval, trusted connected state and desktop ping"
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -96,7 +97,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "Current head 28e9d1e passed Python 280, Android JVM tests and APK build, Linux/browser tests, Arch makepkg, AppImage checks; real Podman/Distrobox passed package version 0.1.0.test10.r21-1. Android 15 emulator on macos-15-intel is still running inside emulator action and has not reported pairing completion. An outbound decline regression is added next.",
+  "notes": "The real Podman/Distrobox Arch build remains green. CI on ChatGPT run 50291273938 passed Android JVM tests, Linux, Arch makepkg, Python and AppImage; only the emulator E2E failed before reading the pairing link. Failure evidence: the Linux software emulator exited because TCG was unsupported; the macOS fallback booted but its uiautomator process was killed (exit 137). New CI explicitly enables hosted-runner KVM before the emulator starts and captures diagnostic state for any UI hierarchy failure. Completion gate remains false.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",

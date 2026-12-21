@@ -260,9 +260,9 @@ jobs:
   android-emulator-pairing:
     name: Android 15 emulator install, launch and pairing
     needs: android
-    # Use Intel macOS hardware virtualization rather than software TCG. The hosted Ubuntu
-    # runner has no /dev/kvm and Android Emulator 37 boots too slowly or inconsistently without it.
-    runs-on: macos-15-intel
+    # GitHub-hosted Ubuntu runners support KVM. Grant the runner access before the
+    # emulator action auto-detects acceleration; without this, Emulator 37 exits under TCG.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -304,15 +304,31 @@ jobs:
           sw_vers
           uname -m
           sysctl -n machdep.cpu.brand_string || true
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+      - name: Show emulator host capabilities
+        run: |
+          nproc
+          grep -m1 -Eo '(vmx|svm)' /proc/cpuinfo || true
+          lsmod | grep -E '^kvm' || true
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 900
+          cores: 2
+          emulator-boot-timeout: 600
+          disable-linux-hw-accel: false
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
           script: |
             set -euo pipefail
             export HOME="$RUNNER_TEMP/continuity-home"

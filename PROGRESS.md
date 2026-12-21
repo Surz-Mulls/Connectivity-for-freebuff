@@ -1,3 +1,12 @@
+## 2026-12-21 — KVM-enabled Linux emulator retry
+
+- Re-examined the full Android emulator logs rather than treating the earlier timeout as an app defect.
+- Linux run `49967506792` logged `disable Linux hardware acceleration: true`, launched with `-accel off`, then Android Emulator 37 emitted: `Software CPU emulation (-accel off) is not supported. A hardware CPU accelerator is required`. The runner had not been given the GitHub-documented KVM udev permissions.
+- The intervening `macos-15-intel` retry (run `50291273938`) successfully installed the APK and reached `sys.boot_completed=1`, but `adb shell uiautomator dump` was killed with exit 137 before the first pairing button could be tapped. Pairing itself still did not start.
+- Switched the emulator job back to `ubuntu-24.04`, added the official KVM group/udev permissions, checks readable/writable `/dev/kvm`, forces hardware acceleration on, limits the AVD to two cores, and uses a clean cold boot without the missing-snapshot warning.
+- Improved the UI dump failure path to attach ADB device state, Android memory, activity state and recent logcat. This is to distinguish a remaining runner memory issue from an app accessibility/UI problem.
+- Pairing remains unverified until a fresh run passes SAS comparison, mutual approval, connected/trusted state and ping.
+
 ## 2026-12-18 — outbound pairing decline must never promote
 
 - Added a second outbound DeviceManager TLS integration test for a declined SAS prompt. It verifies the phone manager initially registers the desktop as unpaired, resolves the prompt as declined, then reaches disconnected without trusting either side, creating a reconnect target or emitting `device.connected`.
