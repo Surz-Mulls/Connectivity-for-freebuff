@@ -87,11 +87,25 @@ if not pending:
 request = pending[0]
 print("Desktop received an Android pairing request", flush=True)
 sas = request["sas"]
-root, visible = dump_ui()
 digits = sas["digits"]
 emoji = " ".join(sas["emoji"])
-if digits not in visible or emoji not in visible:
-    raise RuntimeError("Android SAS does not match the desktop SAS")
+visible: list[str] = []
+matched = False
+for attempt in range(8):
+    _, visible = dump_ui()
+    if digits in visible and emoji in visible:
+        matched = True
+        break
+    if attempt < 7:
+        # The confirmation card sits below the connection cards; scroll to it.
+        run(["adb", "shell", "input", "swipe", "500", "1400", "500", "500", "350"],
+            check=False)
+        time.sleep(1)
+if not matched:
+    raise RuntimeError(
+        f"Android SAS does not match the desktop SAS: expected digits {digits!r} "
+        f"and emoji {emoji!r}; visible texts: {visible!r}"
+    )
 print("Android and desktop SAS digits/emojis match", flush=True)
 tap_label("They match")
 

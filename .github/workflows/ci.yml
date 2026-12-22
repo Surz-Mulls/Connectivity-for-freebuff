@@ -324,22 +324,7 @@ jobs:
           disable-linux-hw-accel: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
-          script: |
-            # android-emulator-runner executes this under /bin/sh (dash on Ubuntu).
-            # dash rejects `set -o pipefail`, so keep POSIX options only.
-            set -eu
-            export HOME="$RUNNER_TEMP/continuity-home"
-            export XDG_CONFIG_HOME="$HOME/.config"
-            export XDG_DATA_HOME="$HOME/.local/share"
-            export XDG_STATE_HOME="$HOME/.local/state"
-            adb install -r dist/continuity-android-debug.apk
-            adb shell pm grant dev.continuity.app android.permission.POST_NOTIFICATIONS
-            adb logcat -c
-            python scripts/tests/android_emulator_pairing.py
-            if adb logcat -d -t 4000 | grep -E "FATAL EXCEPTION|Process: dev.continuity.app"; then
-              echo "Android app crashed during emulator pairing" >&2
-              exit 1
-            fi
+          script: bash scripts/tests/ci_android_emulator.sh
       - name: Upload daemon and emulator logs on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -348,3 +333,4 @@ jobs:
           path: |
             ${{ runner.temp }}/continuityd.log
             ${{ runner.temp }}/status.json
+            artifacts/android-emulator/
