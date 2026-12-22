@@ -325,7 +325,9 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
           script: |
-            set -euo pipefail
+            # android-emulator-runner executes this under /bin/sh (dash on Ubuntu).
+            # dash rejects `set -o pipefail`, so keep POSIX options only.
+            set -eu
             export HOME="$RUNNER_TEMP/continuity-home"
             export XDG_CONFIG_HOME="$HOME/.config"
             export XDG_DATA_HOME="$HOME/.local/share"
