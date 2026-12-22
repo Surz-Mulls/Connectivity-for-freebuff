@@ -310,7 +310,13 @@ def _git_commit() -> str:
 
 
 def export(report: DiagnosticsReport, out_dir: Path) -> dict:
-    out_dir.mkdir(parents=True, exist_ok=True)
+    # AppImage site-packages and Arch /usr/lib installs are read-only; fall back to XDG state.
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        from .config import state_dir
+        out_dir = state_dir() / "reports"
+        out_dir.mkdir(parents=True, exist_ok=True)
     stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     json_path = out_dir / f"diagnostics-{stamp}.json"
     md_path = out_dir / f"diagnostics-{stamp}.md"
