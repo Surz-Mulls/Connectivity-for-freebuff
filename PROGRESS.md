@@ -1,3 +1,11 @@
+## 2026-12-23 — release verifier: skip non-ELF AppImage helper scripts
+
+- The guarded test.11 release build reached final validation but rejected only `usr/bin/dunstctl`. The pinned Ubuntu 22.04 helper package supplied it as a non-ELF script; the AppImage security verifier intentionally accepts only exact wrapper scripts whose targets are bundled ELF executables.
+- Updated `scripts/stage-appimage-tools.sh` to inspect the resolved helper's ELF magic before installing it into the image. Non-ELF helper scripts are omitted and left to host capability detection; the core required helper list no longer requires `dunstctl`.
+- Added `scripts/tests/test_stage_appimage_tools.py` to guard the pre-install ELF check and required/optional classification. Added `dunstctl` to the exact wrapper regression cases for platforms where a genuine ELF client is available.
+- Kept the release verifier strict: it still rejects unknown, modified, non-executable, symlinked and non-ELF-target wrappers. A helper is not silently treated as bundled just because its name appears in the allowlist.
+- The release candidate was not published from the failed attempt. Rebuild and release verification are required after this patch.
+
 ## 2026-12-23 — ChatGPT QML/theme audit, release verifier hardening and full CI validation
 
 - Audited the packaged QML warnings that were previously hidden by a root-object-only smoke check. The canonical theme generator now emits the lowercase aliases still used by existing QML pages, while retaining canonical CamelCase properties. `Theme.qml` is byte-for-byte generated from `design/tokens.json`.
