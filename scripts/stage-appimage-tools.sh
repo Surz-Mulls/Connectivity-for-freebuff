@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/build/appimage-tools"
-REVISION="1"
+REVISION="2"
 
 if [ -f "$OUT/.complete" ] && grep -qx "$REVISION" "$OUT/.complete"; then
   echo "== reusing staged AppImage helper clients"
