@@ -101,6 +101,7 @@ jobs:
             scripts/tests/test_build_arch_distrobox.sh \
             scripts/package-linux.sh \
             scripts/build-appimage.sh \
+            scripts/stage-appimage-tools.sh \
             scripts/tests/test_appimage_elf_guard.sh \
             scripts/tests/test_appimage_tool_pin.sh \
             scripts/tests/test_appimage_autostart.sh \

@@ -56,12 +56,15 @@ Launch the Qt UI (needs a Qt 6 QML runtime — see `docs/install.md`):
 desktop/run-continuity.sh
 ```
 
-For Linux users, the release **AppImage** bundles the Continuity daemon, its Python runtime and
-Python dependencies, PySide6/Qt and the QML client. Run the AppImage directly; it starts the bundled
-daemon automatically, connects the UI, and stops only the daemon instance it started when the window
-closes. An already-running Continuity daemon is reused. No separate Continuity daemon, Python or Qt
-QML installation is required. The host still supplies the Linux kernel, a supported graphics/display
-session and normal Linux system interfaces (glibc 2.34 or newer for this build).
+For Linux users, the release **AppImage** bundles the Continuity daemon, CPython, its Python
+dependencies, PySide6/Qt, QML, Google's Android platform tools, scrcpy, and the command-line clients
+used by the implemented clipboard, notification, Bluetooth, audio, Wi-Fi and NetworkManager
+integrations. Run the AppImage directly; it starts the bundled daemon automatically, connects the UI,
+and stops only the daemon instance it started when the window closes. An already-running Continuity
+daemon is reused. No separate Continuity daemon, Python, Qt/QML, ADB, scrcpy, clipboard or notification
+client installation is required. The host still supplies its normal Linux kernel, graphics/display
+session, D-Bus, Wayland/X11 compositor, BlueZ, NetworkManager and PipeWire/PulseAudio services, plus
+USB permissions if you use USB ADB; the image does not install or start system services.
 
 ## Quick start (Android)
 
@@ -138,7 +141,7 @@ cd daemon && ../.venv/bin/python -m pytest -q
 and copies the APK plus a SHA-256 checksum into `artifacts/android/`. It never touches system
 directories and never writes a signing key.
 
-The AppImage requires **glibc 2.34 or newer** (Ubuntu 22.04+, Debian 12+, current Arch). That is the
+The AppImage requires **glibc 2.35 or newer** (Ubuntu 22.04+, Debian 12+, current Arch). That is the
 whole-image floor measured across every bundled ELF, not just the interpreter; the builder fails if
 a rebuild needs more. The bundled Qt libraries also require **GLIBCXX 3.4.29** and **CXXABI
 1.3.13**; no `OPENSSL_` versioned symbols are bundled today, but an OpenSSL 3.0.0 floor is enforced

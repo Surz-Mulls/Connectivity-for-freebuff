@@ -89,3 +89,20 @@ the builder fails if any family exceeds its floor. Supported baseline remains Ub
 22.04+, Debian 12+, current Arch (glibc 2.34+ and libstdc++ with GLIBCXX 3.4.29).
 This is an environment test, not a clean-machine test; CI runs the same AppImage on
 `ubuntu:22.04` and `archlinux:latest` in the `appimage-images` job.
+
+## AppImage system integration clients
+
+The AppImage bundles the external command-line clients used by implemented desktop integrations.
+Their non-glibc shared libraries are staged from the Ubuntu 22.04 x86_64 package set by
+`scripts/stage-appimage-tools.sh`, with copyright files retained inside the image. The host still
+provides its own D-Bus, Wayland/X11 compositor, BlueZ, NetworkManager, PipeWire/PulseAudio and
+kernel/USB permissions; the AppImage uses those services rather than installing or starting them.
+
+| Component | Version / source | Integrity |
+|---|---|---|
+| Android SDK Platform Tools | r37.0.3, Google `platform-tools_r37.0.3-linux.zip` | SHA-256 `214548146cadb2ca3508143d8a1d4be4c59de5bb837253e3ede89ed74cf450d1` |
+| scrcpy | Genymobile v5.2 Linux x86_64 static release | SHA-256 `b5a13b73dd82d39dd2816b68e28c2f1ef8944d116b29b21b7f0ffd4cda174a9d` |
+| System CLI clients | Ubuntu 22.04 packages: BlueZ, Dunst, FFmpeg, libnotify, NetworkManager, PipeWire, PulseAudio utilities, wl-clipboard, wpa_supplicant and xclip | Package versions recorded in the AppImage staging manifest |
+
+The builder verifies both downloaded archives before extraction and verifies the AppImage's ELF
+symbol floors after bundling every executable and shared library.

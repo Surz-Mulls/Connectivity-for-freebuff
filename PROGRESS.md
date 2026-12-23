@@ -1,3 +1,11 @@
+## 2026-12-23 — bundle Linux command-line clients into the AppImage
+
+- The previous AppImage bundled Python and Qt and owned the daemon/UI lifecycle, but app features still called host commands such as `adb`, `scrcpy`, `wl-copy`, `notify-send`, `bluetoothctl`, `pactl` and `nmcli`. That required separate package installs and did not satisfy the one-file app expectation.
+- Added a build-time staging script that uses Docker or Podman to extract the needed client binaries and non-glibc shared libraries from Ubuntu 22.04 into the AppImage. The build host is not modified. It includes ADB and scrcpy from checksum-verified upstream archives, plus BlueZ, Dunst, FFmpeg, libnotify, NetworkManager, PipeWire, PulseAudio utilities, wl-clipboard, wpa_supplicant and xclip clients. Optional `wtype`, `ydotool`, `wf-recorder` and `nm-connection-editor` are included when the staging distro provides them.
+- The AppImage adds private command wrappers to `PATH` for the bundled helpers. Its self-test now requires the core helper commands and executes `adb version` plus `scrcpy --version`; the all-ELF floor scanner validates the added executables/libraries.
+- Kept host-owned services outside the image: Linux kernel, D-Bus, compositor/display server, BlueZ daemon, NetworkManager daemon, PipeWire/PulseAudio daemon, and USB/udev permission policy. These are OS interfaces, not additional Continuity apps. Host-specific utilities and features not implemented end-to-end (for example RQuickShare UI control and authenticated second-screen video transport) remain explicitly capability-limited.
+- Scrcpy v5.2 and Android Platform Tools r37.0.3 are pinned and verified before extraction. System package versions and licence notices are recorded in the image staging manifest. CI will test the expanded AppImage on Ubuntu 22.04 and Arch before release.
+
 ## 2026-12-23 — make the AppImage QML smoke verify a live authenticated API response
 
 - The first QML API handoff fix successfully removed the local-file XHR warning and loaded the private token/port into the QML process, but the smoke test incorrectly assumed PySide exposes a JavaScript object as a Python `dict`; it did not observe the JS property in its Python-side type check.
