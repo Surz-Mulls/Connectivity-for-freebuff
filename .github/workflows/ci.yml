@@ -338,10 +338,9 @@ jobs:
             adb shell pm grant dev.continuity.app android.permission.POST_NOTIFICATIONS
             adb logcat -c
             python scripts/tests/android_emulator_pairing.py
-            if adb logcat -d -t 4000 | grep -E "FATAL EXCEPTION|Process: dev.continuity.app"; then
-              echo "Android app crashed during emulator pairing" >&2
-              exit 1
-            fi
+            # The emulator action executes script lines as separate sh commands; keep
+            # this crash guard as one POSIX pipeline instead of a multiline if compound.
+            ! adb logcat -d -t 4000 | grep -E "FATAL EXCEPTION|Process: dev.continuity.app"
       - name: Upload daemon and emulator logs on failure
         if: failure()
         uses: actions/upload-artifact@v7

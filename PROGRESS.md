@@ -1,3 +1,10 @@
+## 2026-12-23 — make Android 15 post-test crash guard compatible with emulator runner
+
+- On Android 15, the functional journey passed: APK installed/launched; phone and desktop showed matching SAS; mutual approval succeeded; trusted/connected state was observed; desktop ping received a response.
+- The job was reported failed only after the test because reactivecircus/android-emulator-runner executes the supplied script as individual POSIX shell commands. The multiline if/then/fi crash guard was split and dash reported an unexpected end of file.
+- Replaced the compound guard with a single negated grep pipeline. It still fails the job when logcat contains FATAL EXCEPTION or the app process crash marker, while allowing the successful pairing run to finish.
+- New run required to confirm the emulator job itself reports green.
+
 ## 2026-12-23 — port native safety regressions from manus
 
 - The manus branch was one commit ahead of the ChatGPT head at comparison time. I ported its targeted safety fixes without merging its APK binary or replacing ChatGPT history.
