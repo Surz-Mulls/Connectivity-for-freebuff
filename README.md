@@ -144,8 +144,9 @@ directories and never writes a signing key.
 The AppImage requires **glibc 2.35 or newer** (Ubuntu 22.04+, Debian 12+, current Arch). That is the
 whole-image floor measured across every bundled ELF, not just the interpreter; the builder fails if
 a rebuild needs more. The bundled Qt libraries also require **GLIBCXX 3.4.30** and **CXXABI
-1.3.13**; no `OPENSSL_` versioned symbols are bundled today, but an OpenSSL 3.0.3 floor is enforced
-if one appears. It bundles CPython 3.12 and PySide6/Qt 6.
+1.3.13** and **OPENSSL 3.0.3** (from the bundled `libcrypto.so.3`). It bundles CPython 3.12,
+PySide6/Qt 6, the daemon, QML client, ADB, scrcpy and common helper clients used by implemented
+Linux integrations.
 
 ## Known limitations (honest)
 
