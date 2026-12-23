@@ -163,7 +163,11 @@ while time.time() < deadline:
 else:
     raise RuntimeError("pairing did not produce a trusted connected device")
 
-run(["continuityctl", "ping", fingerprint, "--json"], timeout=20)
+ping = subprocess.run(["continuityctl", "ping", fingerprint, "--json"], check=False,
+                      text=True, timeout=20, stdout=subprocess.PIPE,
+                      stderr=subprocess.STDOUT)
+if ping.returncode != 0:
+    raise RuntimeError(f"desktop ping failed ({ping.returncode}): {ping.stdout.strip()}")
 print("Desktop ping round-trip succeeded", flush=True)
 print("PASS: Android 15 emulator installed and launched the app, displayed the matching SAS, "
       "completed mutual approval, became trusted/connected, and answered a desktop ping.", flush=True)
