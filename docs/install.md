@@ -77,8 +77,10 @@ desktop/run-continuity.sh          # reads the 0600 token, launches qml6/qml
 ```
 
 KDE Frameworks/Kirigami are **not** required; the QML uses Qt Quick Controls only, so it also runs
-under `pyside6-qml` if you prefer. The build host verified the QML sources only by inspection — see
-the matrix.
+under `pyside6-qml` if you prefer. The packaged AppImage's QML launch smoke test now loads the UI,
+receives authenticated daemon status and treats every QML runtime warning as a failure. A live
+interactive Hyprland/Quickshell session and visual acceptance on the target desktop remain manual
+checks; see the feature matrix.
 
 ## Desktop: Quickshell (optional, unverified)
 
