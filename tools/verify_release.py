@@ -30,6 +30,18 @@ import zipfile
 REPO = "Surz-Mulls/Connectivity-for-freebuff"
 API = "https://api.github.com"
 FORBIDDEN = (b"/opt/freestyle", b"/home/", b"/root/")
+
+APPIMAGE_SYSTEM_WRAPPERS = (
+    "bluetoothctl", "dunstctl", "ffmpeg", "nmcli", "notify-send", "pactl",
+    "pw-cli", "wpa_cli", "wl-copy", "wl-paste", "xclip", "wtype",
+    "ydotool", "ydotoold", "wf-recorder", "nm-connection-editor",
+)
+APPIMAGE_WRAPPER_TARGETS = {
+    **{name: f"usr/lib/continuity-tools/bin/{name}" for name in APPIMAGE_SYSTEM_WRAPPERS},
+    "adb": "usr/lib/android-platform-tools/adb",
+    "fastboot": "usr/lib/android-platform-tools/fastboot",
+    "scrcpy": "usr/lib/scrcpy/scrcpy",
+}
 HEX64 = re.compile(rb"\b[a-f0-9]{64}\b")
 
 
@@ -271,6 +283,38 @@ def is_elf(path: pathlib.Path) -> bool:
         return False
 
 
+def expected_appimage_wrapper(name: str) -> bytes | None:
+    """Exact, allowlisted launcher body emitted by scripts/build-appimage.sh."""
+    target = APPIMAGE_WRAPPER_TARGETS.get(name)
+    if target is None:
+        return None
+    lines = [
+        "#!/bin/sh",
+        'HERE="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"',
+        'export LD_LIBRARY_PATH="$HERE/usr/lib/continuity-tools/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"',
+    ]
+    if name in {"adb", "fastboot"}:
+        lines.append('export LD_LIBRARY_PATH="$HERE/usr/lib/android-platform-tools/lib64:$LD_LIBRARY_PATH"')
+    elif name == "scrcpy":
+        lines.append('export SCRCPY_SERVER_PATH="$HERE/usr/lib/scrcpy/scrcpy-server"')
+    lines.append(f'exec "$HERE/{target}" "$@"')
+    return ("\\n".join(lines) + "\\n").encode("utf-8")
+
+
+def is_safe_appimage_wrapper(path: pathlib.Path, root: pathlib.Path) -> bool:
+    """Accept only a known executable wrapper whose exact target is a bundled ELF file."""
+    expected = expected_appimage_wrapper(path.name)
+    if expected is None or path.is_symlink() or not path.is_file() or not os.access(path, os.X_OK):
+        return False
+    try:
+        if path.read_bytes() != expected:
+            return False
+    except OSError:
+        return False
+    target = root / APPIMAGE_WRAPPER_TARGETS[path.name]
+    return target.is_file() and not target.is_symlink() and is_elf(target)
+
+
 def check_appimage(image: pathlib.Path, report: Report) -> None:
     try:
         os.chmod(image, 0o755)
@@ -300,11 +344,18 @@ def check_appimage(image: pathlib.Path, report: Report) -> None:
         if not binaries:
             report.fail("AppImage usr/bin", "empty")
         else:
-            bad = [p.name for p in binaries if not is_elf(p)]
-            if bad:
-                report.fail("AppImage usr/bin ELF", f"non-ELF: {bad}")
+            elf_files = [p for p in binaries if is_elf(p)]
+            wrappers = [p for p in binaries if not is_elf(p) and is_safe_appimage_wrapper(p, root)]
+            bad = [p.name for p in binaries if not is_elf(p) and not is_safe_appimage_wrapper(p, root)]
+            if not is_elf(root / "usr/bin/python3.12"):
+                report.fail("AppImage Python runtime", "usr/bin/python3.12 is missing or not ELF")
             else:
-                report.ok("AppImage usr/bin ELF", f"{len(binaries)} files")
+                report.ok("AppImage Python runtime", "usr/bin/python3.12 is ELF")
+            if bad:
+                report.fail("AppImage usr/bin ELF/wrappers", f"unknown or unsafe entries: {bad}")
+            else:
+                report.ok("AppImage usr/bin ELF/wrappers",
+                          f"{len(elf_files)} ELF executables and {len(wrappers)} exact helper wrappers")
         launchers = [root / "AppRun", root / "appenv.sh", root / "qml_launcher.py"]
         launchers += sorted(root.glob("*.desktop"))
         launchers += binaries

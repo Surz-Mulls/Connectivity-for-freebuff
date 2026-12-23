@@ -1,3 +1,10 @@
+## 2026-12-23 — allow only exact bundled-helper wrappers in the release verifier
+
+- The first test.11 release build produced a valid AppImage and passed its in-image launch test, but the release verifier rejected the shell wrappers that intentionally expose bundled helper binaries from AppImage usr/bin.
+- Updated the verifier with an explicit allowlist of helper names and exact generated wrapper bodies. It checks executable mode, rejects symlinks and modified/unknown scripts, verifies the expected in-image target exists and is ELF, and continues to require the CPython runtime itself to be ELF.
+- Added offline verifier regressions for a valid ADB wrapper, a modified wrapper, an unknown script, and a non-executable wrapper. No verifier rule was weakened for arbitrary scripts.
+- The first release workflow run stopped before upload; no release/tag was published. The corrected verifier needs fresh Python and release-candidate validation before publication.
+
 ## 2026-12-23 — make Android 15 post-test crash guard compatible with emulator runner
 
 - On Android 15, the functional journey passed: APK installed/launched; phone and desktop showed matching SAS; mutual approval succeeded; trusted/connected state was observed; desktop ping received a response.
