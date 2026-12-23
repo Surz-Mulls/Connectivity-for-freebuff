@@ -134,7 +134,7 @@ def main() -> int:
         for name in ("bluetoothctl", "nmcli", "adb", "fastboot", "scrcpy"):
             target = root / MODULE.APPIMAGE_WRAPPER_TARGETS[name]
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(b"\\x7fELF" + b"\\x00" * 32)
+            target.write_bytes(b"\x7fELF" + b"\x00" * 32)
             wrapper = wrapper_dir / name
             expected = MODULE.expected_appimage_wrapper(name)
             assert expected is not None
