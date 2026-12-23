@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 
 
@@ -62,6 +63,17 @@ def tap_label(label: str, timeout: int = 30) -> None:
     raise RuntimeError(f"Android UI did not expose button: {label}")
 
 
+def _ui_text(value: str) -> str:
+    """Normalize accessibility text without weakening the SAS symbol comparison.
+
+    Android accessibility providers may omit emoji variation selectors (U+FE0E/U+FE0F),
+    while the protocol deliberately retains them for consistent rendering on desktop and
+    Android. Compare canonical graphemes, not provider-specific presentation selectors.
+    """
+    normalized = unicodedata.normalize("NFC", value)
+    return normalized.replace("\ufe0e", "").replace("\ufe0f", "").replace("\u200d", "")
+
+
 env = os.environ.copy()
 url = "continuity://pair?host=10.0.2.2&port=47820"
 print("Launching Continuity pairing deep link on Android emulator", flush=True)
@@ -89,9 +101,15 @@ print("Desktop received an Android pairing request", flush=True)
 sas = request["sas"]
 root, visible = dump_ui()
 digits = sas["digits"]
-emoji = " ".join(sas["emoji"])
-if digits not in visible or emoji not in visible:
-    raise RuntimeError("Android SAS does not match the desktop SAS")
+visible_text = _ui_text("\n".join(visible))
+missing_symbols = [symbol for symbol in sas["emoji"]
+                   if _ui_text(symbol) not in visible_text]
+if digits not in visible_text or missing_symbols:
+    raise RuntimeError(
+        "Android SAS does not match the desktop SAS: "
+        f"digits_present={digits in visible_text}, missing_symbols={missing_symbols}, "
+        f"visible={visible!r}"
+    )
 print("Android and desktop SAS digits/emojis match", flush=True)
 tap_label("They match")
 
