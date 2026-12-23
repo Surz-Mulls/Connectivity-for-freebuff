@@ -1,3 +1,8 @@
+## 2026-12-23 — pass the staging script into the Podman container
+
+- The first helper staging attempt pulled the Ubuntu 22.04 image but produced an empty tool directory. Root cause: `podman run` was called with `bash -s` but without `-i`, so the heredoc script was not attached to the container's stdin; the empty shell exited successfully and the subsequent required-tool validation correctly failed.
+- Added `-i` to the container invocation so the package installation, dependency collection and licence manifest script is actually executed. The build continues to fail closed if any required client is missing.
+
 ## 2026-12-23 — bundle Linux command-line clients into the AppImage
 
 - The previous AppImage bundled Python and Qt and owned the daemon/UI lifecycle, but app features still called host commands such as `adb`, `scrcpy`, `wl-copy`, `notify-send`, `bluetoothctl`, `pactl` and `nmcli`. That required separate package installs and did not satisfy the one-file app expectation.

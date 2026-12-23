@@ -31,7 +31,7 @@ command -v "$ENGINE" >/dev/null 2>&1 || {
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
-"$ENGINE" run --rm --platform linux/amd64 -v "$OUT:/out" ubuntu:22.04 bash -s <<'CONTAINER'
+"$ENGINE" run --rm -i --platform linux/amd64 -v "$OUT:/out" ubuntu:22.04 bash -s <<'CONTAINER'
 set -Eeuo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
