@@ -1,3 +1,10 @@
+## 2026-12-23 — make Android JSON-null reply correlation explicit and diagnose ping failures
+
+- Android 15 now boots, installs and launches the APK, displays the exact SAS, and completes mutual SAS approval. The desktop reports a trusted connected peer; the remaining post-pair ping timed out after five seconds.
+- Hardened the Android session reader so it routes reply_to only when the decoded JSON value is a non-empty String. A JSON null is not a response ID and must continue through normal message dispatch. Added JVM coverage for missing, null, empty and populated correlation IDs.
+- Improved the emulator failure report to include the ping command response, the desktop post-failure status, and the Android logcat tail. This will distinguish a request-dispatch issue from a live session/transport drop if the timeout persists.
+- This is a regression-fix candidate; Android 15 end-to-end ping must still pass before release.
+
 ## 2026-12-23 — pass the staging script into the Podman container
 
 - The first helper staging attempt pulled the Ubuntu 22.04 image but produced an empty tool directory. Root cause: `podman run` was called with `bash -s` but without `-i`, so the heredoc script was not attached to the container's stdin; the empty shell exited successfully and the subsequent required-tool validation correctly failed.

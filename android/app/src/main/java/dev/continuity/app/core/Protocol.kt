@@ -142,6 +142,12 @@ object Protocol {
 
     fun reply(type: String, replyTo: String, body: JSONObject): JSONObject =
         make(type, body).put("reply_to", replyTo)
+    /**
+     * Return a correlation ID only when the wire value is a non-empty JSON string.
+     * Desktop envelopes use reply_to:null for unsolicited commands.
+     */
+    fun replyTo(envelope: JSONObject): String? =
+        (envelope.opt("reply_to") as? String)?.takeIf { it.isNotEmpty() }
 
     fun encodeJson(obj: JSONObject): ByteArray = encode(TYPE_JSON, obj.toString().toByteArray())
 

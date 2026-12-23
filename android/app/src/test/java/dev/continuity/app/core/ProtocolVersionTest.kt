@@ -2,6 +2,7 @@ package dev.continuity.app.core
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -32,6 +33,15 @@ class ProtocolVersionTest {
         Protocol.requireSupportedVersion(JSONObject().put("v", 2))
     }
 
+    @Test
+    fun `null or empty reply_to is not a response correlation id`() {
+        assertNull(Protocol.replyTo(JSONObject()))
+        assertNull(Protocol.replyTo(JSONObject().put("reply_to", JSONObject.NULL)))
+        assertNull(Protocol.replyTo(JSONObject().put("reply_to", "")))
+        assertEquals("request-123", Protocol.replyTo(
+            JSONObject().put("reply_to", "request-123")
+        ))
+    }
     @Test
     fun `frame length cap is enforced before allocation`() {
         try {
