@@ -84,6 +84,17 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("Continuity")
     app.setDesktopFileName("continuity")
     engine = QQmlApplicationEngine()
+    qml_warnings: list[str] = []
+
+    def collect_qml_warnings(errors: object) -> None:
+        for error in errors:  # type: ignore[union-attr]
+            message = error.toString()
+            qml_warnings.append(message)
+            print(f"QML warning: {message}", file=sys.stderr)
+
+    # Connect before loading Main.qml so component creation, binding and runtime warnings
+    # are all visible. The AppImage smoke test treats any QML warning as a failure.
+    engine.warnings.connect(collect_qml_warnings)
     engine.rootContext().setContextProperty("continuityApiConfig", api_config)
     engine.load(str(qml))
     roots = engine.rootObjects()
@@ -102,6 +113,12 @@ def main(argv: list[str] | None = None) -> int:
         deadline.timeout.connect(app.quit)
         deadline.start(5000)
         app.exec()
+        if qml_warnings:
+            print(
+                f"QML smoke test failed: {len(qml_warnings)} warning(s) were emitted",
+                file=sys.stderr,
+            )
+            return 5
         if not root.property("apiStatusReceived"):
             error = str(root.property("lastError") or "no status response")
             print(f"QML could not fetch daemon status: {error}", file=sys.stderr)
