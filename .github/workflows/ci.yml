@@ -103,6 +103,7 @@ jobs:
             scripts/build-appimage.sh \
             scripts/tests/test_appimage_elf_guard.sh \
             scripts/tests/test_appimage_tool_pin.sh \
+            scripts/tests/test_appimage_autostart.sh \
             integrations/browser-extension/install.sh \
             integrations/browser-extension/uninstall.sh
       - name: Validate desktop entries

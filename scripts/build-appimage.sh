@@ -197,7 +197,7 @@ run_gui() {
     chmod 700 "$state_dir" 2>/dev/null || true
     log_file="$state_dir/appimage-daemon.log"
     umask 077
-    run_cli run >"$log_file" 2>&1 &
+    "$PYTHON" -c 'import sys; from continuityd.cli import main; raise SystemExit(main())' run >"$log_file" 2>&1 &
     daemon_pid=$!
     ready=0
     attempt=0
