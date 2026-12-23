@@ -30,6 +30,15 @@ def main() -> int:
     if "dunstctl" in required_names:
         raise AssertionError("dunstctl is not a required helper: Jammy provides it as a script")
 
+    if 'REVISION="2"' not in SOURCE:
+        raise AssertionError("helper staging cache revision was not bumped after the ELF policy change")
+    appimage_builder = (ROOT / "scripts" / "build-appimage.sh").read_text(encoding="utf-8")
+    self_test = re.search(r'required = \\(([^)]*)\\)', appimage_builder)
+    if not self_test:
+        raise AssertionError("AppImage self-test helper allowlist was not found")
+    if "dunstctl" in self_test.group(1):
+        raise AssertionError("AppImage self-test still requires optional dunstctl")
+
     tools = re.search(r"tools=\(\s*(.*?)\s*\)", SOURCE, re.S)
     if not tools or "dunstctl" not in tools.group(1).split():
         raise AssertionError("dunstctl should remain a candidate helper when an ELF build exists")
