@@ -33,11 +33,13 @@ def main() -> int:
     if 'REVISION="2"' not in SOURCE:
         raise AssertionError("helper staging cache revision was not bumped after the ELF policy change")
     appimage_builder = (ROOT / "scripts" / "build-appimage.sh").read_text(encoding="utf-8")
-    self_test = re.search(r'required = \\(([^)]*)\\)', appimage_builder)
-    if not self_test:
+    self_test_start = appimage_builder.find("required = (")
+    self_test_end = appimage_builder.find(")", self_test_start)
         raise AssertionError("AppImage self-test helper allowlist was not found")
-    if "dunstctl" in self_test.group(1):
-        raise AssertionError("AppImage self-test still requires optional dunstctl")
+    if self_test_start < 0 or self_test_end < 0:
+        self_test = appimage_builder[self_test_start:self_test_end]
+        if "dunstctl" in self_test:
+            raise AssertionError("AppImage self-test still requires optional dunstctl")
 
     tools = re.search(r"tools=\(\s*(.*?)\s*\)", SOURCE, re.S)
     if not tools or "dunstctl" not in tools.group(1).split():
