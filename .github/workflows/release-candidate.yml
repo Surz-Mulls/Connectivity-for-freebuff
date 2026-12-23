@@ -2,7 +2,7 @@ name: release-candidate
 
 on:
   push:
-    branches: [release/v0.1.0-test.10]
+    branches: [release/v0.1.0-test.11]
   # A dedicated release-branch push is an explicit publication approval after ChatGPT CI is green.
   # Manual dispatch remains available for dry builds (empty confirm) or exact-tag publication.
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
       tag:
         description: "Tag to build (existing tags are refused)"
         required: true
-        default: "v0.1.0-test.10"
+        default: "v0.1.0-test.11"
         type: string
       confirm:
         description: "Type the exact tag to publish; leave empty for a dry build"
@@ -30,7 +30,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.10' }}
+      RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.11' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -92,7 +92,7 @@ jobs:
       - name: Build Linux deliverables and enforce the glibc floor
         run: bash scripts/package-linux.sh
       - name: Smoke-test the packaged QML UI
-        run: QT_QPA_PLATFORM=offscreen dist/continuity-linux-x86_64.AppImage --qml-smoke-test
+        run: bash scripts/tests/test_appimage_autostart.sh dist/continuity-linux-x86_64.AppImage
       - name: Validate desktop entries
         run: |
           python3 scripts/validate-desktop-entries.py
@@ -149,7 +149,7 @@ jobs:
             --commit "$GITHUB_SHA" \
             --run-id "$GITHUB_RUN_ID" \
             --ci-run "${{ github.event.inputs.ci_run_id }}" \
-            --glibc 2.34 \
+            --glibc 2.35 \
             --out "dist/release/$RELEASE_TAG"
       - uses: actions/upload-artifact@v7
         with:
@@ -160,7 +160,7 @@ jobs:
   publish:
     needs: build
     env:
-      RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.10' }}
+      RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.11' }}
     if: >-
       needs.build.result == 'success' &&
       (
@@ -168,7 +168,7 @@ jobs:
          github.event.inputs.confirm == github.event.inputs.tag &&
          (github.ref == 'refs/heads/Grok' || github.ref == 'refs/heads/ChatGPT')) ||
         (github.event_name == 'push' &&
-         github.ref == 'refs/heads/release/v0.1.0-test.10')
+         github.ref == 'refs/heads/release/v0.1.0-test.11')
       )
     runs-on: ubuntu-24.04
     permissions:

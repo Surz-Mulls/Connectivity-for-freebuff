@@ -66,7 +66,7 @@ def main() -> int:
     parser.add_argument("--commit", required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--ci-run", default="")
-    parser.add_argument("--glibc", default="2.34")
+    parser.add_argument("--glibc", default="2.35")
     parser.add_argument("--dist", type=pathlib.Path, default=ROOT / "dist")
     parser.add_argument("--out", type=pathlib.Path, required=True)
     args = parser.parse_args()
@@ -123,7 +123,7 @@ def main() -> int:
         "assets": manifest_assets,
         "notes": [
             "APK is debug-signed, not production-signed.",
-            "Hardware/device journeys are not tested by this build.",
+            "Android 15 emulator pairing, mutual approval, trusted state and ping are tested in CI; physical-device and real-world wireless conditions are not covered by this build.",
             "The Arch package is a genuine makepkg product and was installed with pacman -U in an Arch container.",
         ],
     }
