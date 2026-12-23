@@ -1,3 +1,9 @@
+## 2026-12-23 — make the AppImage QML smoke verify a live authenticated API response
+
+- The first QML API handoff fix successfully removed the local-file XHR warning and loaded the private token/port into the QML process, but the smoke test incorrectly assumed PySide exposes a JavaScript object as a Python `dict`; it did not observe the JS property in its Python-side type check.
+- Replaced that type-dependent check with an explicit QML `apiStatusReceived` boolean set only after an HTTP 200 response. The smoke test now runs a bounded Qt event loop to dispatch XMLHttpRequest callbacks and reports the QML `lastError` if the daemon does not answer.
+- Corrected the remaining second DeX `enabled` expression (the first patch changed only the first matching occurrence) so missing status values are always coerced to `false`.
+
 ## 2026-12-23 — scroll Android pairing page to the SAS approval card
 
 - The first SAS UI retry showed that the Compose prompt had not actually been inspected: `ConnectionTab` is hosted in a vertically scrollable column, and the Confirm pairing card appears below the connection form. The smoke test scrolled to the connect control, then polled only the current viewport without scrolling again.

@@ -126,7 +126,7 @@ Item {
                     }
                     Button {
                         text: "Start mirror"
-                        enabled: page.status.privacy && page.status.privacy.adb_enabled
+                        enabled: !!(page.status.privacy && page.status.privacy.adb_enabled)
                         onClicked: page.command("dex.start", {
                             mode: "mirror",
                             serial: deviceBox.currentIndex >= 0

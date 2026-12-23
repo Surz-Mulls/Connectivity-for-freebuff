@@ -21,6 +21,7 @@ ApplicationWindow {
     property string apiToken: ""
     property int apiPort: 0
     property string lastError: ""
+    property bool apiStatusReceived: false
     property string toast: ""
 
     function argValue(prefix) {
@@ -44,6 +45,7 @@ ApplicationWindow {
             if (xhr.status === 200) {
                 try {
                     root.status = JSON.parse(xhr.responseText)
+                    root.apiStatusReceived = true
                     root.lastError = ""
                     root.checkPrompts()
                 } catch (e) {
@@ -51,6 +53,8 @@ ApplicationWindow {
                 }
             } else if (xhr.status !== 0) {
                 root.lastError = "daemon refused the request (" + xhr.status + ")"
+            } else {
+                root.lastError = "daemon API connection failed (no HTTP response)"
             }
         }
         xhr.send()

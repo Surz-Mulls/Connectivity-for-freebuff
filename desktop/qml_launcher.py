@@ -12,8 +12,9 @@ import json
 import os
 import stat
 import sys
-import time
 from pathlib import Path
+
+from PySide6.QtCore import QTimer
 
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
@@ -92,22 +93,20 @@ def main(argv: list[str] | None = None) -> int:
 
     if smoke_test:
         root = roots[0]
-        deadline = time.monotonic() + 5
-        connected = False
-        while time.monotonic() < deadline:
-            app.processEvents()
-            status = root.property("status")
-            if isinstance(status, dict) and isinstance(status.get("daemon"), dict):
-                connected = True
-                break
-            time.sleep(0.05)
         if not int(root.property("apiPort") or 0) or not root.property("apiToken"):
             print("QML loaded without the private daemon API config", file=sys.stderr)
             return 3
-        if not connected:
-            print("QML could not fetch the daemon status from the bundled daemon", file=sys.stderr)
+        # Drive a real Qt event loop so XMLHttpRequest completion callbacks are dispatched.
+        deadline = QTimer()
+        deadline.setSingleShot(True)
+        deadline.timeout.connect(app.quit)
+        deadline.start(5000)
+        app.exec()
+        if not root.property("apiStatusReceived"):
+            error = str(root.property("lastError") or "no status response")
+            print(f"QML could not fetch daemon status: {error}", file=sys.stderr)
             return 4
-        print("QML smoke test passed (private API config loaded; daemon status received)")
+        print("QML smoke test passed (private API config loaded; authenticated daemon status received)")
         return 0
 
     return app.exec()
