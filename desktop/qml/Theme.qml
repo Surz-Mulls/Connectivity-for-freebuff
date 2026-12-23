@@ -75,7 +75,6 @@ QtObject {
     readonly property int fontBody: 14
     readonly property int fontTitle: 18
     readonly property int fontHeadline: 24
-    // Lowercase aliases: QML property lookup is case-sensitive; pages historically used these.
     readonly property int fontheadline: fontHeadline
     readonly property int fontcaption: fontCaption
     readonly property int fontbody: fontBody
