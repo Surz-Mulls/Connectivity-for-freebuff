@@ -1,3 +1,10 @@
+## 2026-12-23 — make Android SAS UI assertion race- and Unicode-safe
+
+- Latest Android 15 emulator run 51010761156 installed and launched the APK, tapped the pairing action, and observed the desktop pairing request. The smoke test then failed because it inspected the Android accessibility tree once and required the entire emoji sequence to be an exact single-node string.
+- The Android app renders the SAS through Compose text components; UIAutomator may expose the nodes after the desktop CLI first observes its pending request, and Android may include or omit Unicode variation selector-16 for emoji presentation.
+- Updated the smoke test to poll for up to 30 seconds and compare normalized accessible text (NFC, whitespace normalization, optional VS16 removal). It still requires the exact six-digit SAS and ordered four-emoji SAS to be visible before approving either side. Missing values fail with accessibility-tree diagnostics; no pairing validation step is skipped.
+- A fresh Android 15 emulator run is required before calling the pairing path green. No release is created from this unverified change.
+
 ## 2026-12-21 — remove stale macOS diagnostics from Linux emulator job
 
 - The KVM retry had retained a prior `sw_vers`/macOS CPU diagnostics step even after moving the job back to `ubuntu-24.04`. That would fail before KVM setup; removed it before accepting any run as valid.

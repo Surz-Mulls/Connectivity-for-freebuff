@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 
 
@@ -87,11 +88,44 @@ if not pending:
 request = pending[0]
 print("Desktop received an Android pairing request", flush=True)
 sas = request["sas"]
-root, visible = dump_ui()
 digits = sas["digits"]
 emoji = " ".join(sas["emoji"])
-if digits not in visible or emoji not in visible:
-    raise RuntimeError("Android SAS does not match the desktop SAS")
+
+
+def normalized_accessibility_text(values: list[str]) -> str:
+    """Join Compose accessibility nodes and ignore optional emoji variation selectors."""
+    normalized = []
+    for value in values:
+        # Android's font/accessibility stack may include or omit VS16 for the same emoji.
+        value = unicodedata.normalize("NFC", value).replace(chr(0xFE0F), "")
+        value = " ".join(value.split())
+        if value:
+            normalized.append(value)
+    return " ".join(normalized)
+
+
+# The desktop can observe its pending request just before Compose has published the phone's
+# pairing card to UIAutomator. Poll the screen instead of taking a racy single snapshot.
+sas_deadline = time.time() + 30
+visible: list[str] = []
+digits_visible = False
+emoji_visible = False
+while time.time() < sas_deadline:
+    _, visible = dump_ui()
+    rendered = normalized_accessibility_text(visible)
+    expected_digits = normalized_accessibility_text([digits])
+    expected_emoji = normalized_accessibility_text([emoji])
+    digits_visible = expected_digits in rendered
+    emoji_visible = expected_emoji in rendered
+    if digits_visible and emoji_visible:
+        break
+    time.sleep(0.5)
+else:
+    raise RuntimeError(
+        "Android pairing UI did not expose the exact desktop SAS within 30 seconds "
+        f"(digits_visible={digits_visible}, emoji_visible={emoji_visible}, "
+        f"accessible_text={visible!r})"
+    )
 print("Android and desktop SAS digits/emojis match", flush=True)
 tap_label("They match")
 
