@@ -4,10 +4,10 @@
   "project": "Connectivity for FreeBuff",
   "stage": "verified-test-prerelease-published-and-agent-handoff",
   "module": "ChatGPT QML/theme audit, AppImage helper and release-verifier hardening, Android 15 E2E, Arch packaging, test.11 prerelease and cross-agent report",
-  "state": "release-published-handoff-reporting",
+  "state": "published-and-handoff-report-committed",
   "branch": "ChatGPT",
-  "head_commit": "5f1de73d5b7a999cfa78c295a5e88ad2049fbeee",
-  "head_commit_role": "Validated ChatGPT source revision; all six CI jobs and exact-head Distrobox run passed; v0.1.0-test.11 published from this commit. Report/metadata commits follow.",
+  "head_commit": "f06d3dc5365a8ea8bce47d988359f00e7d076340",
+  "head_commit_role": "Validated source revision 5f1de73d5b7a999cfa78c295a5e88ad2049fbeee plus final status/progress and ChatGPT audit report; Reports branch was created at the same report-bearing commit.",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
@@ -38,7 +38,7 @@
     "publisher_run": 51266361839,
     "assets": 9
   },
-  "new_push_this_pass": "ChatGPT branch only; release/v0.1.0-test.11 advanced by fast-forward to validated ChatGPT source. main, Grok, FreeBuff and manus were not modified.",
+  "new_push_this_pass": "ChatGPT branch contains source fixes, validation records and ChatGPT report; Reports branch created from report-bearing ChatGPT HEAD. release/v0.1.0-test.11 fast-forwarded to validated source commit. main/Grok/FreeBuff/manus unchanged.",
   "new_release_this_pass": "v0.1.0-test.11 published as a verified pre-release after an initial verifier failure exposed the Jammy non-ELF dunstctl helper; safe ELF filtering, optional-helper checks and regression tests were added before the successful rebuild/publish.",
   "completion_gate_met": false,
   "tests": {
@@ -124,7 +124,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "v0.1.0-test.11 is published as a verified GitHub prerelease with nine assets. ChatGPT source commit 5f1de73d5b7a999cfa78c295a5e88ad2049fbeee passed all six CI jobs in run 51265309911, including Android 15 SAS/mutual approval/trusted state/ping, AppImage QML smoke with warnings fatal, and AppImage compatibility on Ubuntu22.04 and Arch. Real Podman+Distrobox Arch build/install passed in run 51265309842 (artifact 17634226175). Release build and public post-publication verification passed in run 51266361839. The product completion gate remains false: microphone, extended display, BLE presence, clipboard content history, full Wi-Fi Direct, pointer crossing, full scanner, smart audio orchestration and full call history/control remain missing/partial, and target Mi 12/HyperOS + Hyprland/Quickshell manual acceptance is still required. AppImage's dunstctl is optional on Jammy because it is supplied as a non-ELF script; DND helper availability is host-capability dependent.",
+  "notes": "v0.1.0-test.11 is published as a verified GitHub prerelease with nine assets. ChatGPT source commit 5f1de73d5b7a999cfa78c295a5e88ad2049fbeee passed all six CI jobs in run 51265309911, including Android 15 SAS/mutual approval/trusted state/ping, AppImage QML smoke with warnings fatal, and AppImage compatibility on Ubuntu22.04 and Arch. Real Podman+Distrobox Arch build/install passed in run 51265309842 (artifact 17634226175). Release build and public post-publication verification passed in run 51266361839. The product completion gate remains false: microphone, extended display, BLE presence, clipboard content history, full Wi-Fi Direct, pointer crossing, full scanner, smart audio orchestration and full call history/control remain missing/partial, and target Mi 12/HyperOS + Hyprland/Quickshell manual acceptance is still required. AppImage's dunstctl is optional on Jammy because it is supplied as a non-ELF script; DND helper availability is host-capability dependent. ChatGPT audit report reports/CHATGPT_AUDIT_REPORT_2026-12-23.md is committed and verified on both ChatGPT and Reports branches; marker AGENT_REPORT: ChatGPT.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",
@@ -154,12 +154,15 @@
   "latest_ci": "run 51261687592 on 1a53a3a6690ac37e8fdcabaf65e76f676a65c5e7: all six jobs success — Python, Android JVM/APK, Linux/AppImage, Arch makepkg, AppImage compatibility on Ubuntu 22.04 + Arch, and Android 15 install/launch/SAS mutual approval/trusted connected/ping.",
   "report": {
     "identifier": "ChatGPT",
-    "status": "to be committed to ChatGPT and Reports branches",
+    "status": "committed and verified on both branches",
     "path": "reports/CHATGPT_AUDIT_REPORT_2026-12-23.md",
     "targets": [
       "ChatGPT",
       "Reports"
     ],
-    "note": "ChatGPT-authored audit/release handoff report. Reports branch will be created from ChatGPT after the report is committed."
+    "commit": "f06d3dc5365a8ea8bce47d988359f00e7d076340",
+    "chatgpt_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/blob/ChatGPT/reports/CHATGPT_AUDIT_REPORT_2026-12-23.md",
+    "reports_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/blob/Reports/reports/CHATGPT_AUDIT_REPORT_2026-12-23.md",
+    "marker": "AGENT_REPORT: ChatGPT"
   }
 }
