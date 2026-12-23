@@ -131,7 +131,7 @@ def main() -> int:
         wrapper_dir.mkdir(parents=True)
         target = root / MODULE.APPIMAGE_WRAPPER_TARGETS["adb"]
         target.parent.mkdir(parents=True)
-        target.write_bytes(b"\\x7fELF" + b"\\x00" * 32)
+        target.write_bytes(b"\x7fELF" + b"\x00" * 32)
         wrapper = wrapper_dir / "adb"
         expected = MODULE.expected_appimage_wrapper("adb")
         assert expected is not None
@@ -140,13 +140,13 @@ def main() -> int:
         assert MODULE.is_safe_appimage_wrapper(wrapper, root)
         print("  ok: exact executable ADB wrapper is accepted only when its target is ELF")
 
-        wrapper.write_text("#!/bin/sh\\necho unsafe\\n", encoding="utf-8")
+        wrapper.write_text("#!/bin/sh\necho unsafe\n", encoding="utf-8")
         wrapper.chmod(0o755)
         assert not MODULE.is_safe_appimage_wrapper(wrapper, root)
         print("  ok: modified helper wrappers are rejected")
 
         unknown = wrapper_dir / "unknown"
-        unknown.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+        unknown.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         unknown.chmod(0o755)
         assert not MODULE.is_safe_appimage_wrapper(unknown, root)
         print("  ok: unknown executable scripts are rejected")

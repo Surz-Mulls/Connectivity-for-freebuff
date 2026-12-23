@@ -1,3 +1,8 @@
+## 2026-12-23 — correct verifier fixture escape sequences
+
+- Reviewed the newly added wrapper verifier test before relying on it. The first edit had over-escaped Python literals: the expected wrapper contained backslash-n text instead of newline bytes, and the ELF fixture contained literal backslash-x characters instead of the ELF magic bytes.
+- Corrected the Python source escape levels so expected wrappers are compared byte-for-byte against actual shell files and test targets start with real ELF magic. The security checks remain exact allowlist + executable mode + no symlink + bundled ELF target.
+
 ## 2026-12-23 — allow only exact bundled-helper wrappers in the release verifier
 
 - The first test.11 release build produced a valid AppImage and passed its in-image launch test, but the release verifier rejected the shell wrappers that intentionally expose bundled helper binaries from AppImage usr/bin.

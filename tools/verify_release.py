@@ -298,7 +298,7 @@ def expected_appimage_wrapper(name: str) -> bytes | None:
     elif name == "scrcpy":
         lines.append('export SCRCPY_SERVER_PATH="$HERE/usr/lib/scrcpy/scrcpy-server"')
     lines.append(f'exec "$HERE/{target}" "$@"')
-    return ("\\n".join(lines) + "\\n").encode("utf-8")
+    return ("\n".join(lines) + "\n").encode("utf-8")
 
 
 def is_safe_appimage_wrapper(path: pathlib.Path, root: pathlib.Path) -> bool:
