@@ -131,7 +131,7 @@ def main() -> int:
         wrapper_dir.mkdir(parents=True)
         # Cover generic helper wrappers, ADB/fastboot library overrides and scrcpy's
         # server-path override. The expected file must match the builder byte-for-byte.
-        for name in ("bluetoothctl", "nmcli", "adb", "fastboot", "scrcpy"):
+        for name in ("bluetoothctl", "dunstctl", "nmcli", "adb", "fastboot", "scrcpy"):
             target = root / MODULE.APPIMAGE_WRAPPER_TARGETS[name]
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(b"\x7fELF" + b"\x00" * 32)
