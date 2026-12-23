@@ -129,16 +129,19 @@ def main() -> int:
         root = pathlib.Path(tmp)
         wrapper_dir = root / "usr/bin"
         wrapper_dir.mkdir(parents=True)
-        target = root / MODULE.APPIMAGE_WRAPPER_TARGETS["adb"]
-        target.parent.mkdir(parents=True)
-        target.write_bytes(b"\x7fELF" + b"\x00" * 32)
-        wrapper = wrapper_dir / "adb"
-        expected = MODULE.expected_appimage_wrapper("adb")
-        assert expected is not None
-        wrapper.write_bytes(expected)
-        wrapper.chmod(0o755)
-        assert MODULE.is_safe_appimage_wrapper(wrapper, root)
-        print("  ok: exact executable ADB wrapper is accepted only when its target is ELF")
+        # Cover generic helper wrappers, ADB/fastboot library overrides and scrcpy's
+        # server-path override. The expected file must match the builder byte-for-byte.
+        for name in ("bluetoothctl", "nmcli", "adb", "fastboot", "scrcpy"):
+            target = root / MODULE.APPIMAGE_WRAPPER_TARGETS[name]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"\\x7fELF" + b"\\x00" * 32)
+            wrapper = wrapper_dir / name
+            expected = MODULE.expected_appimage_wrapper(name)
+            assert expected is not None
+            wrapper.write_bytes(expected)
+            wrapper.chmod(0o755)
+            assert MODULE.is_safe_appimage_wrapper(wrapper, root), name
+        print("  ok: generic, ADB, fastboot and scrcpy wrappers match the builder exactly")
 
         wrapper.write_text("#!/bin/sh\necho unsafe\n", encoding="utf-8")
         wrapper.chmod(0o755)
