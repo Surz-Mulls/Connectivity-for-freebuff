@@ -104,9 +104,9 @@ def normalized_accessibility_text(values: list[str]) -> str:
     return " ".join(normalized)
 
 
-# The desktop can observe its pending request just before Compose has published the phone's
-# pairing card to UIAutomator. Poll the screen instead of taking a racy single snapshot.
-sas_deadline = time.time() + 30
+# The pairing card is below the connection form in a vertical scroll container. Scroll the
+# actual viewport while polling; otherwise UIAutomator can only see the form and never the SAS.
+sas_deadline = time.time() + 45
 visible: list[str] = []
 digits_visible = False
 emoji_visible = False
@@ -119,10 +119,13 @@ while time.time() < sas_deadline:
     emoji_visible = expected_emoji in rendered
     if digits_visible and emoji_visible:
         break
+    run(["adb", "shell", "input", "swipe", "500", "1400", "500", "500", "350"],
+        check=False, timeout=10)
     time.sleep(0.5)
 else:
     raise RuntimeError(
-        "Android pairing UI did not expose the exact desktop SAS within 30 seconds "
+        "Android pairing UI did not expose the exact desktop SAS while scrolling the "
+        "connection page within 45 seconds "
         f"(digits_visible={digits_visible}, emoji_visible={emoji_visible}, "
         f"accessible_text={visible!r})"
     )
