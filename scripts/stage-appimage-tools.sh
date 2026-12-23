@@ -3,7 +3,7 @@
 # Packages are extracted from Ubuntu 22.04 in a disposable container; no host packages are installed.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/build/appimage-tools"
 REVISION="1"
 
@@ -12,7 +12,7 @@ if [ -f "$OUT/.complete" ] && grep -qx "$REVISION" "$OUT/.complete"; then
   exit 0
 fi
 
-ENGINE="\${CONTAINER_ENGINE:-}"
+ENGINE="${CONTAINER_ENGINE:-}"
 if [ -z "$ENGINE" ]; then
   if command -v podman >/dev/null 2>&1; then
     ENGINE=podman
@@ -44,8 +44,8 @@ for package in wtype ydotool wf-recorder network-manager-gnome; do
     optional_packages+=("$package")
   fi
 done
-if [ "\${#optional_packages[@]}" -gt 0 ]; then
-  apt-get install -y --no-install-recommends "\${optional_packages[@]}"
+if [ "${#optional_packages[@]}" -gt 0 ]; then
+  apt-get install -y --no-install-recommends "${optional_packages[@]}"
 fi
 
 BIN_DIR=/out/usr/lib/continuity-tools/bin
@@ -58,7 +58,7 @@ tools=(
   pw-cli wpa_cli wl-copy wl-paste xclip
   wtype ydotool ydotoold wf-recorder nm-connection-editor
 )
-for tool in "\${tools[@]}"; do
+for tool in "${tools[@]}"; do
   source="$(command -v "$tool" || true)"
   if [ -z "$source" ]; then
     echo "Optional host client not included by this Ubuntu package set: $tool"
@@ -74,19 +74,24 @@ for tool in "\${tools[@]}"; do
     echo "$deps" >&2
     exit 1
   fi
-  while IFS= read -r library; do
+  while IFS= read -r dependency_line; do
+    library=""
+    for item in $dependency_line; do
+      case "$item" in /*) library="$item"; break ;; esac
+    done
+    [ -n "$library" ] || continue
     [ -f "$library" ] || continue
-    base="\${library##*/}"
+    base="${library##*/}"
     case "$base" in
       libc.so.6|ld-linux*.so.*|libm.so.6|libpthread.so.0|libdl.so.2|librt.so.1|libresolv.so.2|libutil.so.1|libnss_*.so.*)
         continue
         ;;
     esac
     [ -e "$LIB_DIR/$base" ] || install -m0644 "$library" "$LIB_DIR/$base"
-  done < <(awk '/=> \\/[^ ]+/ {print $3} /^\\// {print $1}' <<<"$deps" | sort -u)
+  done <<<"$deps"
 done
 
-packages="$(dpkg-query -W -f='\${binary:Package}\\n' | sort -u)"
+packages="$(dpkg-query -W -f='${binary:Package}\n' | sort -u)"
 while IFS= read -r package; do
   [ -n "$package" ] || continue
   copyright="/usr/share/doc/$package/copyright"
@@ -98,7 +103,7 @@ done <<<"$packages"
 {
   echo "Base: ubuntu:22.04 (x86_64)"
   echo "Packages:"
-  dpkg-query -W -f='\${binary:Package}=\${Version}\\n' | sort
+  dpkg-query -W -f='${binary:Package}=${Version}\n' | sort
   echo
   echo "Bundled commands:"
   sort /out/tools.txt
