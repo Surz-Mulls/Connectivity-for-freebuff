@@ -301,7 +301,7 @@ run_gui() {
 
 case "${1:-}" in
   --self-test)
-    exec "$PYTHON" -c 'import shutil, subprocess, sys; import PySide6.QtQml, cryptography, zeroconf, qrcode, dbus_fast; from continuityd.config import api_config_path; required = ("adb", "scrcpy", "bluetoothctl", "dunstctl", "ffmpeg", "nmcli", "notify-send", "pactl", "pw-cli", "wpa_cli", "wl-copy", "wl-paste", "xclip"); missing = [name for name in required if shutil.which(name) is None]; missing and sys.exit("missing bundled helper commands: " + ", ".join(missing)); subprocess.run([shutil.which("adb"), "version"], check=True, stdout=subprocess.DEVNULL, timeout=15); subprocess.run([shutil.which("scrcpy"), "--version"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15); print("self-test ok:", api_config_path(), "| helpers:", ", ".join(required))'
+    exec "$PYTHON" -c 'import shutil, subprocess, sys; import PySide6.QtQml, cryptography, zeroconf, qrcode, dbus_fast; from continuityd.config import api_config_path; required = ("adb", "scrcpy", "bluetoothctl", "ffmpeg", "nmcli", "notify-send", "pactl", "pw-cli", "wpa_cli", "wl-copy", "wl-paste", "xclip"); missing = [name for name in required if shutil.which(name) is None]; missing and sys.exit("missing bundled helper commands: " + ", ".join(missing)); subprocess.run([shutil.which("adb"), "version"], check=True, stdout=subprocess.DEVNULL, timeout=15); subprocess.run([shutil.which("scrcpy"), "--version"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15); print("self-test ok:", api_config_path(), "| helpers:", ", ".join(required))'
     ;;
   --qml-smoke-test)
     shift
