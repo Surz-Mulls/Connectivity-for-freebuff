@@ -49,16 +49,16 @@ def main() -> int:
     missing: list[str] = []
     for path in qml_files:
         source = path.read_text(encoding="utf-8")
-        for name in sorted(set(re.findall(r"\\bTheme\\.([A-Za-z_][A-Za-z0-9_]*)", source))):
+        for name in sorted(set(re.findall(r"\bTheme\.([A-Za-z_][A-Za-z0-9_]*)", source))):
             if name not in declared:
                 missing.append(f"{path.relative_to(ROOT)}: Theme.{name}")
     if missing:
-        raise AssertionError("undefined Theme properties:\\n" + "\\n".join(missing))
+        raise AssertionError("undefined Theme properties:\n" + "\n".join(missing))
     print(f"PASS: all {len(qml_files)} QML files reference declared Theme properties")
 
     main_qml = (ROOT / "desktop" / "qml" / "Main.qml").read_text(encoding="utf-8")
     launcher = (ROOT / "desktop" / "qml_launcher.py").read_text(encoding="utf-8")
-    if "continuityApiConfig" not in main_qml or "setContextProperty(\\"continuityApiConfig\\"" not in launcher:
+    if "continuityApiConfig" not in main_qml or 'setContextProperty("continuityApiConfig"' not in launcher:
         raise AssertionError("private daemon API config is not handed to QML through context")
     if "file://" in main_qml or "QML_XHR_ALLOW_FILE_READ" in launcher:
         raise AssertionError("QML must not read private token files through local-file XHR")
