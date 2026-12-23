@@ -1,3 +1,13 @@
+## 2026-12-23 — port native safety regressions from manus
+
+- The manus branch was one commit ahead of the ChatGPT head at comparison time. I ported its targeted safety fixes without merging its APK binary or replacing ChatGPT history.
+- Android SAF imports now write into a unique hidden staging document, verify file length and SHA-256, then publish only after verification. Failed/partial transfers delete the staging document rather than leaving a truncated user file.
+- The daemon IPC server now holds a non-blocking per-user fcntl.flock for its lifetime. A second AppImage/daemon instance fails before it can unlink or replace the first instance's socket or bearer-token file; endpoint cleanup is performed only by the lock owner.
+- QR/deep-link address selection skips scoped link-local IPv6 endpoints that cannot be used by a QR client without an interface zone. mDNS still advertises scoped interface addresses for local discovery.
+- Added regressions for competing daemon startup, preservation of the live endpoint/token, clean restart, scoped IPv6 QR selection and the Android contacts permission requested by the UI.
+- Corrected Git executable bits for the Arch Distrobox build helper and browser native host entry point.
+- These changes require fresh Python, Android JVM, Android 15 emulator, AppImage and Arch Distrobox CI before release.
+
 ## 2026-12-23 — align AppImage compatibility floors with the expanded candidate
 
 - The expanded AppImage self-test now passes with bundled ADB, scrcpy, clipboard, notification, Bluetooth, audio and network helper clients, but the ELF guard correctly rejected the image because the added helper libraries raised the measured symbol floors.
