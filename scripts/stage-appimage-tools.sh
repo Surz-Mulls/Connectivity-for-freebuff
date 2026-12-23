@@ -65,6 +65,11 @@ for tool in "${tools[@]}"; do
     continue
   fi
   real="$(readlink -f "$source")"
+  magic="$(head -c4 "$real" | od -An -tx1 | tr -d ' \\n')"
+  if [ "$magic" != "7f454c46" ]; then
+    echo "Optional helper is not an ELF executable; leaving it to host capability detection: $tool"
+    continue
+  fi
   install -m0755 "$real" "$BIN_DIR/$tool"
   echo "$tool -> $real" >> /out/tools.txt
 
@@ -113,7 +118,7 @@ rm -f /out/tools.txt
 echo "1" > /out/.complete
 CONTAINER
 
-for required in bluetoothctl dunstctl ffmpeg nmcli notify-send pactl pw-cli wpa_cli wl-copy wl-paste xclip; do
+for required in bluetoothctl ffmpeg nmcli notify-send pactl pw-cli wpa_cli wl-copy wl-paste xclip; do
   test -x "$OUT/usr/lib/continuity-tools/bin/$required" || {
     echo "required AppImage helper was not staged: $required" >&2
     exit 1
