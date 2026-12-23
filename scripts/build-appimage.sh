@@ -172,15 +172,12 @@ run_gui() {
   cleanup_daemon() {
     if [ -z "$daemon_pid" ]; then return 0; fi
     kill -TERM "$daemon_pid" 2>/dev/null || true
-    attempt=0
-    while kill -0 "$daemon_pid" 2>/dev/null && [ "$attempt" -lt 20 ]; do
-      sleep 0.25
-      attempt=$((attempt + 1))
-    done
-    if kill -0 "$daemon_pid" 2>/dev/null; then
-      kill -KILL "$daemon_pid" 2>/dev/null || true
-    fi
+    # Bound shutdown without polling kill -0: an exited child remains a zombie until wait(2).
+    (sleep 5; kill -KILL "$daemon_pid" 2>/dev/null || true) &
+    killer_pid=$!
     wait "$daemon_pid" 2>/dev/null || true
+    kill "$killer_pid" 2>/dev/null || true
+    wait "$killer_pid" 2>/dev/null || true
     daemon_pid=""
   }
   trap cleanup_daemon EXIT
