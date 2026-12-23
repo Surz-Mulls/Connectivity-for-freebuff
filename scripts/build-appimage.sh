@@ -14,10 +14,10 @@ PY_VER="3.12"
 PYSIDE="6.12.0"
 # Whole-image minimums, measured across every bundled ELF (not just the interpreter).
 # docs/PINNED_TOOLING.md and README.md must state the same values.
-GLIBC_FLOOR="2.34"
-GLIBCXX_FLOOR="3.4.29"
+GLIBC_FLOOR="2.35"
+GLIBCXX_FLOOR="3.4.30"
 CXXABI_FLOOR="1.3.13"
-OPENSSL_FLOOR="3.0.0"   # no OPENSSL_ symbols are bundled today; enforced if one appears
+OPENSSL_FLOOR="3.0.3"
 PLATFORM_TOOLS_VERSION="37.0.3"
 PLATFORM_TOOLS_NAME="platform-tools_r37.0.3-linux.zip"
 PLATFORM_TOOLS_URL="https://dl.google.com/android/repository/$PLATFORM_TOOLS_NAME"

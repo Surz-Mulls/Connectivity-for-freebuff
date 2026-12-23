@@ -47,8 +47,8 @@ The AppImage bundles CPython, Python dependencies, PySide6/Qt, the QML client, G
 Android platform tools, scrcpy, and the command-line clients used by the implemented clipboard,
 notification, Bluetooth, audio, Wi-Fi and NetworkManager integrations. It starts its own bundled
 daemon and connects the UI automatically. It requires **glibc 2.35 or newer** (Ubuntu 22.04+,
-Debian 12+, current Arch), plus the bundled Qt libraries' **GLIBCXX 3.4.29** and **CXXABI 1.3.13**
-floors. The builder measures and enforces symbol floors across every bundled ELF file.
+Debian 12+, current Arch), plus the bundled Qt libraries' **GLIBCXX 3.4.30** and **CXXABI 1.3.13**
+and **OPENSSL 3.0.3** floors. The builder measures and enforces symbol floors across every bundled ELF file.
 
 The AppImage does not install or start the host OS's D-Bus, Wayland/X11 compositor, BlueZ,
 NetworkManager, PipeWire/PulseAudio, kernel or udev rules. Those services and USB permissions are

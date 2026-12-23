@@ -1,3 +1,10 @@
+## 2026-12-23 — align AppImage compatibility floors with the expanded candidate
+
+- The expanded AppImage self-test now passes with bundled ADB, scrcpy, clipboard, notification, Bluetooth, audio and network helper clients, but the ELF guard correctly rejected the image because the added helper libraries raised the measured symbol floors.
+- GitHub Actions scanned 567 ELF files and measured GLIBC 2.35 (`libavcodec.so.58`), GLIBCXX 3.4.30 (`libicuuc.so.70`), CXXABI 1.3.13 (`libstdc++.so.6`) and OPENSSL 3.0.3 (`libcrypto.so.3`).
+- Updated the builder's enforced floors and README/install/pinned-tooling documentation to those exact values. This narrows the minimum runtime baseline to glibc 2.35 and GLIBCXX 3.4.30; it is not silently described as an older-compatible AppImage.
+- Still requires clean AppImage launch/QML smoke and Ubuntu 22.04 + Arch image-container tests on the new commit, as well as the Android 15 emulator and Arch Distrobox jobs.
+
 ## 2026-12-23 — make Android JSON-null reply correlation explicit and diagnose ping failures
 
 - Android 15 now boots, installs and launches the APK, displays the exact SAS, and completes mutual SAS approval. The desktop reports a trusted connected peer; the remaining post-pair ping timed out after five seconds.
