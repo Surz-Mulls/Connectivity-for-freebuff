@@ -74,6 +74,31 @@ def _ui_text(value: str) -> str:
     return normalized.replace("\ufe0e", "").replace("\ufe0f", "").replace("\u200d", "")
 
 
+def _sas_missing(sas: dict, visible: list[str]) -> tuple[bool, list[str]]:
+    visible_text = _ui_text("\n".join(visible))
+    missing = [symbol for symbol in sas["emoji"]
+               if _ui_text(symbol) not in visible_text]
+    return sas["digits"] not in visible_text, missing
+
+
+def wait_for_sas(sas: dict, timeout: int = 30) -> list[str]:
+    """Wait for Compose to publish the pairing card to Android accessibility services."""
+    deadline = time.time() + timeout
+    last_visible: list[str] = []
+    while time.time() < deadline:
+        _root, last_visible = dump_ui()
+        missing_digits, missing_symbols = _sas_missing(sas, last_visible)
+        if not missing_digits and not missing_symbols:
+            return last_visible
+        time.sleep(1)
+    missing_digits, missing_symbols = _sas_missing(sas, last_visible)
+    raise RuntimeError(
+        "Android SAS did not render or match the desktop SAS: "
+        f"digits_present={not missing_digits}, missing_symbols={missing_symbols}, "
+        f"visible={last_visible!r}"
+    )
+
+
 env = os.environ.copy()
 url = "continuity://pair?host=10.0.2.2&port=47820"
 print("Launching Continuity pairing deep link on Android emulator", flush=True)
@@ -99,17 +124,7 @@ if not pending:
 request = pending[0]
 print("Desktop received an Android pairing request", flush=True)
 sas = request["sas"]
-root, visible = dump_ui()
-digits = sas["digits"]
-visible_text = _ui_text("\n".join(visible))
-missing_symbols = [symbol for symbol in sas["emoji"]
-                   if _ui_text(symbol) not in visible_text]
-if digits not in visible_text or missing_symbols:
-    raise RuntimeError(
-        "Android SAS does not match the desktop SAS: "
-        f"digits_present={digits in visible_text}, missing_symbols={missing_symbols}, "
-        f"visible={visible!r}"
-    )
+wait_for_sas(sas)
 print("Android and desktop SAS digits/emojis match", flush=True)
 tap_label("They match")
 
