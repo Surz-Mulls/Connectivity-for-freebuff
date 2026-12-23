@@ -7,13 +7,13 @@ WORKFLOW = (ROOT / ".github/workflows/release-candidate.yml").read_text()
 
 
 def test_dedicated_release_push_trigger_is_present():
-    assert "branches: [release/v0.1.0-test.10]" in WORKFLOW
+    assert "branches: [release/v0.1.0-test.11]" in WORKFLOW
     assert "github.event_name == 'push'" in WORKFLOW
-    assert "refs/heads/release/v0.1.0-test.10" in WORKFLOW
+    assert "refs/heads/release/v0.1.0-test.11" in WORKFLOW
 
 
 def test_push_publication_resolves_a_tag_without_workflow_inputs():
-    assert "RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.10' }}" in WORKFLOW
+    assert "RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.11' }}" in WORKFLOW
     publish = WORKFLOW.split("  publish:\n", 1)[1]
     assert 'path: dist/release/${{ env.RELEASE_TAG }}' in publish
     assert '--local "dist/release/$RELEASE_TAG"' in publish

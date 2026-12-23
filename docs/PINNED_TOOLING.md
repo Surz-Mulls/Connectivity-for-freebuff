@@ -72,20 +72,38 @@ was built for. It is *not* the image floor: PySide6's Qt libraries need newer sy
 
 ## Whole-image runtime symbol floors
 
-Measured on 2026-11-21 by `scripts/check-appimage-glibc.py` against the published
-`v0.1.0-test.3` AppImage over **312 ELF files**. The scanner now measures all four
-families; the builder passes and enforces the same constants:
+Measured in GitHub Actions on 2026-12-23 by `scripts/check-appimage-glibc.py` against
+the AppImage candidate built from the `ChatGPT` branch over **567 ELF files**. The expanded
+candidate now includes ADB, scrcpy and shared libraries for the bundled Linux integration
+clients; these introduce additional symbol requirements beyond the earlier test.3 image:
 
-| Family | Measured highest | Documented floor | Worst file |
+| Family | Measured highest | Enforced floor | Worst file |
 |---|---|---|---|
-| `GLIBC_` | **2.34** | 2.34 | `PySide6/Qt/lib/libQt6Core.so.6` |
-| `GLIBCXX_` | **3.4.29** | 3.4.29 | `PySide6/Qt/lib/libQt6Core.so.6` |
-| `CXXABI_` | **1.3.13** | 1.3.13 | `PySide6/Qt/lib/libQt6Concurrent.so.6` |
-| `OPENSSL_` | not present | 3.0.0 if one appears | — |
+| `GLIBC_` | **2.35** | 2.35 | `usr/lib/continuity-tools/lib/libavcodec.so.58` |
+| `GLIBCXX_` | **3.4.30** | 3.4.30 | `usr/lib/continuity-tools/lib/libicuuc.so.70` |
+| `CXXABI_` | **1.3.13** | 1.3.13 | `usr/lib/continuity-tools/lib/libstdc++.so.6` |
+| `OPENSSL_` | **3.0.3** | 3.0.3 | `usr/lib/continuity-tools/lib/libcrypto.so.3` |
 
-The documented floors are `GLIBC_FLOOR=2.34`, `GLIBCXX_FLOOR=3.4.29`,
-`CXXABI_FLOOR=1.3.13` and `OPENSSL_FLOOR=3.0.0` in `scripts/build-appimage.sh`;
-the builder fails if any family exceeds its floor. Supported baseline remains Ubuntu
-22.04+, Debian 12+, current Arch (glibc 2.34+ and libstdc++ with GLIBCXX 3.4.29).
-This is an environment test, not a clean-machine test; CI runs the same AppImage on
-`ubuntu:22.04` and `archlinux:latest` in the `appimage-images` job.
+The enforced constants are `GLIBC_FLOOR=2.35`, `GLIBCXX_FLOOR=3.4.30`,
+`CXXABI_FLOOR=1.3.13` and `OPENSSL_FLOOR=3.0.3` in `scripts/build-appimage.sh`;
+the builder fails if any family exceeds its floor. The stated baseline is Ubuntu 22.04+,
+Debian 12+ and current Arch (glibc 2.35+ and libstdc++ with GLIBCXX 3.4.30).
+CI also runs the same image on `ubuntu:22.04` and `archlinux:latest` in `appimage-images`;
+that runtime test is required before publication.
+
+## AppImage system integration clients
+
+The AppImage bundles the external command-line clients used by implemented desktop integrations.
+Their non-glibc shared libraries are staged from the Ubuntu 22.04 x86_64 package set by
+`scripts/stage-appimage-tools.sh`, with copyright files retained inside the image. The host still
+provides its own D-Bus, Wayland/X11 compositor, BlueZ, NetworkManager, PipeWire/PulseAudio and
+kernel/USB permissions; the AppImage uses those services rather than installing or starting them.
+
+| Component | Version / source | Integrity |
+|---|---|---|
+| Android SDK Platform Tools | r37.0.3, Google `platform-tools_r37.0.3-linux.zip` | SHA-256 `214548146cadb2ca3508143d8a1d4be4c59de5bb837253e3ede89ed74cf450d1` |
+| scrcpy | Genymobile v5.2 Linux x86_64 static release | SHA-256 `b5a13b73dd82d39dd2816b68e28c2f1ef8944d116b29b21b7f0ffd4cda174a9d` |
+| System CLI clients | Ubuntu 22.04 packages: BlueZ, Dunst, FFmpeg, libnotify, NetworkManager, PipeWire, PulseAudio utilities, wl-clipboard, wpa_supplicant and xclip | Package versions recorded in the AppImage staging manifest |
+
+The builder verifies both downloaded archives before extraction and verifies the AppImage's ELF
+symbol floors after bundling every executable and shared library.

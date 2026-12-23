@@ -124,6 +124,42 @@ def main() -> int:
         assert report.failures == 0, report.failures
         print("  ok: distinct asset names still download normally")
 
+    # ---------------------------------------------------------------- AppImage helper wrappers
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        wrapper_dir = root / "usr/bin"
+        wrapper_dir.mkdir(parents=True)
+        # Cover generic helper wrappers, ADB/fastboot library overrides and scrcpy's
+        # server-path override. The expected file must match the builder byte-for-byte.
+        for name in ("bluetoothctl", "nmcli", "adb", "fastboot", "scrcpy"):
+            target = root / MODULE.APPIMAGE_WRAPPER_TARGETS[name]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"\x7fELF" + b"\x00" * 32)
+            wrapper = wrapper_dir / name
+            expected = MODULE.expected_appimage_wrapper(name)
+            assert expected is not None
+            wrapper.write_bytes(expected)
+            wrapper.chmod(0o755)
+            assert MODULE.is_safe_appimage_wrapper(wrapper, root), name
+        print("  ok: generic, ADB, fastboot and scrcpy wrappers match the builder exactly")
+
+        wrapper.write_text("#!/bin/sh\necho unsafe\n", encoding="utf-8")
+        wrapper.chmod(0o755)
+        assert not MODULE.is_safe_appimage_wrapper(wrapper, root)
+        print("  ok: modified helper wrappers are rejected")
+
+        unknown = wrapper_dir / "unknown"
+        unknown.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        unknown.chmod(0o755)
+        assert not MODULE.is_safe_appimage_wrapper(unknown, root)
+        print("  ok: unknown executable scripts are rejected")
+
+        wrapper.write_bytes(expected)
+        wrapper.chmod(0o644)
+        assert not MODULE.is_safe_appimage_wrapper(wrapper, root)
+        print("  ok: non-executable helper wrappers are rejected")
+
+
     # ---------------------------------------------------------------- every validation report
     with tempfile.TemporaryDirectory() as tmp:
         directory = pathlib.Path(tmp)

@@ -73,7 +73,7 @@ Item {
         CheckBox {
             text: "Local desktop DND (dunst adapter)"
             enabled: !!page.dnd.available
-            checked: page.dnd.available && !!page.dnd.active
+            checked: !!page.dnd.available && !!page.dnd.active
             onToggled: page.command("dnd.local", { enabled: checked }, function (result) {
                 page.dndResult = "Local DND is now " + (result.active ? "on" : "off") + "."
             })

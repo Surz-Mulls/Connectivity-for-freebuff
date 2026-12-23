@@ -43,12 +43,22 @@ WantedBy=default.target
 
 ## Linux packages: AppImage runtime floors
 
-The AppImage is self-contained for Python and Qt, but it is not static: it requires **glibc 2.34 or
-newer** (Ubuntu 22.04+, Debian 12+, current Arch), and the bundled Qt libraries require
-**GLIBCXX 3.4.29** and **CXXABI 1.3.13** from libstdc++. All floors are measured across every
-bundled ELF file and enforced by the builder; no `OPENSSL_` symbols are bundled today. This is not
-a promise for older distributions, and the defective
-`v0.1.0-test.1`/`v0.1.0-test.2` AppImages should not be used at all (see
+The AppImage bundles CPython, Python dependencies, PySide6/Qt, the QML client, Google's
+Android platform tools, scrcpy, and the command-line clients used by the implemented clipboard,
+notification, Bluetooth, audio, Wi-Fi and NetworkManager integrations. It starts its own bundled
+daemon and connects the UI automatically. It requires **glibc 2.35 or newer** (Ubuntu 22.04+,
+Debian 12+, current Arch), plus the bundled Qt libraries' **GLIBCXX 3.4.30** and **CXXABI 1.3.13**
+and **OPENSSL 3.0.3** floors. The builder measures and enforces symbol floors across every bundled ELF file.
+
+The AppImage does not install or start the host OS's D-Bus, Wayland/X11 compositor, BlueZ,
+NetworkManager, PipeWire/PulseAudio, kernel or udev rules. Those services and USB permissions are
+part of the Linux desktop environment. Wireless ADB avoids USB udev permissions when Android
+wireless debugging is already authorised. Optional host-specific integrations (such as Hyprland's
+`hyprctl`, RQuickShare and notification-daemon-specific controls) remain capability-detected rather
+than installing or launching third-party desktop services. The exact helper package versions and
+third-party licence notices are recorded inside the AppImage build manifest.
+
+The defective `v0.1.0-test.1`/`v0.1.0-test.2` AppImages should not be used (see
 `docs/RELEASE_CORRECTIONS.md`).
 
 ## Desktop: Qt 6 QML UI
@@ -82,15 +92,14 @@ Nothing under `~/.config/quickshell` is modified by any script in this repo.
 
 The desktop client is an ordinary Qt 6 window; on Hyprland it runs natively on Wayland and needs the
 Wayland platform plugin (`qt6-wayland`), the Wayland clipboard tools (`wl-clipboard`) and
-`libnotify` for `notify-send`. The Arch package `continuity` declares all of them as dependencies:
+`libnotify` for `notify-send` in the Arch package and portable archive. The AppImage bundles those clients. The Arch package `continuity` declares all of them as dependencies:
 
 ```
 sudo pacman -S --needed qt6-declarative qt6-base qt6-wayland wl-clipboard libnotify
 ```
 
-Without `wl-clipboard` the daemon has no clipboard backend on Wayland (`continuityctl diagnostics`
-reports the clipboard check as unavailable); without `libnotify` mirrored phone notifications are not
-shown on the desktop. `xclip` is only used on an X11 session.
+Without those clients the portable/Arch package has no clipboard or desktop-notification backend;
+the AppImage bundles `wl-copy`, `wl-paste`, `notify-send` and `xclip`. `xclip` is used only on X11.
 
 The session D-Bus surface (`io.continuity.Daemon`) needs `python-dbus-fast`; without it, the
 snapshot reports `dbus.available: false` and the Unix socket/CLI keep working. Arch may not carry

@@ -109,7 +109,7 @@ Item {
                 CheckBox {
                     id: audioBox
                     text: "Request output audio"
-                    enabled: page.probe.scrcpy && page.probe.scrcpy.supports_audio_source === true
+                    enabled: !!(page.probe.scrcpy && page.probe.scrcpy.supports_audio_source === true)
                 }
 
                 RowLayout {
@@ -121,12 +121,12 @@ Item {
                     }
                     Button {
                         text: "Start window"
-                        enabled: page.status.privacy && page.status.privacy.adb_enabled
+                        enabled: !!(page.status.privacy && page.status.privacy.adb_enabled)
                         onClicked: page.startSession()
                     }
                     Button {
                         text: "Start mirror"
-                        enabled: page.status.privacy && page.status.privacy.adb_enabled
+                        enabled: !!(page.status.privacy && page.status.privacy.adb_enabled)
                         onClicked: page.command("dex.start", {
                             mode: "mirror",
                             serial: deviceBox.currentIndex >= 0

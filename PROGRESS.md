@@ -1,3 +1,86 @@
+## 2026-12-23 — correct verifier fixture escape sequences
+
+- Reviewed the newly added wrapper verifier test before relying on it. The first edit had over-escaped Python literals: the expected wrapper contained backslash-n text instead of newline bytes, and the ELF fixture contained literal backslash-x characters instead of the ELF magic bytes.
+- Corrected the Python source escape levels so expected wrappers are compared byte-for-byte against actual shell files and test targets start with real ELF magic. The security checks remain exact allowlist + executable mode + no symlink + bundled ELF target.
+
+## 2026-12-23 — allow only exact bundled-helper wrappers in the release verifier
+
+- The first test.11 release build produced a valid AppImage and passed its in-image launch test, but the release verifier rejected the shell wrappers that intentionally expose bundled helper binaries from AppImage usr/bin.
+- Updated the verifier with an explicit allowlist of helper names and exact generated wrapper bodies. It checks executable mode, rejects symlinks and modified/unknown scripts, verifies the expected in-image target exists and is ELF, and continues to require the CPython runtime itself to be ELF.
+- Added offline verifier regressions for a valid ADB wrapper, a modified wrapper, an unknown script, and a non-executable wrapper. No verifier rule was weakened for arbitrary scripts.
+- The first release workflow run stopped before upload; no release/tag was published. The corrected verifier needs fresh Python and release-candidate validation before publication.
+
+## 2026-12-23 — make Android 15 post-test crash guard compatible with emulator runner
+
+- On Android 15, the functional journey passed: APK installed/launched; phone and desktop showed matching SAS; mutual approval succeeded; trusted/connected state was observed; desktop ping received a response.
+- The job was reported failed only after the test because reactivecircus/android-emulator-runner executes the supplied script as individual POSIX shell commands. The multiline if/then/fi crash guard was split and dash reported an unexpected end of file.
+- Replaced the compound guard with a single negated grep pipeline. It still fails the job when logcat contains FATAL EXCEPTION or the app process crash marker, while allowing the successful pairing run to finish.
+- New run required to confirm the emulator job itself reports green.
+
+## 2026-12-23 — port native safety regressions from manus
+
+- The manus branch was one commit ahead of the ChatGPT head at comparison time. I ported its targeted safety fixes without merging its APK binary or replacing ChatGPT history.
+- Android SAF imports now write into a unique hidden staging document, verify file length and SHA-256, then publish only after verification. Failed/partial transfers delete the staging document rather than leaving a truncated user file.
+- The daemon IPC server now holds a non-blocking per-user fcntl.flock for its lifetime. A second AppImage/daemon instance fails before it can unlink or replace the first instance's socket or bearer-token file; endpoint cleanup is performed only by the lock owner.
+- QR/deep-link address selection skips scoped link-local IPv6 endpoints that cannot be used by a QR client without an interface zone. mDNS still advertises scoped interface addresses for local discovery.
+- Added regressions for competing daemon startup, preservation of the live endpoint/token, clean restart, scoped IPv6 QR selection and the Android contacts permission requested by the UI.
+- Corrected Git executable bits for the Arch Distrobox build helper and browser native host entry point.
+- These changes require fresh Python, Android JVM, Android 15 emulator, AppImage and Arch Distrobox CI before release.
+
+## 2026-12-23 — align AppImage compatibility floors with the expanded candidate
+
+- The expanded AppImage self-test now passes with bundled ADB, scrcpy, clipboard, notification, Bluetooth, audio and network helper clients, but the ELF guard correctly rejected the image because the added helper libraries raised the measured symbol floors.
+- GitHub Actions scanned 567 ELF files and measured GLIBC 2.35 (`libavcodec.so.58`), GLIBCXX 3.4.30 (`libicuuc.so.70`), CXXABI 1.3.13 (`libstdc++.so.6`) and OPENSSL 3.0.3 (`libcrypto.so.3`).
+- Updated the builder's enforced floors and README/install/pinned-tooling documentation to those exact values. This narrows the minimum runtime baseline to glibc 2.35 and GLIBCXX 3.4.30; it is not silently described as an older-compatible AppImage.
+- Still requires clean AppImage launch/QML smoke and Ubuntu 22.04 + Arch image-container tests on the new commit, as well as the Android 15 emulator and Arch Distrobox jobs.
+
+## 2026-12-23 — make Android JSON-null reply correlation explicit and diagnose ping failures
+
+- Android 15 now boots, installs and launches the APK, displays the exact SAS, and completes mutual SAS approval. The desktop reports a trusted connected peer; the remaining post-pair ping timed out after five seconds.
+- Hardened the Android session reader so it routes reply_to only when the decoded JSON value is a non-empty String. A JSON null is not a response ID and must continue through normal message dispatch. Added JVM coverage for missing, null, empty and populated correlation IDs.
+- Improved the emulator failure report to include the ping command response, the desktop post-failure status, and the Android logcat tail. This will distinguish a request-dispatch issue from a live session/transport drop if the timeout persists.
+- This is a regression-fix candidate; Android 15 end-to-end ping must still pass before release.
+
+## 2026-12-23 — pass the staging script into the Podman container
+
+- The first helper staging attempt pulled the Ubuntu 22.04 image but produced an empty tool directory. Root cause: `podman run` was called with `bash -s` but without `-i`, so the heredoc script was not attached to the container's stdin; the empty shell exited successfully and the subsequent required-tool validation correctly failed.
+- Added `-i` to the container invocation so the package installation, dependency collection and licence manifest script is actually executed. The build continues to fail closed if any required client is missing.
+
+## 2026-12-23 — bundle Linux command-line clients into the AppImage
+
+- The previous AppImage bundled Python and Qt and owned the daemon/UI lifecycle, but app features still called host commands such as `adb`, `scrcpy`, `wl-copy`, `notify-send`, `bluetoothctl`, `pactl` and `nmcli`. That required separate package installs and did not satisfy the one-file app expectation.
+- Added a build-time staging script that uses Docker or Podman to extract the needed client binaries and non-glibc shared libraries from Ubuntu 22.04 into the AppImage. The build host is not modified. It includes ADB and scrcpy from checksum-verified upstream archives, plus BlueZ, Dunst, FFmpeg, libnotify, NetworkManager, PipeWire, PulseAudio utilities, wl-clipboard, wpa_supplicant and xclip clients. Optional `wtype`, `ydotool`, `wf-recorder` and `nm-connection-editor` are included when the staging distro provides them.
+- The AppImage adds private command wrappers to `PATH` for the bundled helpers. Its self-test now requires the core helper commands and executes `adb version` plus `scrcpy --version`; the all-ELF floor scanner validates the added executables/libraries.
+- Kept host-owned services outside the image: Linux kernel, D-Bus, compositor/display server, BlueZ daemon, NetworkManager daemon, PipeWire/PulseAudio daemon, and USB/udev permission policy. These are OS interfaces, not additional Continuity apps. Host-specific utilities and features not implemented end-to-end (for example RQuickShare UI control and authenticated second-screen video transport) remain explicitly capability-limited.
+- Scrcpy v5.2 and Android Platform Tools r37.0.3 are pinned and verified before extraction. System package versions and licence notices are recorded in the image staging manifest. CI will test the expanded AppImage on Ubuntu 22.04 and Arch before release.
+
+## 2026-12-23 — make the AppImage QML smoke verify a live authenticated API response
+
+- The first QML API handoff fix successfully removed the local-file XHR warning and loaded the private token/port into the QML process, but the smoke test incorrectly assumed PySide exposes a JavaScript object as a Python `dict`; it did not observe the JS property in its Python-side type check.
+- Replaced that type-dependent check with an explicit QML `apiStatusReceived` boolean set only after an HTTP 200 response. The smoke test now runs a bounded Qt event loop to dispatch XMLHttpRequest callbacks and reports the QML `lastError` if the daemon does not answer.
+- Corrected the remaining second DeX `enabled` expression (the first patch changed only the first matching occurrence) so missing status values are always coerced to `false`.
+
+## 2026-12-23 — scroll Android pairing page to the SAS approval card
+
+- The first SAS UI retry showed that the Compose prompt had not actually been inspected: `ConnectionTab` is hosted in a vertically scrollable column, and the Confirm pairing card appears below the connection form. The smoke test scrolled to the connect control, then polled only the current viewport without scrolling again.
+- Updated the Android 15 smoke test to scroll the connection page while it waits for the exact six-digit and four-emoji SAS. Unicode normalization is retained, and no approval occurs unless both values are visible and match the desktop's pending pairing request.
+- The previous run did successfully boot Android 15, install and launch the APK, initiate the deep link and cause the desktop to receive the pairing request. It failed at the viewport/SAS assertion; mutual approval, trusted state and ping remain unverified until the new run completes.
+
+## 2026-12-23 — remove QML startup warnings and protect API-token handoff\n\n- The packaged-QML smoke output exposed a disabled local-file XMLHttpRequest: QML attempted to read the daemon's private API token file directly, but Qt blocks local-file XHR by default. It also logged three `undefined`-to-bool warnings in DeX button enablement and one in the DND checkbox.\n- Moved the token-file read into `qml_launcher.py`: it verifies that the config is a regular file owned by the current user with no group/other permissions, parses the port/token, and injects them into QML as an in-process context property. The bearer token remains out of argv and QML no longer needs broad local-file read permission.\n- The QML smoke test now requires the API config to be present and the live daemon status to arrive through the HTTP bridge. It no longer treats merely creating a QML root object as a passing packaged UI test.\n- Coerced the DeX availability and DND checked expressions to actual booleans, preventing undefined values from reaching Qt Quick Controls.\n\n## 2026-12-23 — AppImage owns its complete daemon/UI launch lifecycle
+
+- The previous AppRun bundled CPython, Python dependencies, PySide6/Qt and QML, but its default branch launched only `qml_launcher.py`. That UI is a daemon client and would show `daemon not reachable` unless the user separately started `continuityd run`; this did not meet the one-file AppImage requirement.
+- AppRun now checks whether a working per-user daemon already exists. It reuses that daemon without taking ownership, or starts the daemon bundled inside the image, waits for the IPC health check, and launches the QML window. On GUI exit it sends SIGTERM and waits for the daemon it started; it never stops a daemon it did not start. Failure to start is reported with a private state-directory log.
+- Added an isolated-home AppImage integration test that runs the packaged QML smoke test, proves the bundled daemon is available during launch, and checks that the image does not leave its owned daemon running afterward. CI runs this against the actual built AppImage.
+- The normal desktop requirements (Linux kernel, glibc floor, graphics/display session and host desktop services) remain OS interfaces; the AppImage no longer requires a separately installed Continuity daemon, Python, PySide6 or Qt QML runtime.
+- Android/Distrobox test results are recorded separately; no release is published until the new full CI and runtime-integration runs are green.
+
+## 2026-12-23 — make Android SAS UI assertion race- and Unicode-safe
+
+- Latest Android 15 emulator run 51010761156 installed and launched the APK, tapped the pairing action, and observed the desktop pairing request. The smoke test then failed because it inspected the Android accessibility tree once and required the entire emoji sequence to be an exact single-node string.
+- The Android app renders the SAS through Compose text components; UIAutomator may expose the nodes after the desktop CLI first observes its pending request, and Android may include or omit Unicode variation selector-16 for emoji presentation.
+- Updated the smoke test to poll for up to 30 seconds and compare normalized accessible text (NFC, whitespace normalization, optional VS16 removal). It still requires the exact six-digit SAS and ordered four-emoji SAS to be visible before approving either side. Missing values fail with accessibility-tree diagnostics; no pairing validation step is skipped.
+- A fresh Android 15 emulator run is required before calling the pairing path green. No release is created from this unverified change.
+
 ## 2026-12-21 — remove stale macOS diagnostics from Linux emulator job
 
 - The KVM retry had retained a prior `sw_vers`/macOS CPU diagnostics step even after moving the job back to `ubuntu-24.04`. That would fail before KVM setup; removed it before accepting any run as valid.

@@ -1,6 +1,6 @@
 # Validation report — @TAG@
 
-Candidate `@TAG@`, built from commit `@COMMIT@` on branch `Grok` by release-candidate run
+Candidate `@TAG@`, built from commit `@COMMIT@` on branch `ChatGPT` by release-candidate run
 [`@RUN_ID@`](@RUN_URL@) on @DATE@.
 
 ## Release assets
@@ -19,21 +19,23 @@ Built once by the `build` job; the `publish` job downloads those exact bytes and
 | Android lint | executed in the build job (`:app:lintDebug`) |
 | Android debug APK | built by `:app:assembleDebug`; debug-signed; APK v2+ signature verified by the release verifier |
 | Linux packaging | `scripts/package-linux.sh`: AppImage, portable archive, desktop entry |
-| AppImage self-test | in-image `AppRun --self-test`, plus extraction/ELF/launcher checks by the verifier |
-| Whole-image runtime floors | measured across every bundled ELF; documented floors glibc **@GLIBC@**, GLIBCXX **3.4.29**, CXXABI **1.3.13**, OpenSSL 3.0.0 if present; builder fails above any |
+| AppImage launch/UI | real AppImage run with private state: bundled daemon autostart, QML load, authenticated daemon-status response, and owned-daemon cleanup; plus in-image helper self-test and extraction/ELF/launcher checks |
+| Whole-image runtime floors | measured across every bundled ELF; documented floors glibc **@GLIBC@**, GLIBCXX **3.4.30**, CXXABI **1.3.13**, OpenSSL **3.0.3**; builder fails above any |
 | Desktop entries | application entry via `desktop-file-validate` and the project validator; KDE service via the project validator |
 | Arch package | genuine `makepkg` build in an `archlinux:latest` container, metadata verified, `pacman -U` installed, post-install checks run |
 | Release verifier | `tools/verify_release.py --local ... --expect-commit @COMMIT@` (this job) |
 
-Base-image compatibility is a separate `ci` job (`appimage-images`) that runs the uploaded AppImage
-on `ubuntu:22.04` and `archlinux:latest`. Branch CI on this commit: @CI_RUN_TEXT@.
+Base-image compatibility is a separate `ci` job (`appimage-images`) that runs the same-source AppImage
+on `ubuntu:22.04` and `archlinux:latest`. Android 15 emulator pairing/approval/trusted-state/ping is
+also required in branch CI. Branch CI on this commit: @CI_RUN_TEXT@.
 
 ## Hardware and clean-machine limits
 
-No Mi 12 / HyperOS, Hyprland, Quickshell, Dolphin or KDE Connect session was available to the
-builder. The APK is not device-tested; the AppImage is not launched on a full desktop session; the
-Arch package is installed in a container, not on the target laptop. Those rows remain
-`implemented-unverified`/`blocked`. The user steps are in `docs/USER_VALIDATION.md`.
+No physical Mi 12 / HyperOS, Hyprland, Quickshell, Dolphin or KDE Connect session was available.
+The APK passes the Android 15 emulator journey, but a physical phone and real Wi-Fi/Bluetooth
+conditions remain untested. The AppImage is exercised offscreen and in clean Ubuntu/Arch containers,
+not a full user desktop; the Arch package is installed in a real Arch Distrobox, not on the target
+laptop. Those hardware/desktop rows remain `implemented-unverified`/`blocked`.
 
 ## Old releases
 

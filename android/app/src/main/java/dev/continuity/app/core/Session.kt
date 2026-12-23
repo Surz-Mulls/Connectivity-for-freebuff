@@ -284,10 +284,8 @@ class ContinuitySession(
             if (type == Protocol.TYPE_JSON) {
                 val msg = JSONObject(String(payload))
                 Protocol.requireSupportedVersion(msg)
-                // org.json optString returns "null" for a JSON null, and the daemon sends
-                // "reply_to": null on requests; treat that as no reply target.
-                val replyTo = if (msg.isNull("reply_to")) "" else msg.optString("reply_to", "")
-                if (replyTo.isNotEmpty()) {
+                val replyTo = Protocol.replyTo(msg)
+                if (replyTo != null) {
                     pending.remove(replyTo)?.offer(msg)
                     continue
                 }

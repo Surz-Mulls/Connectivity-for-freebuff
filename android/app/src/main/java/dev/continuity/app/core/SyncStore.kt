@@ -6,6 +6,7 @@ import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.security.MessageDigest
+import java.util.UUID
 
 /**
  * SAF adapter for one user-selected tree. It never resolves a raw filesystem path and never asks
@@ -56,17 +57,30 @@ class SyncStore(private val context: Context, private val treeUri: Uri) {
         val parent = ensureParent(safe) ?: return false
         val existing = parent.findFile(name)
         if (existing != null && (!replace || existing.isDirectory)) return false
-        val document = existing ?: parent.createFile("application/octet-stream", name) ?: return false
-        val written = runCatching {
-            resolver.openOutputStream(document.uri, "wt")?.use { output ->
+        val expected = sha256(source) ?: return false
+        val stagingName = ".continuity-${UUID.randomUUID()}-$name.part"
+        val staged = parent.createFile("application/octet-stream", stagingName) ?: return false
+        val verified = runCatching {
+            resolver.openOutputStream(staged.uri, "wt")?.use { output ->
                 source.inputStream().use { input -> input.copyTo(output, SyncPolicy.CHUNK) }
             } ?: return false
-            document.length() == source.length()
+            staged.length() == source.length() && sha256(staged.uri) == expected
         }.getOrDefault(false)
-        if (!written) {
-            if (existing == null) document.delete()
+        if (!verified) {
+            staged.delete()
+            return false
         }
-        return written
+        // DocumentsProvider has no universal atomic replace API. Keep the old document intact
+        // through staging and verification; publish with delete+rename only after verification.
+        if (existing != null && !existing.delete()) {
+            staged.delete()
+            return false
+        }
+        val published = runCatching {
+            DocumentsContract.renameDocument(resolver, staged.uri, name) != null
+        }.getOrDefault(false)
+        if (!published) staged.delete()
+        return published
     }
 
     fun exportFile(rel: String, destination: File): Boolean {
@@ -138,6 +152,22 @@ class SyncStore(private val context: Context, private val treeUri: Uri) {
         }
         return current
     }
+
+    private fun sha256(file: File): String? = runCatching {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(SyncPolicy.CHUNK)
+            var total = 0L
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                total += read
+                if (total > SyncPolicy.MAX_FILE_BYTES) return null
+                digest.update(buffer, 0, read)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
 
     private fun sha256(uri: Uri): String? = runCatching {
         val digest = MessageDigest.getInstance("SHA-256")

@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 
 
@@ -89,22 +90,44 @@ print("Desktop received an Android pairing request", flush=True)
 sas = request["sas"]
 digits = sas["digits"]
 emoji = " ".join(sas["emoji"])
+
+
+def normalized_accessibility_text(values: list[str]) -> str:
+    """Join Compose accessibility nodes and ignore optional emoji variation selectors."""
+    normalized = []
+    for value in values:
+        # Android's font/accessibility stack may include or omit VS16 for the same emoji.
+        value = unicodedata.normalize("NFC", value).replace(chr(0xFE0F), "")
+        value = " ".join(value.split())
+        if value:
+            normalized.append(value)
+    return " ".join(normalized)
+
+
+# The pairing card is below the connection form in a vertical scroll container. Scroll the
+# actual viewport while polling; otherwise UIAutomator can only see the form and never the SAS.
+sas_deadline = time.time() + 45
 visible: list[str] = []
-matched = False
-for attempt in range(8):
+digits_visible = False
+emoji_visible = False
+while time.time() < sas_deadline:
     _, visible = dump_ui()
-    if digits in visible and emoji in visible:
-        matched = True
+    rendered = normalized_accessibility_text(visible)
+    expected_digits = normalized_accessibility_text([digits])
+    expected_emoji = normalized_accessibility_text([emoji])
+    digits_visible = expected_digits in rendered
+    emoji_visible = expected_emoji in rendered
+    if digits_visible and emoji_visible:
         break
-    if attempt < 7:
-        # The confirmation card sits below the connection cards; scroll to it.
-        run(["adb", "shell", "input", "swipe", "500", "1400", "500", "500", "350"],
-            check=False)
-        time.sleep(1)
-if not matched:
+    run(["adb", "shell", "input", "swipe", "500", "1400", "500", "500", "350"],
+        check=False, timeout=10)
+    time.sleep(0.5)
+else:
     raise RuntimeError(
-        f"Android SAS does not match the desktop SAS: expected digits {digits!r} "
-        f"and emoji {emoji!r}; visible texts: {visible!r}"
+        "Android pairing UI did not expose the exact desktop SAS while scrolling the "
+        "connection page within 45 seconds "
+        f"(digits_visible={digits_visible}, emoji_visible={emoji_visible}, "
+        f"accessible_text={visible!r})"
     )
 print("Android and desktop SAS digits/emojis match", flush=True)
 tap_label("They match")
@@ -125,7 +148,27 @@ while time.time() < deadline:
 else:
     raise RuntimeError("pairing did not produce a trusted connected device")
 
-run(["continuityctl", "ping", fingerprint, "--json"], timeout=20)
+ping_result = subprocess.run(
+    ["continuityctl", "ping", fingerprint, "--json"],
+    check=False, text=True, timeout=20,
+    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+)
+if ping_result.returncode != 0:
+    try:
+        after_ping_status = run(["continuityctl", "status", "--json"], timeout=5)
+    except Exception as exc:  # noqa: BLE001 - preserve ping failure diagnostics
+        after_ping_status = f"<status query failed: {exc}>"
+    try:
+        phone_logcat = run(["adb", "logcat", "-d", "-t", "500"], check=False, timeout=20)
+    except Exception as exc:  # noqa: BLE001 - preserve ping failure diagnostics
+        phone_logcat = f"<logcat query failed: {exc}>"
+    raise RuntimeError(
+        "desktop ping round-trip failed "
+        f"(exit={ping_result.returncode})\\n"
+        f"ping output:\\n{ping_result.stdout}\\n"
+        f"desktop status after ping:\\n{after_ping_status}\\n"
+        f"Android logcat tail:\\n{phone_logcat[-16000:]}"
+    )
 print("Desktop ping round-trip succeeded", flush=True)
 print("PASS: Android 15 emulator installed and launched the app, displayed the matching SAS, "
       "completed mutual approval, became trusted/connected, and answered a desktop ping.", flush=True)

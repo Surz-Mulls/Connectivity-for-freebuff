@@ -40,6 +40,15 @@ def qml(tokens: dict) -> str:
     lines.append(f"    readonly property int minTouch: {tokens['control']['min_touch_dp']}")
     for name, value in tokens["type"]["scale_sp"].items():
         lines.append(f"    readonly property int font{name.capitalize()}: {value}")
+    # Preserve the lowercase spellings used by the original QML pages. QML identifiers are
+    # case-sensitive, so these explicit aliases prevent undefined values in visual bindings.
+    for alias, target in {
+        "fontheadline": "fontHeadline",
+        "fontcaption": "fontCaption",
+        "fontbody": "fontBody",
+        "fonttitle": "fontTitle",
+    }.items():
+        lines.append(f"    readonly property int {alias}: {target}")
     lines.append(f'    readonly property string fontUi: "{tokens["type"]["family_ui"]}"')
     lines.append(f'    readonly property string fontMono: "{tokens["type"]["family_mono"]}"')
     for name, ref in tokens["state_colors"].items():

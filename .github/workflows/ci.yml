@@ -101,8 +101,10 @@ jobs:
             scripts/tests/test_build_arch_distrobox.sh \
             scripts/package-linux.sh \
             scripts/build-appimage.sh \
+            scripts/stage-appimage-tools.sh \
             scripts/tests/test_appimage_elf_guard.sh \
             scripts/tests/test_appimage_tool_pin.sh \
+            scripts/tests/test_appimage_autostart.sh \
             integrations/browser-extension/install.sh \
             integrations/browser-extension/uninstall.sh
       - name: Validate desktop entries
@@ -128,8 +130,13 @@ jobs:
             tools/verify_release.py \
             scripts/assemble-release.py \
             scripts/check-appimage-glibc.py \
+            scripts/generate-theme.py \
+            desktop/qml_launcher.py \
             scripts/tests/test_verify_release.py \
-            scripts/tests/test_check_appimage_glibc.py
+            scripts/tests/test_check_appimage_glibc.py \
+            scripts/tests/test_qml_theme.py
+          python3 scripts/generate-theme.py --check
+          python3 scripts/tests/test_qml_theme.py
           python3 tools/verify_release.py --help >/dev/null
           python3 scripts/tests/test_verify_release.py
           python3 scripts/tests/test_check_appimage_glibc.py
@@ -154,7 +161,7 @@ jobs:
           chmod +x dist/continuity-linux-x86_64.AppImage
           QT_QPA_PLATFORM=offscreen dist/continuity-linux-x86_64.AppImage --self-test
           # Load the actual QML UI to catch packaged imports and singleton-registration errors.
-          QT_QPA_PLATFORM=offscreen dist/continuity-linux-x86_64.AppImage --qml-smoke-test
+          bash scripts/tests/test_appimage_autostart.sh dist/continuity-linux-x86_64.AppImage
           # FUSE-free invocation must also work
           QT_QPA_PLATFORM=offscreen dist/continuity-linux-x86_64.AppImage --appimage-extract-and-run --self-test
           # A path containing spaces must still launch the same entry point.

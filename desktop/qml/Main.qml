@@ -20,8 +20,8 @@ ApplicationWindow {
     property var pendingTransfer: null
     property string apiToken: ""
     property int apiPort: 0
-    property string apiConfig: ""
     property string lastError: ""
+    property bool apiStatusReceived: false
     property string toast: ""
 
     function argValue(prefix) {
@@ -45,6 +45,7 @@ ApplicationWindow {
             if (xhr.status === 200) {
                 try {
                     root.status = JSON.parse(xhr.responseText)
+                    root.apiStatusReceived = true
                     root.lastError = ""
                     root.checkPrompts()
                 } catch (e) {
@@ -52,6 +53,8 @@ ApplicationWindow {
                 }
             } else if (xhr.status !== 0) {
                 root.lastError = "daemon refused the request (" + xhr.status + ")"
+            } else {
+                root.lastError = "daemon API connection failed (no HTTP response)"
             }
         }
         xhr.send()
@@ -89,27 +92,13 @@ ApplicationWindow {
         root.pendingTransfer = offers.length > 0 ? offers[0] : null
     }
 
-    // The daemon writes {"port":…,"token":…} to a 0600 runtime file. Reading it here keeps the
-    // bearer token out of argv, where any local process could read it from /proc/<pid>/cmdline.
-    function loadApiConfig(path) {
-        var xhr = new XMLHttpRequest()
-        try {
-            xhr.open("GET", "file://" + path, false)
-            xhr.send()
-            var data = JSON.parse(xhr.responseText)
-            apiPort = parseInt(data.port)
-            apiToken = String(data.token)
-        } catch (e) {
-            lastError = "cannot read the daemon token file: " + e
-        }
-    }
-
+    // qml_launcher reads the daemon's private 0600 token file and injects its contents as
+    // an in-process context property. The bearer token is never passed on the command line and
+    // QML does not need permission to read arbitrary local files.
     Component.onCompleted: {
-        apiConfig = argValue("--api-config=")
-        if (apiConfig !== "")
-            loadApiConfig(apiConfig)
-        else
-            apiPort = parseInt(argValue("--api-port="))
+        var config = continuityApiConfig || ({})
+        apiPort = Number(config.port || 0)
+        apiToken = String(config.token || "")
         if (!apiPort || apiToken === "")
             lastError = "No daemon token. Start the daemon, then launch with desktop/run-continuity.sh."
         refresh()
