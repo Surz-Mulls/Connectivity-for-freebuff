@@ -90,6 +90,10 @@ def wait_for_sas(sas: dict, timeout: int = 30) -> list[str]:
         missing_digits, missing_symbols = _sas_missing(sas, last_visible)
         if not missing_digits and not missing_symbols:
             return last_visible
+        # The connection form and pairing card share a scrollable tab; on the Pixel 2
+        # profile the card is below the initial viewport after the request is accepted.
+        run(["adb", "shell", "input", "swipe", "500", "1400", "500", "500", "350"],
+            check=False)
         time.sleep(1)
     missing_digits, missing_symbols = _sas_missing(sas, last_visible)
     raise RuntimeError(
