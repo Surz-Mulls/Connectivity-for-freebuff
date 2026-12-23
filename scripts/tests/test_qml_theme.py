@@ -30,7 +30,7 @@ def main() -> int:
     print("PASS: Theme.qml matches the canonical design tokens")
 
     declared = set(re.findall(
-        r"(?:readonly\\s+)?property\\s+[A-Za-z_][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)",
+        r"(?:readonly\s+)?property\s+[A-Za-z_][A-Za-z0-9_]*\s+([A-Za-z_][A-Za-z0-9_]*)",
         generated_theme,
     ))
     aliases = {
