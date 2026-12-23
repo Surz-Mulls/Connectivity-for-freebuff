@@ -297,6 +297,10 @@ def expected_appimage_wrapper(name: str) -> bytes | None:
         lines.append('export LD_LIBRARY_PATH="$HERE/usr/lib/android-platform-tools/lib64:$LD_LIBRARY_PATH"')
     elif name == "scrcpy":
         lines.append('export SCRCPY_SERVER_PATH="$HERE/usr/lib/scrcpy/scrcpy-server"')
+    else:
+        # The AppImage builder's heredoc always emits the optional extra line, even when
+        # it is empty. Preserve that exact blank line so wrapper verification is byte-accurate.
+        lines.append("")
     lines.append(f'exec "$HERE/{target}" "$@"')
     return ("\n".join(lines) + "\n").encode("utf-8")
 
