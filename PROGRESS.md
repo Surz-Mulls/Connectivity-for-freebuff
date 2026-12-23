@@ -1,3 +1,11 @@
+## 2026-12-23 — AppImage owns its complete daemon/UI launch lifecycle
+
+- The previous AppRun bundled CPython, Python dependencies, PySide6/Qt and QML, but its default branch launched only `qml_launcher.py`. That UI is a daemon client and would show `daemon not reachable` unless the user separately started `continuityd run`; this did not meet the one-file AppImage requirement.
+- AppRun now checks whether a working per-user daemon already exists. It reuses that daemon without taking ownership, or starts the daemon bundled inside the image, waits for the IPC health check, and launches the QML window. On GUI exit it sends SIGTERM and waits for the daemon it started; it never stops a daemon it did not start. Failure to start is reported with a private state-directory log.
+- Added an isolated-home AppImage integration test that runs the packaged QML smoke test, proves the bundled daemon is available during launch, and checks that the image does not leave its owned daemon running afterward. CI runs this against the actual built AppImage.
+- The normal desktop requirements (Linux kernel, glibc floor, graphics/display session and host desktop services) remain OS interfaces; the AppImage no longer requires a separately installed Continuity daemon, Python, PySide6 or Qt QML runtime.
+- Android/Distrobox test results are recorded separately; no release is published until the new full CI and runtime-integration runs are green.
+
 ## 2026-12-23 — make Android SAS UI assertion race- and Unicode-safe
 
 - Latest Android 15 emulator run 51010761156 installed and launched the APK, tapped the pairing action, and observed the desktop pairing request. The smoke test then failed because it inspected the Android accessibility tree once and required the entire emoji sequence to be an exact single-node string.

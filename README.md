@@ -56,6 +56,13 @@ Launch the Qt UI (needs a Qt 6 QML runtime — see `docs/install.md`):
 desktop/run-continuity.sh
 ```
 
+For Linux users, the release **AppImage** bundles the Continuity daemon, its Python runtime and
+Python dependencies, PySide6/Qt and the QML client. Run the AppImage directly; it starts the bundled
+daemon automatically, connects the UI, and stops only the daemon instance it started when the window
+closes. An already-running Continuity daemon is reused. No separate Continuity daemon, Python or Qt
+QML installation is required. The host still supplies the Linux kernel, a supported graphics/display
+session and normal Linux system interfaces (glibc 2.34 or newer for this build).
+
 ## Quick start (Android)
 
 ```bash

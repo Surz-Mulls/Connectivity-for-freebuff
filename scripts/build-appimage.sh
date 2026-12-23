@@ -159,21 +159,83 @@ cat > "$APPDIR/AppRun" <<'SH'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
 . "$HERE/appenv.sh"
+PYTHON="$HERE/usr/bin/python3.12"
+
+run_cli() {
+  "$PYTHON" -c 'import sys; from continuityd.cli import main; raise SystemExit(main())' "$@"
+}
+
+# A normal AppImage launch owns its daemon lifecycle. Reuse a working daemon if one is already
+# running for this user; otherwise start the bundled daemon and stop only that instance on exit.
+run_gui() {
+  daemon_pid=""
+  cleanup_daemon() {
+    if [ -z "$daemon_pid" ]; then return 0; fi
+    kill -TERM "$daemon_pid" 2>/dev/null || true
+    attempt=0
+    while kill -0 "$daemon_pid" 2>/dev/null && [ "$attempt" -lt 20 ]; do
+      sleep 0.25
+      attempt=$((attempt + 1))
+    done
+    if kill -0 "$daemon_pid" 2>/dev/null; then
+      kill -KILL "$daemon_pid" 2>/dev/null || true
+    fi
+    wait "$daemon_pid" 2>/dev/null || true
+    daemon_pid=""
+  }
+  trap cleanup_daemon EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  if ! run_cli status --json >/dev/null 2>&1; then
+    state_home="${XDG_STATE_HOME:-${HOME:-$PWD}/.local/state}"
+    state_dir="$state_home/continuity"
+    (umask 077 && mkdir -p "$state_dir") || {
+      echo "Cannot create the private Continuity state directory: $state_dir" >&2
+      return 1
+    }
+    chmod 700 "$state_dir" 2>/dev/null || true
+    log_file="$state_dir/appimage-daemon.log"
+    umask 077
+    run_cli run >"$log_file" 2>&1 &
+    daemon_pid=$!
+    ready=0
+    attempt=0
+    while [ "$attempt" -lt 40 ]; do
+      if run_cli status --json >/dev/null 2>&1; then
+        ready=1
+        break
+      fi
+      if ! kill -0 "$daemon_pid" 2>/dev/null; then break; fi
+      sleep 0.25
+      attempt=$((attempt + 1))
+    done
+    if [ "$ready" -ne 1 ]; then
+      echo "The bundled Continuity daemon did not become ready. Log: $log_file" >&2
+      if [ -r "$log_file" ]; then tail -n 80 "$log_file" >&2; fi
+      cleanup_daemon
+      return 1
+    fi
+  fi
+
+  "$PYTHON" "$HERE/qml_launcher.py" "$@"
+  return $?
+}
+
 case "${1:-}" in
   --self-test)
-    exec "$HERE/usr/bin/python3.12" -c \
-      'import PySide6.QtQml, cryptography, zeroconf, qrcode, dbus_fast; from continuityd.config import api_config_path; print("self-test ok:", api_config_path())'
+    exec "$PYTHON" -c 'import PySide6.QtQml, cryptography, zeroconf, qrcode, dbus_fast; from continuityd.config import api_config_path; print("self-test ok:", api_config_path())'
     ;;
   --qml-smoke-test)
     shift
-    exec "$HERE/usr/bin/python3.12" "$HERE/qml_launcher.py" --smoke-test "$@"
+    run_gui --smoke-test "$@"
     ;;
   daemon)
     shift
-    exec "$HERE/usr/bin/python3.12" -c 'import sys; from continuityd.cli import main; sys.exit(main())' "$@"
+    run_cli "$@"
     ;;
   *)
-    exec "$HERE/usr/bin/python3.12" "$HERE/qml_launcher.py" "$@"
+    run_gui "$@"
     ;;
 esac
 SH
