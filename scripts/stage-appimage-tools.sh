@@ -94,7 +94,8 @@ done
 packages="$(dpkg-query -W -f='${binary:Package}\n' | sort -u)"
 while IFS= read -r package; do
   [ -n "$package" ] || continue
-  copyright="/usr/share/doc/$package/copyright"
+  doc_package="${package%%:*}"
+  copyright="/usr/share/doc/$doc_package/copyright"
   if [ -f "$copyright" ]; then
     install -Dm0644 "$copyright" "$LICENSE_DIR/$package.copyright"
   fi

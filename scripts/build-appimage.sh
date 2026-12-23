@@ -138,7 +138,8 @@ cp -a "$ROOT/build/appimage-tools/usr/lib/continuity-tools/." "$APPDIR/usr/lib/c
 mkdir -p "$APPDIR/usr/share/licenses"
 if [ -d "$ROOT/build/appimage-tools/usr/share/licenses/continuity-system-tools" ]; then
   cp -a "$ROOT/build/appimage-tools/usr/share/licenses/continuity-system-tools" "$APPDIR/usr/share/licenses/"
-fimkdir -p "$APPDIR/usr/share/continuity"
+fi
+mkdir -p "$APPDIR/usr/share/continuity"
 cp "$ROOT/build/appimage-tools/manifest.txt" "$APPDIR/usr/share/continuity/appimage-tools-manifest.txt"
 
 echo "== staging Google's Android platform tools ($PLATFORM_TOOLS_VERSION)"
