@@ -134,9 +134,11 @@ jobs:
             desktop/qml_launcher.py \
             scripts/tests/test_verify_release.py \
             scripts/tests/test_check_appimage_glibc.py \
-            scripts/tests/test_qml_theme.py
+            scripts/tests/test_qml_theme.py \
+            scripts/tests/test_stage_appimage_tools.py
           python3 scripts/generate-theme.py --check
           python3 scripts/tests/test_qml_theme.py
+          python3 scripts/tests/test_stage_appimage_tools.py
           python3 tools/verify_release.py --help >/dev/null
           python3 scripts/tests/test_verify_release.py
           python3 scripts/tests/test_check_appimage_glibc.py

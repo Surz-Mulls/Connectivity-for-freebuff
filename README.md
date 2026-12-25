@@ -22,7 +22,7 @@ the repository root). The research pack that the prompt references is preserved 
 | Local IPC: Unix socket + loopback HTTP bridge, schema | `daemon/continuityd/ipc.py`, `docs/ipc-schema.md` | implemented + tested |
 | Session D-Bus (`io.continuity.Daemon`) | `daemon/continuityd/dbus_service.py`, `docs/dbus.md` | read-only JSON snapshot; started only with a session bus |
 | CLI (`continuityd`, `continuityctl`) | `daemon/continuityd/cli.py` | implemented |
-| Desktop UI (Qt 6 / QML) | `desktop/qml/` | QML sources; runtime not installed on the build host |
+| Desktop UI (Qt 6 / QML) | `desktop/qml/` | Packaged QML launch smoke-tested; live Hyprland/Quickshell appearance and interaction remain target-session checks |
 | Quickshell status panel | `integrations/quickshell/` | sample module, unverified on a live shell |
 | Android app (Kotlin + Compose) | `android/` | built to a debug APK (see `artifacts/`) |
 | Browser tab handoff (Chromium/Vivaldi MV3 + native host) | `integrations/browser-extension/` | implemented |

@@ -1,36 +1,49 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-21",
+  "updated": "2026-12-23",
   "project": "Connectivity for FreeBuff",
-  "stage": "full-branch-audit-and-runtime-validation",
-  "module": "ChatGPT branch audit, feature-status reconciliation, Android emulator and Distrobox integration",
-  "state": "in-progress",
+  "stage": "verified-test-prerelease-published-and-agent-handoff",
+  "module": "ChatGPT QML/theme audit, AppImage helper and release-verifier hardening, Android 15 E2E, Arch packaging, test.11 prerelease and cross-agent report",
+  "state": "published-and-handoff-report-committed",
   "branch": "ChatGPT",
-  "head_commit": "bcda67b885e0d290ca66f4a7a8724db25283cd64",
-  "head_commit_role": "KVM-enabled Linux emulator workflow revision before correcting platform diagnostics",
+  "head_commit": "f06d3dc5365a8ea8bce47d988359f00e7d076340",
+  "head_commit_role": "Validated source revision 5f1de73d5b7a999cfa78c295a5e88ad2049fbeee plus final status/progress and ChatGPT audit report; Reports branch was created at the same report-bearing commit.",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
   "latest_release": {
-    "tag": "v0.1.0-test.10",
-    "release_id": 482627210,
-    "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.10",
-    "target": "74d0ba1c887e19857a38b2744923c429580a0108",
+    "tag": "v0.1.0-test.11",
+    "release_id": 494129911,
+    "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.11",
+    "target": "5f1de73d5b7a999cfa78c295a5e88ad2049fbeee",
     "prerelease": true,
-    "assets": 9
+    "assets": 9,
+    "asset_names": [
+      "BUILD-MANIFEST.json",
+      "continuity-0.1.0.test.11-1-x86_64.pkg.tar.zst",
+      "continuity-android-debug.apk",
+      "continuity-linux-x86_64-portable.tar.zst",
+      "continuity-linux-x86_64.AppImage",
+      "continuity.desktop",
+      "RELEASE_NOTES_v0.1.0-test.11.md",
+      "SHA256SUMS",
+      "VALIDATION_REPORT_v0.1.0-test.11.md"
+    ]
   },
   "candidate_release": {
-    "tag": "v0.1.0-test.10",
-    "state": "published pre-release v0.1.0-test.10 with 9 assets; public verification passed",
-    "trigger_branch": "release/v0.1.0-test.10",
-    "assets": "APK, AppImage, portable archive, genuine makepkg Arch package, desktop entry, build manifest, release notes, validation report and SHA256SUMS"
+    "tag": "v0.1.0-test.11",
+    "state": "published and public post-publication verification passed",
+    "source_commit": "5f1de73d5b7a999cfa78c295a5e88ad2049fbeee",
+    "validation_run": 51265309911,
+    "publisher_run": 51266361839,
+    "assets": 9
   },
-  "new_push_this_pass": "ChatGPT branch only; main/Grok/FreeBuff/manus unchanged since ChatGPT branch creation",
-  "new_release_this_pass": "No new release yet; feature completion gate remains false",
+  "new_push_this_pass": "ChatGPT branch contains source fixes, validation records and ChatGPT report; Reports branch created from report-bearing ChatGPT HEAD. release/v0.1.0-test.11 fast-forwarded to validated source commit. main/Grok/FreeBuff/manus unchanged.",
+  "new_release_this_pass": "v0.1.0-test.11 published as a verified pre-release after an initial verifier failure exposed the Jammy non-ELF dunstctl helper; safe ELF filtering, optional-helper checks and regression tests were added before the successful rebuild/publish.",
   "completion_gate_met": false,
   "tests": {
-    "python": "278 passed in GitHub Actions run 49753829625",
-    "android": ":app:testDebugUnitTest and :app:assembleDebug passed in run 49965507582",
+    "python": "PASS: CI run 51265309911",
+    "android": "PASS: JVM unit tests and debug APK assembly in CI run 51265309911",
     "android_lint": ":app:lintDebug and :app:assembleDebug passed in runtime run 49965507551",
     "android_build": ":app:assembleDebug BUILD SUCCESSFUL",
     "apk": "android/app/build/outputs/apk/debug/app-debug.apk, debug-signed, local build",
@@ -46,9 +59,9 @@
     "release_workflow": "CI run 49454396700 success; v0.1.0-test.10 publisher run 49453338357 attempt 2 success",
     "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified",
     "android_status_telemetry": "Five-minute trusted-session battery/network refresh is included in the successful latest Android build",
-    "android_emulator": "KVM-enabled Linux retry committed, but an intermediate workflow edit still contained a macOS-only sw_vers diagnostic. Removed before trusting a CI result. Latest run is expected to validate /dev/kvm permissions, hardware-accelerated boot, APK launch, SAS comparison, mutual approval, trusted state and ping.",
-    "distrobox_integration": "PASS in runtime-integration run 49966117790: Podman + Distrobox 1.8.2.6, real Arch container, makepkg build, pacman install, package verification and artifact upload. Produced continuity-0.1.0.test10.r3-1-x86_64.pkg.tar.zst (artifact 17076338073).",
-    "latest_ci": "run 50285192515: Python, Linux, Arch makepkg and AppImage jobs passed; Android JVM tests passed and debug APK assembly is running. The emulator pairing job is gated behind the APK artifact.",
+    "android_emulator": "PASS: Android 15 E2E in CI run 51265309911; SAS match, desktop approval, trusted/connected state, desktop ping",
+    "distrobox_integration": "PASS: real Podman + Distrobox + Arch makepkg/pacman install in runtime run 51265309842; artifact 17634226175",
+    "latest_ci": "CI run 51265309911: all six jobs completed successfully on commit 5f1de73d5b7a999cfa78c295a5e88ad2049fbeee",
     "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green.",
     "latest_ci_attempt": "run 49966117775: Python, Arch makepkg, Linux and AppImage compatibility jobs passed; Android JVM job was still in progress at last check",
     "android_emulator_failure_root_cause": "Run 49967506792: Linux runner lacked usable /dev/kvm, action selected TCG and Emulator 37 exited because software CPU emulation was not supported. Run 50291273938: macOS Intel emulator reached sys.boot_completed and installed APK but uiautomator dump was killed with exit 137. Current retry uses ubuntu-24.04 with GitHub's documented KVM udev rule, explicit writable /dev/kvm and hardware acceleration. Removed the macOS-only diagnostics step before the retry.",
@@ -56,7 +69,21 @@
     "notes_reminders": "Latest CI run 50289311798 exposed a Kotlin compile error because the new testable eligibility helper accepts nullable JSONObject but postReminder dereferenced the nullable local afterwards. Fixed the lookup to return on missing note before helper check; rerun pending.",
     "browser_native_host": "Black-box Python native-host suite passes on 2d5f609: valid/invalid URLs, explicit phone acceptance, decline, no connected phone, malformed port and no generic ok:true fallback. JS service-worker test harness's VM cross-realm assert fixed in d02c698; new CI run pending.",
     "browser_extension": "CI run 50288252237 found a test-harness expectation issue: invalid URL is rejected synchronously before invoking native messaging, but helper expected deferred response. Test now explicitly allows immediate response for invalid URL while preserving deferred-response assertions for actual native host calls. Rerun pending.",
-    "emulator_ci_next": "Rerun triggered by KVM-enabled Linux workflow; must verify APK install, deep link, Android/desktop SAS equality, mutual approval, trusted connected state and desktop ping"
+    "emulator_ci_next": "Rerun triggered by KVM-enabled Linux workflow; must verify APK install, deep link, Android/desktop SAS equality, mutual approval, trusted connected state and desktop ping",
+    "qml_theme": "PASS: scripts/generate-theme.py --check and scripts/tests/test_qml_theme.py in CI run 51265309911; all 11 QML files reference declared properties",
+    "qml_runtime": "PASS: AppImage bundled QML startup smoke; engine warnings are fatal and no warnings emitted; authenticated daemon status received",
+    "appimage": "PASS: self-test, bundled daemon auto-start/cleanup, authenticated QML launch, SHA256SUMS, Ubuntu 22.04 and Arch compatibility in CI run 51265309911",
+    "arch_makepkg": "PASS: genuine makepkg build in CI run 51265309911; candidate package included in test.11 release",
+    "release_verifier": "PASS: exact candidate byte verifier and public post-publication verifier in release-candidate run 51266361839",
+    "latest_ci_run": "51265309911 — all six jobs success: Python, Android, Arch makepkg, Linux/AppImage, AppImage compatibility Ubuntu22.04+Arch, Android 15 E2E",
+    "android_emulator_previous": "PASS: same SAS/mutual-approval/trusted/ping checks were also observed on run 51262839268",
+    "appimage_dunstctl": "PASS: non-ELF helper is skipped, dunstctl optional in AppImage builder/self-test; scripts/tests/test_stage_appimage_tools.py passed. Host Dunst helper remains a capability-dependent optional feature.",
+    "latest_runtime_run": "51265309842 — real Podman/Distrobox Arch package build/install success; artifact 17634226175",
+    "latest_release_run": "51266361839 — build and publish success; release id 494129911; 9 assets",
+    "release_candidate_verification": "PASS: release artifact verifier ran before publication; tag/release absence checked; public release verifier passed after publication",
+    "latest_ci_run_id": 51265309911,
+    "latest_runtime_run_id": 51265309842,
+    "latest_release_run_id": 51266361839
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -97,7 +124,7 @@
     "Do not uninstall an existing APK just to force an upgrade unless losing app identity, trust records and SAF grants is acceptable; CI debug signing keys may differ.",
     "Enable HyperOS Background autostart and Battery saver > No restrictions, then validate a 30-minute idle/reboot reconnect journey."
   ],
-  "notes": "All five original CI jobs passed in 50291273938; Android emulator pairing alone failed before SAS interaction. Real Distrobox Arch package build/install remains green (50291273950). KVM-enabled Linux emulator workflow is being validated; completion gate remains false.",
+  "notes": "v0.1.0-test.11 is published as a verified GitHub prerelease with nine assets. ChatGPT source commit 5f1de73d5b7a999cfa78c295a5e88ad2049fbeee passed all six CI jobs in run 51265309911, including Android 15 SAS/mutual approval/trusted state/ping, AppImage QML smoke with warnings fatal, and AppImage compatibility on Ubuntu22.04 and Arch. Real Podman+Distrobox Arch build/install passed in run 51265309842 (artifact 17634226175). Release build and public post-publication verification passed in run 51266361839. The product completion gate remains false: microphone, extended display, BLE presence, clipboard content history, full Wi-Fi Direct, pointer crossing, full scanner, smart audio orchestration and full call history/control remain missing/partial, and target Mi 12/HyperOS + Hyprland/Quickshell manual acceptance is still required. AppImage's dunstctl is optional on Jammy because it is supplied as a non-ELF script; DND helper availability is host-capability dependent. ChatGPT audit report reports/CHATGPT_AUDIT_REPORT_2026-12-23.md is committed and verified on both ChatGPT and Reports branches; marker AGENT_REPORT: ChatGPT.",
   "references": {
     "completion_matrix": "docs/FEATURE_COMPLETION_MATRIX.md",
     "campaign": "FEATURE_CAMPAIGN.md",
@@ -106,13 +133,15 @@
     "reference_feature_audit": "docs/REFERENCE_FEATURE_AUDIT.md"
   },
   "release": {
-    "tag": "v0.1.0-test.10",
-    "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.10",
-    "source_commit": "74d0ba1c887e19857a38b2744923c429580a0108",
-    "publisher_commit": "fb7a63c897bf9134b00ec23ce90846b754cab69e",
-    "publisher_run": 49453338357,
+    "tag": "v0.1.0-test.11",
+    "release_id": 494129911,
+    "url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/releases/tag/v0.1.0-test.11",
+    "source_commit": "5f1de73d5b7a999cfa78c295a5e88ad2049fbeee",
+    "publisher_run": 51266361839,
     "assets": 9,
-    "verification": "public release verifier success"
+    "verification": "candidate byte verifier and public post-publication verifier success",
+    "prerelease": true,
+    "debug_signed_apk": true
   },
   "feature_matrix_summary": {
     "rows": 49,
@@ -121,5 +150,19 @@
     "partial": 10,
     "blocked": 3,
     "not_implemented": 3
+  },
+  "latest_ci": "run 51261687592 on 1a53a3a6690ac37e8fdcabaf65e76f676a65c5e7: all six jobs success — Python, Android JVM/APK, Linux/AppImage, Arch makepkg, AppImage compatibility on Ubuntu 22.04 + Arch, and Android 15 install/launch/SAS mutual approval/trusted connected/ping.",
+  "report": {
+    "identifier": "ChatGPT",
+    "status": "committed and verified on both branches",
+    "path": "reports/CHATGPT_AUDIT_REPORT_2026-12-23.md",
+    "targets": [
+      "ChatGPT",
+      "Reports"
+    ],
+    "commit": "f06d3dc5365a8ea8bce47d988359f00e7d076340",
+    "chatgpt_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/blob/ChatGPT/reports/CHATGPT_AUDIT_REPORT_2026-12-23.md",
+    "reports_url": "https://github.com/Surz-Mulls/Connectivity-for-freebuff/blob/Reports/reports/CHATGPT_AUDIT_REPORT_2026-12-23.md",
+    "marker": "AGENT_REPORT: ChatGPT"
   }
 }

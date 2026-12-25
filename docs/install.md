@@ -50,6 +50,11 @@ daemon and connects the UI automatically. It requires **glibc 2.35 or newer** (U
 Debian 12+, current Arch), plus the bundled Qt libraries' **GLIBCXX 3.4.30** and **CXXABI 1.3.13**
 and **OPENSSL 3.0.3** floors. The builder measures and enforces symbol floors across every bundled ELF file.
 
+
+### Optional DND helper in the AppImage
+
+The Ubuntu 22.04 helper stage currently supplies `dunstctl` as a non-ELF script, so the AppImage omits that helper rather than wrapping a script as though it were a bundled native executable. DND controls that use `dunstctl` are therefore capability-detected and may require the host's Dunst client; this does not affect the daemon, QML UI, clipboard, file transfer or other bundled helper clients.
+
 The AppImage does not install or start the host OS's D-Bus, Wayland/X11 compositor, BlueZ,
 NetworkManager, PipeWire/PulseAudio, kernel or udev rules. Those services and USB permissions are
 part of the Linux desktop environment. Wireless ADB avoids USB udev permissions when Android
@@ -77,8 +82,10 @@ desktop/run-continuity.sh          # reads the 0600 token, launches qml6/qml
 ```
 
 KDE Frameworks/Kirigami are **not** required; the QML uses Qt Quick Controls only, so it also runs
-under `pyside6-qml` if you prefer. The build host verified the QML sources only by inspection — see
-the matrix.
+under `pyside6-qml` if you prefer. The packaged AppImage's QML launch smoke test now loads the UI,
+receives authenticated daemon status and treats every QML runtime warning as a failure. A live
+interactive Hyprland/Quickshell session and visual acceptance on the target desktop remain manual
+checks; see the feature matrix.
 
 ## Desktop: Quickshell (optional, unverified)
 
