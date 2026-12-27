@@ -63,6 +63,21 @@ def tap_label(label: str, timeout: int = 30) -> None:
     raise RuntimeError(f"Android UI did not expose button: {label}")
 
 
+def approve_pairing(fingerprint: str, timeout: int = 20) -> None:
+    """Resolve the desktop-side approval, tolerating the phone-confirmation event race."""
+    command = ["continuityctl", "pair", "approve", "--fingerprint", fingerprint, "--json"]
+    deadline = time.time() + timeout
+    last_output = ""
+    while time.time() < deadline:
+        result = subprocess.run(command, check=False, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
+        if result.returncode == 0:
+            return
+        last_output = result.stdout.strip()
+        time.sleep(0.5)
+    raise RuntimeError(f"desktop pairing approval failed: {last_output}")
+
+
 env = os.environ.copy()
 url = "continuity://pair?host=10.0.2.2&port=47820"
 print("Launching Continuity pairing deep link on Android emulator", flush=True)
@@ -133,7 +148,7 @@ print("Android and desktop SAS digits/emojis match", flush=True)
 tap_label("They match")
 
 fingerprint = request["fingerprint"]
-run(["continuityctl", "pair", "approve", "--fingerprint", fingerprint, "--json"], timeout=20)
+approve_pairing(fingerprint)
 print("Desktop pairing approval accepted", flush=True)
 deadline = time.time() + 45
 while time.time() < deadline:
