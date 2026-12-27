@@ -27,7 +27,7 @@ jobs:
           ./dist/continuity-linux-x86_64.AppImage --appimage-extract >/dev/null
           A="$PWD/squashfs-root"
           Q="$A/usr/lib/python3.12/site-packages/PySide6/Qt"
-          export PYTHONHOME="$A/usr" PATH="$A/usr/bin:$PATH"
+          export PYTHONHOME="$A/usr" PATH="$A/usr/bin:$PATH" PYTHONUNBUFFERED=1
           export PYTHONPATH="$A/usr/lib/python3.12:$A/usr/lib/python3.12/site-packages"
           export LD_LIBRARY_PATH="$A/usr/lib:$Q/lib" QT_PLUGIN_PATH="$Q/plugins"
           export QML_IMPORT_PATH="$Q/qml" QML2_IMPORT_PATH="$Q/qml"
