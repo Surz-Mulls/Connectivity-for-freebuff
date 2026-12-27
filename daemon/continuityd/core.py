@@ -42,6 +42,7 @@ from .notes import NotesError, NotesStore
 from .notifications import NotificationService
 from .peripherals import PeripheralError, ProbeService, WebcamService, validate_photo_items
 from .protocol import Msg, ProtocolError, now_iso, sanitize_filename, validate_url
+from .config import state_dir
 from .session import Peer, Session, SessionError, advertised_capabilities, start_server
 from .sync import SyncError
 from .sync_transport import SyncService
@@ -922,8 +923,12 @@ class DeviceManager:
         cutoff = time.time() - 300
         self._camera_requests = {k: v for k, v in self._camera_requests.items() if v >= cutoff}
         self._camera_requests[request_id] = time.time()
-        reply = await session.request(Msg.CAMERA_REQUEST,
-                                      {"request_id": request_id, "mode": mode}, timeout=15)
+        try:
+            reply = await session.request(Msg.CAMERA_REQUEST,
+                                          {"request_id": request_id, "mode": mode}, timeout=15)
+        except (asyncio.TimeoutError, TimeoutError) as exc:
+            raise SessionError("device.offline",
+                               "the phone did not answer the camera request") from exc
         body = reply.get("body") or {}
         if not body.get("ok"):
             raise SessionError("capability.denied", "the phone declined the camera request")
@@ -1188,8 +1193,7 @@ class DeviceManager:
     # ---------------------------------------------------------------- diagnostics
     def run_diagnostics(self, out_dir: Path | None = None) -> dict:
         report = self.diagnostics.run()
-        paths = export_report(report, out_dir or (Path(__file__).resolve().parents[2]
-                                                  / "artifacts" / "reports"))
+        paths = export_report(report, out_dir or state_dir() / "reports")
         self.emit("diagnostics.ready", {"report": report.to_dict(), "paths": paths})
         return {"report": report.to_dict(), "paths": paths}
 

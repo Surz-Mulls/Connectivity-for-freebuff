@@ -484,7 +484,10 @@ class Discovery:
                 await asyncio.sleep(timeout)
             finally:
                 zc.close()
-        return list(found.values())
+        # zeroconf also reports our own advertisement; never offer this machine as a peer.
+        own_id, own_fp = self.identity.device_id, self.identity.fingerprint
+        return [p for p in found.values()
+                if p.get("device_id") != own_id and p.get("fingerprint") != own_fp]
 
     async def browse(self, timeout: float = DISCOVERY_BROWSE_TIMEOUT) -> list[dict]:
         """One-shot browse; returns peers seen within ``timeout`` seconds."""

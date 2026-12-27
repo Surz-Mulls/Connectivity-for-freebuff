@@ -8,7 +8,7 @@ Item {
     id: page
     property var status: ({})
     property var devices: status.devices || []
-    signal command(string name, var payload, var done)
+    property var command
     property string fingerprint: ""
     property string noteTitle: ""
     property string noteBody: ""
