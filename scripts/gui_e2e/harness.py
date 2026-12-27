@@ -60,10 +60,11 @@ async def phone(port):
 
 
 try:
-    for _ in range(100):
+    for _ in range(900):
         if api_config_path().exists():
             break
         time.sleep(0.1)
+    print("daemon log at start:", (tmp / "daemon.log").read_text()[-4000:], flush=True)
     config = json.loads(api_config_path().read_text())
     qInstallMessageHandler(on_message)
     app = QGuiApplication([sys.argv[0]])
