@@ -1,8 +1,8 @@
 name: apply-gui-fixes
 on:
+  workflow_dispatch:
   push:
     branches: [claude]
-    paths: [scripts/apply_gui_fixes.py]
 permissions:
   contents: write
 jobs:
