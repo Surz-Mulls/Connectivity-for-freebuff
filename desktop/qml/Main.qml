@@ -14,6 +14,16 @@ ApplicationWindow {
     visible: true
     title: "Continuity"
     color: Theme.base
+    palette.window: Theme.base
+    palette.windowText: Theme.text
+    palette.base: Theme.surface0
+    palette.alternateBase: Theme.mantle
+    palette.text: Theme.text
+    palette.button: Theme.surface0
+    palette.buttonText: Theme.text
+    palette.highlight: Theme.accent
+    palette.highlightedText: Theme.accentOn
+    palette.placeholderText: Theme.overlay0
 
     property var status: ({})
     property var pendingPairing: null
@@ -267,23 +277,23 @@ ApplicationWindow {
             currentIndex: tabs.currentIndex
 
             // ---------------------------------------------------------------- Devices
-            DevicesPage { status: root.status; onCommand: root.command }
+            DevicesPage { status: root.status; command: root.command }
             // ---------------------------------------------------------------- Transfers
-            TransfersPage { status: root.status; onCommand: root.command }
+            TransfersPage { status: root.status; command: root.command }
             // ---------------------------------------------------------------- Activity
-            ActivityPage { status: root.status; onCommand: root.command }
+            ActivityPage { status: root.status; command: root.command }
             // ---------------------------------------------------------------- DeX
-            DexPage { status: root.status; onCommand: root.command }
+            DexPage { status: root.status; command: root.command }
             // ---------------------------------------------------------------- Phone
-            PhonePage { status: root.status; onCommand: root.command }
+            PhonePage { status: root.status; command: root.command }
             // ---------------------------------------------------------------- Network
-            NetworkPage { status: root.status; onCommand: root.command }
+            NetworkPage { status: root.status; command: root.command }
             // ---------------------------------------------------------------- Tools
-            ToolsPage { status: root.status; onCommand: root.command }
+            ToolsPage { status: root.status; command: root.command }
             // ---------------------------------------------------------------- Privacy
-            PrivacyPage { status: root.status; onCommand: root.command }
+            PrivacyPage { status: root.status; command: root.command }
             // ---------------------------------------------------------------- Diagnostics
-            DiagnosticsPage { status: root.status; onCommand: root.command }
+            DiagnosticsPage { status: root.status; command: root.command }
         }
     }
 

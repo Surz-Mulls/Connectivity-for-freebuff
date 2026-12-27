@@ -6,7 +6,7 @@ import QtQuick.Layouts
 Item {
     id: page
     property var status: ({})
-    signal command(string name, var payload, var done)
+    property var command
 
     // FileDialog exposes a URL, not a filesystem path. Sending `file:///home/...` to a
     // filesystem API fails (and is unsafe on paths with spaces or unicode), so decode it once

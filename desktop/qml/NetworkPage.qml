@@ -8,7 +8,7 @@ import QtQuick.Layouts
 Item {
     id: page
     property var status: ({})
-    signal command(string name, var payload, var done)
+    property var command
     property var network: status.network || ({})
     property var manager: network.manager || ({})
     property var profiles: network.profiles || []
