@@ -36,17 +36,16 @@ if [ ! -r "$TOKEN_FILE" ]; then
   exit 1
 fi
 
-for candidate in qml6 qml /usr/lib/qt6/bin/qml pyside6-qml; do
-  if command -v "$candidate" >/dev/null 2>&1; then
-    exec "$candidate" "$HERE/qml/Main.qml" -- --api-config="$TOKEN_FILE"
-  fi
-done
+# Main.qml takes the API config as a context property, which only qml_launcher.py supplies.
+# A plain `qml` runtime cannot provide it.
+if python3 -c 'import PySide6.QtQml' 2>/dev/null; then
+  exec python3 "$HERE/qml_launcher.py" --api-config="$TOKEN_FILE" "$@"
+fi
 
 cat >&2 <<'MSG'
-No Qt 6 QML runtime found. Install one of:
-  Arch:      sudo pacman -S qt6-declarative
-  Debian:    sudo apt install qml6-module-qtquick-controls qml6-module-qtquick-layouts
-  anywhere:  pip install PySide6-Essentials && use pyside6-qml
+PySide6 (Qt 6 for Python) is required for the desktop window. Install it:
+  Arch:      sudo pacman -S pyside6
+  anywhere:  pip install PySide6-Essentials
 The daemon, CLI and Quickshell module work without it.
 MSG
 exit 1
