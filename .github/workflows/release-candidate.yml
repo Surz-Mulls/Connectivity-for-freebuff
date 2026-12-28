@@ -2,7 +2,7 @@ name: release-candidate
 
 on:
   push:
-    branches: [release/v0.1.0-test.11]
+    branches: [release/v0.1.0-test.12]
   # A dedicated release-branch push is an explicit publication approval after ChatGPT CI is green.
   # Manual dispatch remains available for dry builds (empty confirm) or exact-tag publication.
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
       tag:
         description: "Tag to build (existing tags are refused)"
         required: true
-        default: "v0.1.0-test.11"
+        default: "v0.1.0-test.12"
         type: string
       confirm:
         description: "Type the exact tag to publish; leave empty for a dry build"
@@ -30,7 +30,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.11' }}
+      RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.12' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -160,7 +160,7 @@ jobs:
   publish:
     needs: build
     env:
-      RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.11' }}
+      RELEASE_TAG: ${{ github.event.inputs.tag || 'v0.1.0-test.12' }}
     if: >-
       needs.build.result == 'success' &&
       (
@@ -168,7 +168,7 @@ jobs:
          github.event.inputs.confirm == github.event.inputs.tag &&
          (github.ref == 'refs/heads/Grok' || github.ref == 'refs/heads/ChatGPT')) ||
         (github.event_name == 'push' &&
-         github.ref == 'refs/heads/release/v0.1.0-test.11')
+         github.ref == 'refs/heads/release/v0.1.0-test.12')
       )
     runs-on: ubuntu-24.04
     permissions:

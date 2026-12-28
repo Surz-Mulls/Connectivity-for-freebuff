@@ -1,3 +1,9 @@
+## 2026-12-29 — publish the claude pairing fix as v0.1.0-test.12
+
+- Latest branch is `claude`. Commit `e0d28a685a7c07d5908d3cee8d672c75e7664983` retries desktop `continuityctl pair approve` until the pending request returns, instead of failing the one attempt that races the phone's "They match" tap.
+- CI run `52153584208` on that commit passed all six jobs: Python, Android JVM/APK, Linux/AppImage, Arch makepkg, AppImage images, and Android 15 emulator install/launch/SAS match/mutual approval/ping. GUI end-to-end run `52153582644` also passed.
+- `release/v0.1.0-test.12` is cut from `claude`. The guarded release workflow publishes prerelease `v0.1.0-test.12` from this branch and does not replace `v0.1.0-test.11`. This is not a feature-complete production release; Mi 12/HyperOS and a real Hyprland session remain unverified.
+
 ## 2026-12-23 — release verifier: skip non-ELF AppImage helper scripts
 
 - The guarded test.11 release build reached final validation but rejected only `usr/bin/dunstctl`. The pinned Ubuntu 22.04 helper package supplied it as a non-ELF script; the AppImage security verifier intentionally accepts only exact wrapper scripts whose targets are bundled ELF executables.

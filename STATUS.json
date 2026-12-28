@@ -1,13 +1,13 @@
 {
   "schema": "continuity.status/1",
-  "updated": "2026-12-23",
+  "updated": "2026-12-29",
   "project": "Connectivity for FreeBuff",
-  "stage": "release-candidate-validation-and-agent-handoff",
-  "module": "QML/theme audit, AppImage runtime validation, Android 15 pairing, Arch packaging and ChatGPT audit report",
-  "state": "in-progress",
-  "branch": "ChatGPT",
-  "head_commit": "1a53a3a6690ac37e8fdcabaf65e76f676a65c5e7",
-  "head_commit_role": "Source revision validated by CI run 51261687592; generated theme aliases, strict QML warning handling and AppImage wrapper verifier regression fixes are included. Branch metadata/report commits follow.",
+  "stage": "release-candidate-publication",
+  "module": "desktop pairing approval retry and packaged GUI launcher fixes on top of v0.1.0-test.11",
+  "state": "publishing",
+  "branch": "release/v0.1.0-test.12",
+  "head_commit": "e0d28a685a7c07d5908d3cee8d672c75e7664983",
+  "head_commit_role": "claude source revision validated by CI run 52153584208 (all six jobs, including Android 15 pairing). This release-branch commit only retargets publication to v0.1.0-test.12.",
   "base_published_commit": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "origin_grok": "89968179359ef497d42c1c32a3a4d191c559b49d",
   "worktree": "Repository inspected through GitHub API; CI and runtime validation use GitHub Actions. No local clone or Codespaces terminal/control interface is available in this session. Real Mi 12/HyperOS and the user's Arch desktop remain separate hardware checks.",
@@ -20,14 +20,15 @@
     "assets": 9
   },
   "candidate_release": {
-    "tag": "v0.1.0-test.11",
-    "state": "candidate source revision passed all six CI jobs; release branch publication is the remaining publishing step",
-    "source_commit": "1a53a3a6690ac37e8fdcabaf65e76f676a65c5e7",
-    "validation_run": 51261687592,
+    "tag": "v0.1.0-test.12",
+    "state": "source CI green on claude; this push is the publication approval",
+    "source_commit": "e0d28a685a7c07d5908d3cee8d672c75e7664983",
+    "validation_run": 52153584208,
+    "from_branch": "claude",
     "assets": "planned: debug APK, self-contained Linux x86_64 AppImage, portable archive, Arch package, release notes, validation report, build manifest and checksums"
   },
-  "new_push_this_pass": "ChatGPT branch only; main/Grok/FreeBuff/manus unchanged since ChatGPT branch creation",
-  "new_release_this_pass": "v0.1.0-test.11 publication follows a clean release-candidate build and verifier; it remains a prerelease, not a feature-complete production release.",
+  "new_push_this_pass": "release/v0.1.0-test.12 created from claude; claude itself already contains the pairing retry",
+  "new_release_this_pass": "v0.1.0-test.12 publication is performed by the guarded release-candidate workflow on push to release/v0.1.0-test.12. It stays a prerelease and does not replace v0.1.0-test.11.",
   "completion_gate_met": false,
   "tests": {
     "python": "PASS: CI run 51261687592",
@@ -47,10 +48,10 @@
     "release_workflow": "CI run 49454396700 success; v0.1.0-test.10 publisher run 49453338357 attempt 2 success",
     "release_publisher": "run 49453338357 attempt 2 success; retained candidate re-downloaded, locally verified, published and public assets verified",
     "android_status_telemetry": "Five-minute trusted-session battery/network refresh is included in the successful latest Android build",
-    "android_emulator": "PASS: CI run 51261687592; Android 15 emulator installed and launched APK, exact desktop/phone SAS match, desktop mutual approval, trusted/connected state and desktop ping round-trip",
+    "android_emulator": "PASS: CI run 52153584208 on claude; desktop approval is retried until the pending request returns after the phone confirms",
     "distrobox_integration": "PASS: real Podman + Distrobox + Arch makepkg/pacman install in runtime run 51261687519; artifact 17632683375. This run followed the QML launcher implementation; current exact-head Distrobox rerun is scheduled by the status/progress update.",
     "latest_ci": "run 50285192515: Python, Linux, Arch makepkg and AppImage jobs passed; Android JVM tests passed and debug APK assembly is running. The emulator pairing job is gated behind the APK artifact.",
-    "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096–49750254582), then missing PHONE_CALL_STATE constant (49752804763–49753212362). Later commits corrected these; run 49965507582 is green.",
+    "previous_android_failures": "Twelve intermediate CI commits failed Kotlin compilation in two groups: reminder scheduler/BroadcastReceiver and duplicate date/time imports (runs 49749927096\u201349750254582), then missing PHONE_CALL_STATE constant (49752804763\u201349753212362). Later commits corrected these; run 49965507582 is green.",
     "latest_ci_attempt": "run 49966117775: Python, Arch makepkg, Linux and AppImage compatibility jobs passed; Android JVM job was still in progress at last check",
     "android_emulator_failure_root_cause": "Run 49967506792: Linux runner lacked usable /dev/kvm, action selected TCG and Emulator 37 exited because software CPU emulation was not supported. Run 50291273938: macOS Intel emulator reached sys.boot_completed and installed APK but uiautomator dump was killed with exit 137. Current retry uses ubuntu-24.04 with GitHub's documented KVM udev rule, explicit writable /dev/kvm and hardware acceleration. Removed the macOS-only diagnostics step before the retry.",
     "pairing_state_transition": "Accepted inbound and outbound real TLS pairing now have regression tests; server trust is persisted only after final SAS confirm write. Added outbound decline test ensuring the device ends disconnected, both trust stores remain unchanged, no reconnect target is created, and no device.connected event is emitted. Fresh CI pending.",
@@ -63,7 +64,7 @@
     "appimage": "PASS: self-test, auto-start bundled daemon, authenticated QML status, clean daemon shutdown, SHA256SUMS, Ubuntu 22.04 and Arch container compatibility in CI run 51261687592",
     "arch_makepkg": "PASS: candidate makepkg, install and package verification in CI run 51261687592",
     "release_verifier": "PASS: offline release verifier regression suite, including generic, ADB, fastboot and scrcpy exact AppImage wrapper validation, in CI run 51261687592",
-    "latest_ci_run": "51261687592 — all six jobs success"
+    "latest_ci_run": "52153584208 \u2014 all six jobs success on claude e0d28a685a7c07d5908d3cee8d672c75e7664983"
   },
   "feature_status": {
     "foundation": "implemented-and-tested",
@@ -129,7 +130,7 @@
     "blocked": 3,
     "not_implemented": 3
   },
-  "latest_ci": "run 51261687592 on 1a53a3a6690ac37e8fdcabaf65e76f676a65c5e7: all six jobs success — Python, Android JVM/APK, Linux/AppImage, Arch makepkg, AppImage compatibility on Ubuntu 22.04 + Arch, and Android 15 install/launch/SAS mutual approval/trusted connected/ping.",
+  "latest_ci": "run 52153584208 on e0d28a685a7c07d5908d3cee8d672c75e7664983: all six jobs success \u2014 Python, Android JVM/APK, Linux/AppImage, Arch makepkg, AppImage compatibility on Ubuntu 22.04 + Arch, and Android 15 install/launch/SAS mutual approval/trusted connected/ping.",
   "report": {
     "identifier": "ChatGPT",
     "path": "reports/CHATGPT_AUDIT_REPORT_2026-12-23.md",
