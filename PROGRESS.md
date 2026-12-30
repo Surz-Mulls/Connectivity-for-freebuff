@@ -1,3 +1,8 @@
+## 2026-12-30 — v0.1.0-test.13 preparation
+
+- Corrected the pairing dialog wording and the release notes template.
+- Physical Mi 12 and Hyprland testing is still outstanding.
+
 ## 2026-12-23 — publish verified test.11 and final ChatGPT agent handoff
 
 - Corrected the AppImage helper packaging failure discovered by the first test.11 release-candidate verifier. Ubuntu 22.04's `dunstctl` package supplies a non-ELF script; the secure release verifier correctly rejected a wrapper targeting that script. `scripts/stage-appimage-tools.sh` now filters resolved tools by ELF magic before copying them into the image, excludes `dunstctl` from the mandatory helper list, and bumps the staging cache revision to 2. `scripts/build-appimage.sh`'s self-test likewise treats `dunstctl` as optional.

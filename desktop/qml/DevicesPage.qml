@@ -246,8 +246,8 @@ Item {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Theme.text
-                text: "Scan this with the Continuity Android app, then confirm the matching code "
-                      + "on both devices."
+                text: "Scan this with your phone camera and open the link in Continuity, or type the host and "
+                      + "port below into the app. Then confirm the matching code on both devices."
             }
             Image {
                 Layout.preferredWidth: 260

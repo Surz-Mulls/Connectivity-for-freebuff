@@ -64,7 +64,12 @@ def tap_label(label: str, timeout: int = 30) -> None:
 
 
 def approve_pairing(fingerprint: str, timeout: int = 20) -> None:
-    """Resolve the desktop-side approval, tolerating the phone-confirmation event race."""
+    """Resolve the desktop-side approval, tolerating the phone-confirmation event race.
+
+    Tapping "They match" can drop the in-flight session before continuityctl
+    observes it. The pending request then reappears under the same fingerprint;
+    retry until that window opens instead of failing the first attempt.
+    """
     command = ["continuityctl", "pair", "approve", "--fingerprint", fingerprint, "--json"]
     deadline = time.time() + timeout
     last_output = ""

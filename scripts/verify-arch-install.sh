@@ -65,3 +65,17 @@ fi
 printf '%s\n' "$msg" | grep -q "daemon is not running"
 
 echo "verify-arch-install: ok (makepkg package, qml=$qml_bin)"
+
+# Open the installed desktop app (offscreen) against the installed daemon.
+export XDG_RUNTIME_DIR="$tmp/run" XDG_STATE_HOME="$tmp/state" XDG_CONFIG_HOME="$tmp/config"
+mkdir -m 700 "$XDG_RUNTIME_DIR" "$XDG_STATE_HOME" "$XDG_CONFIG_HOME"
+continuityd run >"$tmp/daemon.log" 2>&1 &
+gui_daemon=$!
+for _ in $(seq 1 40); do
+  continuityctl status --json >/dev/null 2>&1 && break
+  sleep 0.25
+done
+QT_QPA_PLATFORM=offscreen timeout 90 continuity --smoke-test || { cat "$tmp/daemon.log" >&2; exit 1; }
+kill "$gui_daemon"
+wait "$gui_daemon" 2>/dev/null || true
+echo "installed desktop app opened and reached the daemon"
