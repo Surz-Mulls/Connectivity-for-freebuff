@@ -1,0 +1,24 @@
+name: apply-fix
+on:
+  push:
+    branches: [claude]
+    paths: [.github/workflows/apply-fix.yml]
+permissions:
+  contents: read
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: claude
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - run: python3 scripts/prepare_test13.py
+      - run: python3 scripts/tests/test_release_workflow.py
+      - run: |
+          git rm -q scripts/prepare_test13.py .github/workflows/apply-fix.yml
+          git add -u
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git commit -qm "Fix pairing wording and release notes; prepare v0.1.0-test.13"
+          git push
