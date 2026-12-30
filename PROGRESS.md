@@ -1,3 +1,8 @@
+## 2026-12-30 — v0.1.0-test.13 preparation
+
+- Corrected the pairing dialog wording and the release notes template.
+- Physical Mi 12 and Hyprland testing is still outstanding.
+
 ## 2026-12-23 — release verifier: skip non-ELF AppImage helper scripts
 
 - The guarded test.11 release build reached final validation but rejected only `usr/bin/dunstctl`. The pinned Ubuntu 22.04 helper package supplied it as a non-ELF script; the AppImage security verifier intentionally accepts only exact wrapper scripts whose targets are bundled ELF executables.
