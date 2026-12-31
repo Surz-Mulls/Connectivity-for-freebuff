@@ -5,7 +5,7 @@ import QtQuick.Layouts
 Item {
     id: page
     property var status: ({})
-    signal command(string name, var payload, var done)
+    property var command
     property var probe: ({})
     property var devices: []
     property var packages: []
@@ -146,7 +146,7 @@ Item {
                     }
                     Button {
                         text: "Stop all"
-                        onClicked: page.command("dex.stop-all")
+                        onClicked: page.command("dex.stop_all")
                     }
                 }
             }

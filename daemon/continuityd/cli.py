@@ -130,7 +130,7 @@ def _dispatch(command: dict, as_json: bool, timeout: float = 60.0) -> int:
     except TransportError as exc:
         # Documented in docs/cli-schema.md: no daemon/transport is exit 2, not 1.
         if as_json:
-            print(json.dumps({"ok": False, "code": "internal", "message": str(exc)}))
+            print(json.dumps({"ok": False, "code": "daemon.unavailable", "message": str(exc)}))
         else:
             print(f"error: {exc}", file=sys.stderr)
         return 2

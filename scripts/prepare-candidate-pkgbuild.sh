@@ -4,6 +4,10 @@
 #
 # Usage: scripts/prepare-candidate-pkgbuild.sh DEST_DIR
 set -euo pipefail
+
+if [ -f /.dockerenv ] && [ -f /etc/arch-release ] && [ "$(id -u)" = 0 ]; then
+  pacman -S --noconfirm --needed pyside6
+fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="${1:-}"
 if [ -z "$DEST" ]; then

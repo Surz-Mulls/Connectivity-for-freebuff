@@ -5,7 +5,7 @@ import QtQuick.Layouts
 Item {
     id: page
     property var status: ({})
-    signal command(string name, var payload, var done)
+    property var command
 
     ColumnLayout {
         anchors.fill: parent

@@ -191,7 +191,8 @@ class Session:
         self.closed = True
         for future in self._pending.values():
             if not future.done():
-                future.cancel()
+                # Not cancel(): CancelledError would slip past the IPC/HTTP error handlers.
+                future.set_exception(SessionError("device.offline", "the device disconnected"))
         self._pending.clear()
         for task in list(self._tasks):
             task.cancel()

@@ -67,6 +67,22 @@ def main() -> int:
     if "if qml_warnings:" not in launcher:
         raise AssertionError("QML smoke tests do not fail on runtime warnings")
     print("PASS: private API handoff is in-process and QML warnings are fatal in smoke tests")
+
+    devices = (ROOT / "desktop" / "qml" / "DevicesPage.qml").read_text(encoding="utf-8")
+    required = (
+        'qrDialog.host = result.host || ""',
+        "qrDialog.port = result.port || 0",
+        'text: "Host  " + qrDialog.host',
+        'text: "Port  " + qrDialog.port',
+        'visible: qrDialog.host !== "" && qrDialog.qrPath !== ""',
+        "A pairing link without a host is rejected by the phone.",
+    )
+    missing = [item for item in required if item not in devices]
+    if missing:
+        raise AssertionError("pairing dialog does not show the address it asks for:\n" + "\n".join(missing))
+    if "type the host and port below" in devices:
+        raise AssertionError("pairing dialog still points at a host and port it does not show")
+    print("PASS: pairing dialog shows host and port and hides a host-less QR")
     return 0
 
 

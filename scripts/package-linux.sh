@@ -65,6 +65,7 @@ cp LICENSE "$STAGE/LICENSE"
 [ -f NOTICE.md ] && cp NOTICE.md "$STAGE/NOTICE.md"
 cp desktop/run-continuity.sh "$STAGE/run-continuity.sh"
 chmod 0755 "$STAGE/run-continuity.sh"
+cp desktop/qml_launcher.py "$STAGE/qml_launcher.py"
 
 cat > "$STAGE/bin/continuityd" <<'SH'
 #!/usr/bin/env bash
@@ -143,6 +144,7 @@ mkdir -p "$PKG/usr/lib/continuity" "$PKG/usr/bin" "$PKG/usr/share/applications" 
 cp -r "$STAGE/lib" "$PKG/usr/lib/continuity/lib"
 cp -r "$STAGE/qml" "$PKG/usr/lib/continuity/qml"
 cp "$STAGE/run-continuity.sh" "$PKG/usr/lib/continuity/run-continuity.sh"
+cp "$STAGE/qml_launcher.py" "$PKG/usr/lib/continuity/qml_launcher.py"
 cp LICENSE "$PKG/usr/share/licenses/continuity/LICENSE"
 cp "$STAGE/share/icons/hicolor/scalable/apps/continuity.svg" \
    "$PKG/usr/share/icons/hicolor/scalable/apps/continuity.svg"
@@ -183,7 +185,7 @@ depend = python-cryptography
 depend = python-zeroconf
 depend = python-qrcode
 depend = qt6-declarative
-optdepend = python-pyside6: QML runtime alternative to qt6-declarative
+depend = pyside6
 PKGINFO
 
 pkg_out="$DIST/continuity-linux-$ARCH.pkg.tar.zst"
@@ -225,7 +227,7 @@ cat > BUILD-MANIFEST.json <<JSON
     {"name": "continuity-linux-x86_64.pkg.tar.zst", "type": "manual-arch-layout", "bundles_qt": false, "built_by_makepkg": false, "note": "Assembled by scripts/package-linux.sh. Not a makepkg product: no .BUILDINFO or .MTREE. A real package is packaging/PKGBUILD via makepkg and lands in dist/makepkg/."},
     $appimage_statements
   ],
-  "host_dependencies": ["python>=3.11", "python-cryptography", "python-zeroconf", "python-qrcode", "qt6-declarative or PySide6-Essentials"],
+  "host_dependencies": ["python>=3.11", "python-cryptography", "python-zeroconf", "python-qrcode", "qt6-declarative", "PySide6"],
   "notes": "Portable and the manual Arch layout archive declare Qt/Python as host dependencies. The AppImage bundles CPython and PySide6 (build-appimage.sh). continuity-linux-x86_64.pkg.tar.zst is NOT produced by makepkg; do not install it as if it were. The makepkg package is a separate artifact (packaging/PKGBUILD, dist/makepkg/)."
 }
 JSON

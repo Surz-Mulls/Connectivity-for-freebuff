@@ -7,7 +7,7 @@ install/launch, mutual SAS pairing approval, trusted/connected status and an aut
 A physical phone, HyperOS/MIUI power management and real wireless range/interference are not tested.
 
 Built by GitHub Actions from commit [`@COMMIT_SHORT@`](https://github.com/Surz-Mulls/Connectivity-for-freebuff/commit/@COMMIT@)
-on branch `ChatGPT`.
+on branch `release/@TAG@`.
 
 * Release-candidate run: [`@RUN_ID@`](@RUN_URL@)
 * Branch CI on the same commit: @CI_RUN_TEXT@
@@ -19,7 +19,7 @@ on branch `ChatGPT`.
 | Android 13+ | `continuity-android-debug.apk` | debug-signed; sideload only |
 | Linux x86_64 | `continuity-linux-x86_64.AppImage` | bundles the daemon, CPython 3.12, PySide6/Qt 6, QML, ADB, scrcpy and implemented Linux integration clients; needs **glibc @GLIBC@+** |
 | Arch Linux x86_64 | `@ARCH_ASSET@` | genuine `makepkg` package; install with `sudo pacman -U @ARCH_ASSET@` |
-| Linux (host Python) | `continuity-linux-x86_64-portable.tar.zst` | needs Python 3.11+, `python-cryptography`, `python-zeroconf`, `python-qrcode`, and a Qt 6 QML runtime |
+| Linux (host Python) | `continuity-linux-x86_64-portable.tar.zst` | needs Python 3.11+, `python-cryptography`, `python-zeroconf`, `python-qrcode` and PySide6 |
 
 Verify every download with `sha256sum -c SHA256SUMS`; provenance is in `BUILD-MANIFEST.json`, which
 names the exact tag and commit. The full check record is in `VALIDATION_REPORT_@TAG@.md`.
@@ -60,9 +60,13 @@ not `makepkg` packages. See `docs/RELEASE_CORRECTIONS.md`. Those releases and ta
 
 ## Changes in this build
 
-- Optional Shizuku ADB-shell Binder text clipboard read, off by default and triggered only by an
-  explicit Push clipboard action. No watcher, polling or automatic forwarding.
-- Self-contained AppImage daemon/UI launch lifecycle with helper clients for implemented clipboard, notifications, Bluetooth, Wi-Fi, audio and Android ADB/scrcpy integrations.
+- Desktop window: page buttons now reach the daemon, "Stop all" uses the right command, and the controls follow the app theme.
+- Packaged installs (Arch and portable) open the window through `qml_launcher.py` and need PySide6.
+- This computer no longer appears in its own device discovery.
+- Diagnostics reports are written to the state directory, so they work from the AppImage.
+- Disconnects, unanswered camera requests and a missing daemon now return clear errors.
+- The pairing dialog no longer says the Android app can scan the QR code itself.
+- The pairing dialog shows the host and port to type into the phone, and hides the QR when this computer has no address the phone can open.
 
 The module-by-module change record for the exact tagged commit is
 [`PROGRESS.md`](https://github.com/Surz-Mulls/Connectivity-for-freebuff/blob/@COMMIT@/PROGRESS.md):

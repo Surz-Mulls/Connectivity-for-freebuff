@@ -1,3 +1,14 @@
+## 2027-01-01 — pairing dialog shows the address it asks for
+
+- The desktop pairing dialog told the user to type the host and port "below", but it only rendered the QR and the full URI. It now shows the host and port returned by the pairing payload.
+- When this computer has no non-link-local address, the dialog hides the QR. Android rejects a `continuity://pair` link with no host as invalid, so offering that code was a false instruction.
+- Checked by `scripts/tests/test_qml_theme.py`. Published on `freebuff/f68b17b847b2cfcdc8c7c5cc`, the head of the open pull request. `v0.1.0-test.13` stays the latest published pre-release and is not rebuilt by this commit.
+
+## 2026-12-30 — v0.1.0-test.13 preparation
+
+- Corrected the pairing dialog wording and the release notes template.
+- Physical Mi 12 and Hyprland testing is still outstanding.
+
 ## 2026-12-23 — publish verified test.11 and final ChatGPT agent handoff
 
 - Corrected the AppImage helper packaging failure discovered by the first test.11 release-candidate verifier. Ubuntu 22.04's `dunstctl` package supplies a non-ELF script; the secure release verifier correctly rejected a wrapper targeting that script. `scripts/stage-appimage-tools.sh` now filters resolved tools by ELF magic before copying them into the image, excludes `dunstctl` from the mandatory helper list, and bumps the staging cache revision to 2. `scripts/build-appimage.sh`'s self-test likewise treats `dunstctl` as optional.
