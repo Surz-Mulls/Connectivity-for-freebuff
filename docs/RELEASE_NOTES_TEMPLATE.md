@@ -66,6 +66,7 @@ not `makepkg` packages. See `docs/RELEASE_CORRECTIONS.md`. Those releases and ta
 - Diagnostics reports are written to the state directory, so they work from the AppImage.
 - Disconnects, unanswered camera requests and a missing daemon now return clear errors.
 - The pairing dialog no longer says the Android app can scan the QR code itself.
+- The pairing dialog shows the host and port to type into the phone, and hides the QR when this computer has no address the phone can open.
 
 The module-by-module change record for the exact tagged commit is
 [`PROGRESS.md`](https://github.com/Surz-Mulls/Connectivity-for-freebuff/blob/@COMMIT@/PROGRESS.md):

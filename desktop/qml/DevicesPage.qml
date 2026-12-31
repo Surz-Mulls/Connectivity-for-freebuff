@@ -46,8 +46,10 @@ Item {
                 Button {
                     text: "Show pairing QR"
                     onClicked: page.command("pair.begin", null, function (result) {
-                        qrDialog.uri = result.uri
+                        qrDialog.uri = result.uri || ""
                         qrDialog.qrPath = result.qr_svg || ""
+                        qrDialog.host = result.host || ""
+                        qrDialog.port = result.port || 0
                         qrDialog.open()
                     })
                 }
@@ -237,6 +239,8 @@ Item {
         id: qrDialog
         property string uri: ""
         property string qrPath: ""
+        property string host: ""
+        property int port: 0
         title: "Pair a phone"
         modal: true
         anchors.centerIn: parent
@@ -246,16 +250,37 @@ Item {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Theme.text
-                text: "Scan this with your phone camera and open the link in Continuity, or type the host and "
-                      + "port below into the app. Then confirm the matching code on both devices."
+                text: qrDialog.host !== ""
+                      ? "Scan this with your phone camera and open the link in Continuity, or type the host and "
+                        + "port shown here into the app. Then confirm the matching code on both devices."
+                      : "This computer has no address a phone can open, so this QR is hidden. Join the same "
+                        + "network and show the code again. A pairing link without a host is rejected by the phone."
+            }
+            Text {
+                visible: qrDialog.host !== ""
+                Layout.fillWidth: true
+                color: Theme.text
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.fontbody
+                text: "Host  " + qrDialog.host
+            }
+            Text {
+                visible: qrDialog.host !== ""
+                Layout.fillWidth: true
+                color: Theme.text
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.fontbody
+                text: "Port  " + qrDialog.port
             }
             Image {
+                visible: qrDialog.host !== "" && qrDialog.qrPath !== ""
                 Layout.preferredWidth: 260
                 Layout.preferredHeight: 260
                 source: qrDialog.qrPath !== "" ? "file://" + qrDialog.qrPath : ""
                 fillMode: Image.PreserveAspectFit
             }
             Text {
+                visible: qrDialog.host !== "" && qrDialog.uri !== ""
                 Layout.fillWidth: true
                 wrapMode: Text.WrapAnywhere
                 color: Theme.subtext

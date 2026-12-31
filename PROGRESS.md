@@ -1,3 +1,9 @@
+## 2027-01-01 — pairing dialog shows the address it asks for
+
+- The desktop pairing dialog told the user to type the host and port "below", but it only rendered the QR and the full URI. It now shows the host and port returned by the pairing payload.
+- When this computer has no non-link-local address, the dialog hides the QR. Android rejects a `continuity://pair` link with no host as invalid, so offering that code was a false instruction.
+- Checked by `scripts/tests/test_qml_theme.py`. Published on `freebuff/f68b17b847b2cfcdc8c7c5cc`, the head of the open pull request. `v0.1.0-test.13` stays the latest published pre-release and is not rebuilt by this commit.
+
 ## 2026-12-30 — v0.1.0-test.13 preparation
 
 - Corrected the pairing dialog wording and the release notes template.
